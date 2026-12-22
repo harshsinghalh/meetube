@@ -24,8 +24,17 @@ See [`../MIGRATION_AUDIT.md`](../MIGRATION_AUDIT.md) for the complete 1:1 Androi
 | ![Split](../verification-artifacts/screenshots/07-responsive-split-960px.png) | ![Compact](../verification-artifacts/screenshots/06-responsive-compact-480px.png) |
 
 - **Floating Always-on-Top PiP:** [`08-pip-floating-window.png`](../verification-artifacts/screenshots/08-pip-floating-window.png)
-- **Extreme Stress-Test Report:** [`../verification-artifacts/STRESS_TEST_REPORT.md`](../verification-artifacts/STRESS_TEST_REPORT.md)
-- **Walkthrough Demo Recording:** [`../verification-artifacts/`](../verification-artifacts/)
+- **Walkthrough Demo Video (`1920×1080 @ 30fps`, H.264, `44.6s`, `2.06 MB`):** [`meetube-windows-demo.mp4`](../verification-artifacts/meetube-windows-demo.mp4) (`frame_delta_01=53.11`, `frame_delta_12=48.30`)
+- **Extreme Stress-Test Report (`win32` / `meetube-server.exe`):** [`../verification-artifacts/STRESS_TEST_REPORT.md`](../verification-artifacts/STRESS_TEST_REPORT.md)
+
+| Stress Vector (Windows) | Status | Key Telemetry |
+|---|---|---|
+| 1. 4K60 Playback & Scrubbing Torture | **PASS** | `seeks=50/50`, `quality_switches=20/20`, `rate_switches=15/15`, `page_errors=0` |
+| 2. Shorts Rapid Scroll & Memory Leak Soak | **PASS** | `scrolls=100`, `active_video_nodes=1`, RSS `18.6 → 19.2 MB` |
+| 3. Concurrency Chaos | **PASS** | `db_locked=0`, `frame_p95=24.5ms`, `api_warnings=0` |
+| 4. Network Resilience & Recovery | **PASS** | `invalid_stream_http=502`, `backend_recovered=ok` |
+| 5. Responsive Resize Thrashing (30 cycles) | **PASS** | `horizontal_overflows=0` |
+| 6. Large Library & Abrupt Crash Recovery | **PASS** | `integrity=ok`, `history=2051`, `subs=210`, `session_restored=True` |
 
 ## Build from Source (Windows 10/11)
 ```powershell
