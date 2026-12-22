@@ -2,14 +2,10 @@ name: Build & Verify MeeTube Windows (.exe)
 
 on:
   push:
-    tags:
-      - 'v*'
     branches:
       - main
-    paths:
-      - 'meetube-windows/**'
-      - 'tests/stress/**'
-      - '.github/workflows/build-windows.yml'
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 permissions:
