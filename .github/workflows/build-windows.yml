@@ -126,7 +126,6 @@ jobs:
 
       - name: Publish GitHub Release (on v* tag)
         if: startsWith(github.ref, 'refs/tags/v')
-        working-directory: .
         uses: softprops/action-gh-release@v2
         with:
           name: MeeTube Windows ${{ github.ref_name }}
