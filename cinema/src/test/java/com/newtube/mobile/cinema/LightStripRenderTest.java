@@ -37,7 +37,7 @@ public class LightStripRenderTest {
     private Bitmap render(boolean gradient, boolean segments, boolean right, int falloff,
                           BiConsumer<LightStrip, View> check) {
         Cinema.prefs(RuntimeEnvironment.getApplication()).edit()
-                .putBoolean("gradient",gradient).putBoolean("segments",segments)
+                .putBoolean("gradient",gradient).putBoolean(Cinema.LED_SEGMENTS,segments)
                 .putBoolean("right",right).putBoolean("brightness",false)
                 .putBoolean("corners",false).putInt("falloff",falloff).commit();
         try (var host = Robolectric.buildActivity(CinemaPreview.class).create().start().visible()) {
@@ -67,15 +67,44 @@ public class LightStripRenderTest {
         }
     }
 
-    @Test public void uniformKeepsAHardCutAndDoesNotFadeOrCoverTheVideo() {
+    @Test public void uniformBlendsVerticallyWithoutFadingOrCoveringTheVideo() {
         Bitmap b = render(true,false,true,0);
         for (int y=0; y<HEIGHT; y++) {
-            assertEquals(y < HEIGHT/2 ? Color.RED : Color.GREEN, b.getPixel(MARGIN-1,y));
+            int colour = b.getPixel(MARGIN-1,y);
+            if (y < HEIGHT/3) assertEquals(Color.RED,colour);
+            if (y > 2*HEIGHT/3) assertEquals(Color.GREEN,colour);
+            assertEquals(255,Color.red(colour)+Color.green(colour),2);
+            assertEquals(0,Color.blue(colour));
+            if (y > 0) {
+                int step = Color.green(colour) - Color.green(b.getPixel(MARGIN-1,y-1));
+                assertTrue("Visible step at row "+y,step>=-1 && step<=7);
+            }
             assertEquals(Color.BLUE,b.getPixel(WIDTH-MARGIN,y));
-            assertEquals(b.getPixel(0,y),b.getPixel(140,y));
+            // A dithered gradient can round neighbouring pixels up or down by one.
+            int outer = b.getPixel(0,y), inner = b.getPixel(140,y);
+            assertEquals(Color.red(outer),Color.red(inner),1);
+            assertEquals(Color.green(outer),Color.green(inner),1);
+            assertEquals(Color.blue(outer),Color.blue(inner),1);
+            assertEquals(Color.alpha(outer),Color.alpha(inner));
             assertEquals(b.getPixel(WIDTH-1,y),b.getPixel(WIDTH-141,y));
             assertEquals(Color.TRANSPARENT,b.getPixel(MARGIN,y));
             assertEquals(Color.TRANSPARENT,b.getPixel(WIDTH-MARGIN-1,y));
+        }
+    }
+
+    @Test public void anUpgradedPlayerWithOldSegmentsOnGetsTheContinuousGradient() {
+        var prefs = Cinema.prefs(RuntimeEnvironment.getApplication());
+        prefs.edit().putBoolean("segments",true).putInt("strength",3).commit();
+        try (var host = Robolectric.buildActivity(CinemaPreview.class).create().start().visible()) {
+            FrameLayout root = ReflectionHelpers.getField(host.get(),"root");
+            View video = ReflectionHelpers.getField(host.get(),"video");
+            for (boolean explicit : new boolean[]{false,true}) {
+                if (explicit) prefs.edit().putBoolean(Cinema.LED_SEGMENTS,true).commit();
+                LightStrip strip = LightStrip.attach(root,video,() -> null, () -> false);
+                assertEquals(explicit,(boolean) ReflectionHelpers.getField(strip,"segmented"));
+                strip.close();
+            }
+            assertEquals(3,prefs.getInt("strength",0));
         }
     }
 
@@ -98,7 +127,7 @@ public class LightStripRenderTest {
         }
     }
 
-    @Test public void allFalloffModesMirrorTheSourceAndPreserveAHardColourCut() {
+    @Test public void allFalloffModesKeepTheirStrengthOutsideTheTransition() {
         int[] outside = {0,141,78,35};
         int[] middle = {0,212,163,100};
         for (int mode=1; mode<=3; mode++) {
@@ -107,8 +136,8 @@ public class LightStripRenderTest {
             for (int distance=0; distance<MARGIN; distance++) {
                 int l = MARGIN-1-distance;
                 int r = WIDTH-1-l;
-                int top = b.getPixel(l,HEIGHT/2-1);
-                int bottom = b.getPixel(l,HEIGHT/2);
+                int top = b.getPixel(l,HEIGHT/4);
+                int bottom = b.getPixel(l,3*HEIGHT/4);
                 int other = b.getPixel(r,HEIGHT/2);
                 int value = Color.red(top);
                 // Dithering can move a channel by one code value.

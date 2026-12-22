@@ -1,5 +1,11 @@
 # Cinema releases
 
+## 1.0.4
+
+- Both sides now blend continuously from top to bottom, with the same fade away from the picture.
+- LED segments start off after upgrading. Turn them on again in Settings → Cinema if you prefer separate blocks.
+- Intensity, saturation, falloff, solid colour and left or right edge choices carry over.
+
 ## 1.0.3
 
 - The watch page now reads video colours directly from the player, independently of Ambient mode.

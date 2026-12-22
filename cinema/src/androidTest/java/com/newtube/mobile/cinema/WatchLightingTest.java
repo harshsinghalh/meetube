@@ -178,6 +178,20 @@ public class WatchLightingTest {
             if ((blue ? tint < -18 : tint > 18) && inner > 70 && middle < inner*.84f
                     && outer < middle*.8f && outer > inner*.18f) hits++;
         }
-        return hits>=4;
+        if (hits < 4) return false;
+        // Across the skyline, a held LED row used to end in a jump of 100+
+        // channel values. Read consecutive pixels inside the margin, clear
+        // of the player's title and controls. Allow for compositor rounding.
+        int x = origin + step * (margin * 9 / 10);
+        int top = b.getHeight() * 3 / 10;
+        int previous = b.getPixel(x, top);
+        for (int y = top + 1; y < b.getHeight() * 7 / 10; y++) {
+            int next = b.getPixel(x, y);
+            if (Math.abs(Color.red(next) - Color.red(previous)) > 12 ||
+                    Math.abs(Color.green(next) - Color.green(previous)) > 12 ||
+                    Math.abs(Color.blue(next) - Color.blue(previous)) > 12) return false;
+            previous = next;
+        }
+        return true;
     }
 }

@@ -1,5 +1,48 @@
 # Testing MeeTube Cinema
 
+## Continuous side lighting in 1.0.4
+
+[Compare the two versions](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.4/comparison.mp4) on the same 12-second clip. Version 1.0.3 plays above 1.0.4. Look at the edges of the mountains and their reflections. The clip contains a **brief flash at 9.3 seconds**.
+
+The old gradient held a colour across most of a row when it differed sharply from its neighbour. A logo or narrow shadow could turn into a horizontal bar. The new [gradient](src/main/java/com/newtube/mobile/cinema/EdgeGradient.java) blends the 32 samples on each side into 65 equally spaced colour stops, including both endpoints. The colours stay within the local range. The shader draws only inside the margins. No blur pass touches the picture or the strips.
+
+The old LED switch could force the hard boundaries back on after an upgrade. Individual LED blocks now require an explicit choice in Settings → Cinema. Intensity, falloff, saturation, solid colour and the switches for the two sides retain their values.
+
+### How much smoother are the sides?
+
+For each of the 360 rendered frames we measured the largest change between neighbouring rows on each side. We averaged red, green and blue separately across columns 8–23 counting out from the video, then took the largest absolute channel change between consecutive rows from 108 through 409. This keeps the controls out of the measurement.
+
+| Mean per frame, on a 0–255 scale | 1.0.3 | 1.0.4 |
+| --- | ---: | ---: |
+| Largest row change on the left | 23.45 | 4.92 |
+| Largest row change on the right | 23.75 | 4.31 |
+| Peak channel next to the picture on the left | 169.41 | 169.13 |
+| Peak channel next to the picture on the right | 170.98 | 170.79 |
+
+The maximum step per frame fell by 79% on the left and 82% on the right on this clip. The peak channel next to the picture changed by less than 0.2% on either side. As in 1.0.3, Natural falloff retains about 64% of the colour halfway across the strip and 32% near the outside. These are measurements of encoded pixels. They cannot predict perceived brightness on a particular screen.
+
+Reproduce the comparison from a checkout with the release tags, FFmpeg and NumPy.
+
+```bash
+mkdir -p cinema/build/frames
+git show cinema-v1.0.3:cinema/docs/demo.mp4 > cinema/build/frames/previous.mp4
+python3 cinema/tools/lighting_compare.py cinema/build/frames/previous.mp4 cinema/docs/demo.mp4
+```
+
+### Checks for 1.0.4
+
+All 1,488 host tests passed without skips, including 1,082 mobile tests, 355 shared tests and 51 SABR tests. The native rendering tests cover the video boundary, a red-to-green step next to a solid blue edge, all falloff modes, 128 layout changes and the saved LED setting. The gradient tests cover a one-zone colour accent, gradual changes and 10,000 pairs of mirrored inputs.
+
+One million synthetic updates exercised the sampler, temporal interpolation and both gradients. All output channels stayed finite and in range. The median was 0.0070 ms, p95 was 0.0088 ms and p99 was 0.0784 ms on the Linux host. These times exclude copying the video, building Android shaders, drawing and display latency.
+
+[The Android 11 upgrade check](https://github.com/harshsinghalh/meetube/actions/runs/51129464327/job/157896038758) installed 1.0.3 with LED segments on, then installed 1.0.4 over it. The regular watch page played the bundled video with the ambient reader disabled, with only the texture fallback available and after 24 pause, seek and resume cycles. Both colour directions passed in all three cases. Across the six screenshots, the largest step between adjacent rows was four channel values at columns 108 and 1091, rows 162–377. The test allows up to 12.
+
+The [Android 11 screen recording](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.4/watch.mp4) shows the watch page after the seek test. The [comparison](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.4/comparison.mp4) uses the preview renderer so the two versions can be measured on identical frames.
+
+On Android 14, the [first emulator](https://github.com/harshsinghalh/meetube/actions/runs/51129464327/job/157896038372) lost its connection during playback. With a [different graphics backend](https://github.com/harshsinghalh/meetube/actions/runs/51130150723) at 1200 × 540, the normal capture path passed both colour checks, including [blue on the left and pink on the right](docs/watch-14.png). The forced texture fallback showed the opening colours but missed the reversed scene within the test window. The same result occurred [at 800 × 360](https://github.com/harshsinghalh/meetube/actions/runs/51131123125). Both used software decoding and stopped before the seek test.
+
+The APK passed signature, alignment and checksum checks. The 1.0.3 signing certificate is unchanged. Device checks use the x86_64 debug build and a local clip. The signed ARM build on a physical device and live streaming still need verification.
+
 ## Watch page lighting in 1.0.3
 
 The original demo uses the offline test player. The watch page plays video through Media3, usually on a TextureView. In [the 1.0.2 reproduction](https://github.com/harshsinghalh/meetube/actions/runs/51069646480), forcing the ambient reader into its failure state stopped both strips while the video continued to play. Android 11 showed the older background effect. Android 15 showed black side bars. The diagnostic run completed successfully because it logged the failure for comparison.
@@ -22,9 +65,9 @@ All 1,484 host tests passed without skips. The mobile suite covered 1,078 tests,
 
 ### Compare the recording with the demo
 
-[1.0.2 on Android 15](docs/watch-before.png) · [1.0.3 on Android 15](docs/watch-15-pink.png) · [1.0.3 on Android 11](docs/watch-page.png) · [Texture fallback](docs/watch-fallback.png) · [Watch the app recording](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.3/watch.mp4)
+[1.0.2 on Android 15](docs/watch-before.png) · [1.0.3 on Android 15](docs/watch-15-pink.png) · [1.0.3 on Android 11](https://github.com/harshsinghalh/meetube/blob/cinema-v1.0.3/cinema/docs/watch-page.png) · [Texture fallback](https://github.com/harshsinghalh/meetube/blob/cinema-v1.0.3/cinema/docs/watch-fallback.png) · [Watch the app recording](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.3/watch.mp4)
 
-The Android 11 emulator recorded the regular watch page after the seek test. Both the recording and the [original demo](docs/demo.mp4) include a **brief flash**. The recording uses the same clip, with the controls hidden. It covers the first ten seconds. The demo runs for twelve seconds and includes a dark section at the end.
+The Android 11 emulator recorded the regular watch page after the seek test. Both the recording and the [original demo](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.3/demo.mp4) include a **brief flash**. The recording uses the same clip, with the controls hidden. It covers the first ten seconds. The demo runs for twelve seconds and includes a dark section at the end.
 
 The percentages show how much colour remains at two distances from the picture. We used the average peak RGB channel beside the picture as 100% on each side, following the measurement method below. The two videos have different durations and frame rates, so their absolute brightness can differ.
 
@@ -36,7 +79,8 @@ The percentages show how much colour remains at two distances from the picture. 
 To reproduce the measurements with FFmpeg, ffprobe and NumPy, save the recording as `watch.mp4` in the repository root and run the command below. It reads every recorded frame once.
 
 ```bash
-python3 cinema/tools/lighting_compare.py --recording cinema/docs/demo.mp4 watch.mp4
+git show cinema-v1.0.3:cinema/docs/demo.mp4 > demo-103.mp4
+python3 cinema/tools/lighting_compare.py --recording demo-103.mp4 watch.mp4
 ```
 
 ## What changed in 1.0.2
@@ -59,7 +103,8 @@ To reproduce the comparison with NumPy and FFmpeg, run the following from the re
 ```bash
 mkdir -p cinema/build/frames
 git show cinema-v1.0.1:cinema/docs/demo.mp4 > cinema/build/frames/uniform.mp4
-python3 cinema/tools/lighting_compare.py cinema/build/frames/uniform.mp4 cinema/docs/demo.mp4
+git show cinema-v1.0.2:cinema/docs/demo.mp4 > cinema/build/frames/natural.mp4
+python3 cinema/tools/lighting_compare.py cinema/build/frames/uniform.mp4 cinema/build/frames/natural.mp4
 ```
 
 All 17 focused host tests passed. The native graphics tests checked all four settings, including sharp colour boundaries, disabled sides, solid colours and 128 layout changes with unequal, single-pixel or missing margins. A separate run of the colour sampler and transition code kept all output channels in range through one million synthetic updates.
@@ -141,7 +186,7 @@ On a disposable x86_64 Android emulator, run `cinema/tools/device.sh emulator-55
 
 ## The colour path
 
-A worker requests a 32 × 64 copy of the video surface. Only the four outer columns on each side contribute to the result. Each pair of rows makes one of 32 zones. Colourful pixels near the edge carry more weight than neutral pixels farther in. The renderer draws an independent vertical gradient on each side and keeps strong colour changes sharp. LED segments draw individual rectangles instead. Solid mode averages each side separately. The colour code reuses its arrays and draws transitions on Android animation callbacks. A failed capture retries at a lower rate. Protected video may leave black margins.
+A worker requests a 32 × 64 copy of the video surface. Only the four outer columns on each side contribute to the result. Each pair of rows makes one of 32 zones. Colourful pixels near the edge carry more weight than neutral pixels farther in. A cubic B-spline blends the samples on each side independently. The first and last samples extend to the endpoints, so the two sides never mix. LED segments draw individual rectangles instead. Solid mode averages each side separately. The colour code reuses its arrays and draws transitions on Android animation callbacks. A failed capture retries at a lower rate. Protected video may leave black margins.
 
 The two sides share the same falloff curve. On each side, the pixel touching the video has distance `d = 0` and the one at the outside of the display has `d = 1`. Light opacity is `1 / (1 + (k × d)²)`. Gentle, Natural and Steep use `k` values of 0.9, 1.5 and 2.5. Uniform keeps the original 1.0.1 treatment. The view caches a horizontal gradient for each margin and darkens the colour over the black player background. It applies this after drawing any sparkles. Corner glow reduces the shading at the top and bottom in multicolour mode. The picture itself stays outside the draw area.
 

@@ -25,8 +25,8 @@ final class CinemaPage {
         toggle("edges", "Match video colours", "Light the space beside a landscape video. Pinch in to fit if zoom hides the sides.", true);
         toggle("left", "Left edge", null, true);
         toggle("right", "Right edge", null, true);
-        toggle("gradient", "Gradient", "Follow 32 colours down each edge. Turn off for one colour per side.", true);
-        toggle("segments", "LED segments", "Give each colour a sharp boundary when Gradient is on.", false);
+        toggle("gradient", "Gradient", "Blend colours smoothly along each edge. Turn off for one colour per side.", true);
+        toggle(Cinema.LED_SEGMENTS, "LED segments", "Show 32 separate blocks per side. Leave off for continuous light.", false);
         toggle("corners", "Corner glow", "Bring out the light at the top and bottom.", true);
         toggle("sparkle", "Sparkles", "Small glints follow bright colours.", false);
         toggle("brightness", "Adaptive brightness", "Soften the glow in bright scenes.", true);

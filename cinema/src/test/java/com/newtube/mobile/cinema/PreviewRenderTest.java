@@ -56,7 +56,7 @@ public class PreviewRenderTest {
         for (String render : renders) {
             int style = render.equals("liquid") ? 1 : 2;
             Cinema.prefs(RuntimeEnvironment.getApplication()).edit().putInt("style",style)
-                    .putBoolean("segments",render.equals("segments"))
+                    .putBoolean(Cinema.LED_SEGMENTS,render.equals("segments"))
                     .putBoolean("gradient",!render.equals("solid")).commit();
             try (var controller = Robolectric.buildActivity(CinemaPreview.class).create().start().visible()) {
                 CinemaPreview activity = controller.get();

@@ -21,7 +21,7 @@ public final class LightingDeviceTest {
         Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertEquals(CinemaUpdate.PACKAGE + ".debug", app.getPackageName());
         SharedPreferences prefs = Cinema.prefs(app);
-        for (String key : new String[]{"edges","left","right","gradient","segments","falloff","safe","sparkle"}) {
+        for (String key : new String[]{"edges","left","right","gradient",Cinema.LED_SEGMENTS,"falloff","safe","sparkle"}) {
             assertFalse("Requires clean test lighting preferences", prefs.contains(key));
         }
         try {
@@ -31,13 +31,13 @@ public final class LightingDeviceTest {
             prefs.edit().putInt("falloff",0).commit();
             check(prefs, true, true, true, false);
         } finally {
-            prefs.edit().remove("gradient").remove("segments").remove("falloff").remove("left").remove("right").commit();
+            prefs.edit().remove("gradient").remove(Cinema.LED_SEGMENTS).remove("falloff").remove("left").remove("right").commit();
         }
     }
 
     private static void check(SharedPreferences p, boolean left, boolean right, boolean gradient, boolean segments) {
         p.edit().putBoolean("left",left).putBoolean("right",right)
-                .putBoolean("gradient",gradient).putBoolean("segments",segments).commit();
+                .putBoolean("gradient",gradient).putBoolean(Cinema.LED_SEGMENTS,segments).commit();
         boolean fade = p.getInt("falloff",2) != 0;
         try (ActivityScenario<CinemaPreview> ignored = ActivityScenario.launch(CinemaPreview.class)) {
             for (int attempt = 0; attempt < 24; attempt++) {

@@ -1,0 +1,61 @@
+package com.newtube.mobile.cinema;
+
+import org.junit.Test;
+import java.util.Arrays;
+import java.util.Random;
+
+import static org.junit.Assert.*;
+
+public class EdgeGradientTest {
+    private static final int N = EdgeColours.ZONES;
+    private final float[] input = new float[6*N];
+    private final float[] output = new float[3*EdgeGradient.STOPS];
+
+    @Test public void isolatedLogoDoesNotFillAnEntireBandWithItsColour() {
+        for (int side = 0; side < 2; side++) {
+            Arrays.fill(input,0);
+            for (int z = 0; z < N; z++) {
+                int i = 3*(side*N+z);
+                input[i+(z==8 ? 0 : 1)] = 1;
+            }
+            EdgeGradient.fill(input,side,output);
+            float peak = 0;
+            for (int i = 0; i < output.length; i+=3) {
+                peak = Math.max(peak,output[i]);
+                assertEquals(1,output[i]+output[i+1],.00001);
+                assertEquals(0,output[i+2],0);
+                if (i >= 3) assertTrue(Math.abs(output[i]-output[i-3]) < .16f);
+            }
+            assertTrue(peak > .4f && peak < .43f);
+        }
+    }
+
+    @Test public void continuousSkyKeepsItsSlopeAndSidesNeverMix() {
+        for (int z = 0; z < N; z++) {
+            input[3*z] = (z+.5f)/N;
+            input[3*(N+z)+2] = 1;
+        }
+        EdgeGradient.fill(input,0,output);
+        for (int i=0; i<EdgeGradient.STOPS; i++) {
+            if (i>=6 && i<=2*N-6) assertEquals((float)i/(2*N),output[3*i],.00001);
+            assertEquals(0,output[3*i+2],0);
+            if (i>0) assertTrue(output[3*i]>output[3*i-3]);
+        }
+        EdgeGradient.fill(input,1,output);
+        for (int i=0; i<output.length; i++) assertEquals(i%3==2?1:0,output[i],0);
+    }
+
+    @Test public void bothEdgesStayInRangeAndReversingTheInputMirrorsTheResult() {
+        Random random = new Random(724);
+        float[] mirrored = new float[output.length];
+        for (int frame=0; frame<10000; frame++) {
+            for (int i=0; i<3*N; i++) input[i] = input[6*N-3-(i/3)*3+i%3] = random.nextFloat();
+            EdgeGradient.fill(input,0,output);
+            EdgeGradient.fill(input,1,mirrored);
+            for (int i=0; i<output.length; i++) {
+                assertTrue(output[i]>=0 && output[i]<=1);
+                assertEquals(output[i],mirrored[output.length-3-(i/3)*3+i%3],.000001);
+            }
+        }
+    }
+}

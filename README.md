@@ -9,17 +9,17 @@
 
 ## MeeTube Cinema (Android)
 
-A sunset can light one side of the player orange and leave the other blue. MeeTube Cinema fills the black bars with two crisp RGB strips. Each strip picks up colours from the nearest edge of the video. The light is strongest there and fades towards the edge of the screen. The picture stays the same size.
+Cinema fills the space beside a landscape video with colours from the picture. The left and right sides change independently. Light starts at the video edge and fades towards the outside of the screen.
 
-[Download the Android APK](https://github.com/harshsinghalh/meetube/releases) · [Watch the app recording](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.3/watch.mp4) · [Original demo](cinema/docs/demo.mp4) · [Test results](cinema/TESTING.md)
+[Download the Android APK](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.4/MeeTube-Cinema-1.0.4.apk) · [Watch the app recording](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.4/watch.mp4) · [Compare 1.0.3 and 1.0.4](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.4/comparison.mp4) · [Test results](cinema/TESTING.md)
 
-![The watch page playing Afterglow with independent light on each side](cinema/docs/watch-page.png)
+![The Android 11 watch page with a continuous pink strip on the left and cyan on the right](cinema/docs/watch-page.png)
 
 <!-- cinema-release -->
-**[Cinema 1.0.3](https://github.com/harshsinghalh/meetube/releases/tag/cinema-v1.0.3)** · The watch page now reads video colours directly from the player, independently of Ambient mode.
+**[Cinema 1.0.4](https://github.com/harshsinghalh/meetube/releases/tag/cinema-v1.0.4)** · Both sides now blend continuously from top to bottom, with the same fade away from the picture.
 <!-- /cinema-release -->
 
-The screenshot and recording show the regular watch page playing the offline clip on an Android 11 emulator. [Compare the missing lights in 1.0.2](cinema/docs/watch-before.png) or [see the colours switch sides during fallback](cinema/docs/watch-fallback.png). The videos contain a brief flash.
+For the smooth look, keep **Gradient** on and **LED segments** off in **Settings → Cinema**. Upgrading to 1.0.4 switches off the old segmented look. You can turn it back on at any time. Your brightness, colour and falloff choices carry over.
 
 ## Try it on your phone
 
@@ -40,11 +40,7 @@ Open **Settings → Cinema → Play lighting test**. Watch the sky change from p
 | Comic lettering and particles | Switch them on separately. **Animate controls** also respects Android’s reduced motion setting. |
 | All Cinema effects | Turn on **Use original player**. Your individual choices stay saved. |
 
-![Colour Glass during video playback on the Android 15 emulator](cinema/docs/android-15.png)
-
-The Android 15 screenshot shows the two sides after the colours switch places. Compare [the colours before the switch on Android 11](cinema/docs/android-11.png).
-
-See the same frame with [a continuous gradient](cinema/docs/colour.png), [LED segments](cinema/docs/segments.png) or [one solid colour per side](cinema/docs/solid.png). These images and the [Liquid Glass preview](cinema/docs/liquid.png) use Android’s graphics library to render the test player. The demo changes control styles halfway through.
+[See the colours trade places during playback](cinema/docs/watch-fallback.png). Compare [a smooth gradient](cinema/docs/colour.png), [LED segments](cinema/docs/segments.png) and [a single colour per side](cinema/docs/solid.png) on the same frame. The [rendered demo](cinema/docs/demo.mp4) switches from Liquid Glass to Colour Glass halfway through. The videos include a brief flash.
 
 In the test player, the arrows skip two seconds. On the watch page they still play the previous or next video.
 

@@ -38,9 +38,9 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
     private final Rect destination = new Rect();
     private final Paint flat = new Paint(0);
     private final boolean multicolour, segmented;
-    private final int[] stops = new int[2 * EdgeColours.ZONES];
-    private final long[] wideStops = new long[2 * EdgeColours.ZONES];
-    private final float[] positions = new float[2 * EdgeColours.ZONES];
+    private final int[] stops = new int[EdgeGradient.STOPS];
+    private final long[] wideStops = new long[EdgeGradient.STOPS];
+    private final float[] gradient = new float[3 * EdgeGradient.STOPS];
     private final Shader[] ramps = new Shader[2];
     private final Paint trim = new Paint(0);
     private final int falloff;
@@ -83,9 +83,10 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
         animate = Cinema.animations(c);
         sparkle = prefs.getBoolean("sparkle", false) && animate;
         multicolour = prefs.getBoolean("gradient", true);
-        segmented = prefs.getBoolean("segments", false);
+        segmented = prefs.getBoolean(Cinema.LED_SEGMENTS, false);
+        flat.setDither(multicolour && !segmented);
         falloff = Math.max(0, Math.min(3, prefs.getInt("falloff", 2)));
-        trim.setColor(falloff == 0 ? 0x16000000 : 0x0a000000);
+        trim.setColor(0x16000000);
         colours = new EdgeColours(multicolour, prefs.getBoolean("cuts", true),
                 prefs.getBoolean("brightness", true), prefs.getInt("colour", 2),
                 prefs.getInt("strength", 3), prefs.getInt("smooth", 1));
@@ -296,37 +297,24 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
         shadeWidth[0] = shadeWidth[1] = 0;
     }
 
-    // One vertical colour ramp for each side. No bitmap stretching, cross-edge sampling,
-    // or blur. The shader copies the stops, so the buffers can be reused.
+    // LinearGradient copies the stops, so both sides can reuse the same scratch space.
     private Shader ramp(int side, int h) {
         if (ramps[side] != null) return ramps[side];
-        int count = EdgeColours.ZONES;
-        float[] v = colours.visible;
-        float before = .5f;
-        for (int z = 0; z < count; z++) {
-            int j = (side * count + z) * 3;
-            // Preserve cuts such as a skyline. Only interpolate the gradual colour changes.
-            float after = .5f;
-            if (z + 1 < count) {
-                float change = Math.max(Math.abs(v[j]-v[j+3]),
-                        Math.max(Math.abs(v[j+1]-v[j+4]), Math.abs(v[j+2]-v[j+5])));
-                after = .5f * Math.min(1, Math.max(.01f, (change - .09f) / .26f));
-            }
-            int i = z * 2;
-            positions[i] = (z + .5f - before) / count;
-            positions[i+1] = (z + .5f + after) / count;
-            before = after;
-            if (wide && Build.VERSION.SDK_INT >= 29) {
-                wideStops[i] = wideStops[i+1] = Color.pack(v[j],v[j+1],v[j+2],1f,
-                        ColorSpace.get(ColorSpace.Named.EXTENDED_SRGB));
+        EdgeGradient.fill(colours.visible, side, gradient);
+        boolean extended = wide && Build.VERSION.SDK_INT >= 29;
+        for (int i = 0; i < EdgeGradient.STOPS; i++) {
+            int j = i * 3;
+            float r = gradient[j], g = gradient[j+1], b = gradient[j+2];
+            if (extended) {
+                wideStops[i] = Color.pack(r, g, b, 1f, ColorSpace.get(ColorSpace.Named.EXTENDED_SRGB));
             } else {
-                stops[i] = stops[i+1] = Color.rgb(channel(v[j]),channel(v[j+1]),channel(v[j+2]));
+                stops[i] = Color.rgb(channel(r), channel(g), channel(b));
             }
         }
-        if (wide && Build.VERSION.SDK_INT >= 29) {
-            ramps[side] = new LinearGradient(0, 0, 0, h, wideStops, positions, Shader.TileMode.CLAMP);
+        if (extended) {
+            ramps[side] = new LinearGradient(0, 0, 0, h, wideStops, null, Shader.TileMode.CLAMP);
         } else {
-            ramps[side] = new LinearGradient(0, 0, 0, h, stops, positions, Shader.TileMode.CLAMP);
+            ramps[side] = new LinearGradient(0, 0, 0, h, stops, null, Shader.TileMode.CLAMP);
         }
         return ramps[side];
     }
@@ -382,11 +370,10 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
                 canvas.drawRect(0, height * z / count, width, height * (z + 1) / count, flat);
             }
         }
-        if (multicolour && width >= 4 && (falloff == 0 || (corners && Build.VERSION.SDK_INT < 28))) {
-            // A precise narrow rail along the picture. Its ends extend into the corners.
+        if (multicolour && width >= 4 && falloff == 0) {
+            // Keep the narrow rail in Uniform mode without square caps.
             int rail = Math.max(1, width / 12);
-            int cap = corners ? height / EdgeColours.ZONES : 0;
-            canvas.drawRect(0, cap, width - rail, height - cap, trim);
+            canvas.drawRect(0, 0, width - rail, height, trim);
         }
         if (glints) {
             canvas.save();

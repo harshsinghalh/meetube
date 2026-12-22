@@ -121,6 +121,8 @@ public class EdgeColoursTest {
         Random r = new Random(2026);
         int cases = Integer.parseInt(System.getenv().getOrDefault("CINEMA_STRESS", "100"));
         long[] times = new long[cases * 1000];
+        float[] left = new float[3 * EdgeGradient.STOPS];
+        float[] right = new float[left.length];
         for (int n=0; n<cases; n++) {
             EdgeColours e = new EdgeColours(r.nextBoolean(),r.nextBoolean(),r.nextBoolean(),
                     r.nextInt(4),r.nextInt(4),r.nextInt(3));
@@ -132,12 +134,16 @@ public class EdgeColoursTest {
                 long start = System.nanoTime();
                 e.sample(rgb,17);
                 e.tick(8.33f);
+                EdgeGradient.fill(e.visible,0,left);
+                EdgeGradient.fill(e.visible,1,right);
                 times[n*1000+frame] = System.nanoTime()-start;
+                for (float v:left) assertTrue(Float.isFinite(v) && v >= -.001f && v <= 1.001f);
+                for (float v:right) assertTrue(Float.isFinite(v) && v >= -.001f && v <= 1.001f);
                 for (float v:e.visible) assertTrue(Float.isFinite(v) && v >= -.001f && v <= 1.001f);
             }
         }
         Arrays.sort(times);
-        System.out.printf("%d synthetic samples, sample + tick only, p50 %d ns, p95 %d ns, p99 %d ns%n",
+        System.out.printf("%d synthetic samples, sample + tick + both gradients, p50 %d ns, p95 %d ns, p99 %d ns%n",
                 times.length,times[500*cases],times[950*cases],times[990*cases]);
     }
 }

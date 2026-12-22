@@ -42,8 +42,12 @@ def measure(path, recording=False):
             bands = np.stack((sides[0, :, ::-1], sides[1]))
             samples = [side[:, x:x+4].max(axis=2).mean()
                        for side in bands for x in (2, 58, 114)]
+            # A horizontal block boundary causes a large step between successive
+            # rows. Average across 16 columns to limit noise from the video codec.
+            rows = bands[:, :, 8:24, :].mean(axis=2)
+            jumps = np.abs(np.diff(rows, axis=1)).max(axis=(1, 2))
             frames.append([luminance.mean(), *luminance.mean(axis=(1, 2)), span.mean(), outer,
-                           *samples])
+                           *samples, *jumps])
     if decoder.returncode or not frames or len(frames) != expected:
         raise ValueError(f"Expected {expected} complete frames from {path}")
     return np.mean(frames, axis=0)
@@ -61,6 +65,7 @@ if __name__ == "__main__":
     labels = ("Both sides", "Left", "Right", "RGB channel span", "Outer half of sides")
     labels += tuple(f"{side} {position} RGB" for side in ("Left", "Right")
                     for position in ("near", "mid", "far"))
+    labels += ("Left max row step", "Right max row step")
     for label, old, new in zip(labels, before, after):
         ratio = f"{new/old:.2f}x" if old else "n/a"
         print(f"{label:20} {old:9.5f} {new:9.5f} {ratio:>9}")
