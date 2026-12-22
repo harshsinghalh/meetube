@@ -1,5 +1,10 @@
 package com.newtube.mobile.ui.playback;
 
+import com.newtube.mobile.cinema.GlassControls;
+import com.newtube.mobile.cinema.LightStrip;
+import com.newtube.mobile.cinema.SakugaLayer;
+import com.newtube.mobile.cinema.SakugaMotion;
+
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.TimeAnimator;
@@ -353,6 +358,7 @@ public class MobilePlaybackActivity extends MobileActivity
     private TextView mWatchMeta;
     /** MEETUBE(ambient): the YouTube-style glow behind the watch page. */
     private AmbientGlow mAmbient;
+    private LightStrip mCinemaStrip;
     /** MEETUBE(shorts): the vertical player mode for videos from the Shorts tab. */
     private ShortsOverlay mShorts;
     /** MEETUBE(issue #233): Shorts borrows the player; keep the docked video's full context. */
@@ -1781,6 +1787,7 @@ public class MobilePlaybackActivity extends MobileActivity
                 }
                 if (!mShown) {
                     mShown = true;
+                    SakugaMotion.entrance(mLevelPill, "levels");
                     fadePill(mLevelPill, true);
                 }
             }
@@ -2037,6 +2044,7 @@ public class MobilePlaybackActivity extends MobileActivity
         mTimeBar.addListener(new TimeBar.OnScrubListener() {
             @Override
             public void onScrubStart(TimeBar timeBar, long position) {
+                SakugaMotion.entrance(mSeekTime, "seek");
                 startScrubPreview(position);
                 cancelAutoHide();
                 updateScrubLabel(position);
@@ -2754,6 +2762,7 @@ public class MobilePlaybackActivity extends MobileActivity
                     public void onSeekTap(boolean forward) {
                         if (mVideoArea != null) {
                             mVideoArea.pop(forward);
+                            SakugaMotion.seek(mVideoArea, forward);
                         }
                         // The overlay seeks right after this call: read the position once it has.
                         // MEETUBE(issue #265): only while the burst still runs (a show landing after
@@ -3016,6 +3025,19 @@ public class MobilePlaybackActivity extends MobileActivity
 
         mIsResumed = true;
         applyAmbientSetting(); // MEETUBE(ambient): the Settings switch, read on every resume
+        if (mVideoArea != null && mPlayerView != null) {
+            if (mTimeBar != null) mTimeBar.refreshCinemaColours();
+            GlassControls.style(mPlayPauseButton, mPrevButton, mNextButton, mBackButton, mAudioButton,
+                    mCastButton, mSubtitlesButton, mMoreButton, mFullscreenButton, mSpeedButton, mActionsToggle,
+                    mPlayerLock, mPlayerUnlock, mSpeedPill, mQualityPill, mVoicePill, mAudioTrackPill, mBottomRow);
+            if (mCinemaStrip != null) mCinemaStrip.close();
+            mCinemaStrip = LightStrip.attach(mVideoArea, mPlayerView.getContentFrame(),
+                    () -> mHdrOutput && mHdrSurface != null && !mHdrSwapPending
+                            ? mHdrSurface.getHolder().getSurface()
+                            : mVideoTexture != null ? AmbientGlow.producer(mVideoTexture) : null,
+                    () -> mExoPlayerController != null && isPlaying() && !mIsInPip && !mAudioOnly);
+            SakugaLayer.open(mVideoArea);
+        }
         if (isShortsMode()) { // MEETUBE(issue #672): back from Settings with edge to edge switched
             ViewCompat.requestApplyInsets(findViewById(R.id.mobile_shorts_overlay));
             setResizeMode(PlayerData.instance(this).getResizeMode());
@@ -3199,6 +3221,11 @@ public class MobilePlaybackActivity extends MobileActivity
 
     @Override
     protected void onPause() {
+        if (mCinemaStrip != null) {
+            mCinemaStrip.close();
+            mCinemaStrip = null;
+        }
+        if (mVideoArea != null) SakugaLayer.close(mVideoArea);
         if (mVideoArea != null) {
             mVideoArea.removeCallbacks(mShortsSingleTap); // MEETUBE(issue #172): no tap after leaving.
         }
@@ -11449,6 +11476,7 @@ public class MobilePlaybackActivity extends MobileActivity
             if (show) {
                 mProgressBar.setAlpha(0f);
                 mProgressBar.setVisibility(View.VISIBLE);
+                SakugaMotion.entrance(mProgressBar, "loading");
                 mProgressBar.animate().alpha(1f).setDuration(Motion.FADE_IN_MS)
                         .setInterpolator(Motion.STANDARD).start();
             } else {

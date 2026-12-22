@@ -84,3 +84,6 @@ __pycache__/
 
 # MeeTube TV: its own git repo (a SmartTube clone), never part of the phone app
 /meetubetv/
+
+# Local Kotlin compiler sessions
+.kotlin/

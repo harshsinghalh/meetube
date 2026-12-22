@@ -335,6 +335,8 @@ android {
     }
 }
 
+apply from: rootProject.file("cinema/cinema.gradle")
+
 // AGP 9 removed applicationVariants. Listen to the public APK artifact and copy it under the
 // stable release filename instead of mutating AGP's internal package task/output model.
 androidComponents {

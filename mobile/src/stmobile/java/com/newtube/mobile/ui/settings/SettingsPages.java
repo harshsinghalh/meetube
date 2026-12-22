@@ -119,6 +119,8 @@ public final class SettingsPages {
                 return AppPages.playerMenu(context);
             case PRIVACY:
                 return AppPages.privacy(context);
+            case CinemaPage.ID:
+                return CinemaPage.build(context);
             case PLAYBACK:
                 return PlayerPages.playback(context);
             case FULLSCREEN_INFO:
@@ -186,6 +188,8 @@ public final class SettingsPages {
         rows.add(SettingsRow.page(R.drawable.ic_meetune_addon, context.getString(R.string.discord_status), null, DISCORD));
 
         rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_video)));
+        rows.add(SettingsRow.page(R.drawable.ic_settings_playback, CinemaPage.TITLE,
+                "Side lighting, glass controls and Sakuga animations", CinemaPage.ID));
         rows.add(SettingsRow.page(R.drawable.ic_settings_playback, context.getString(R.string.mobile_settings_playback),
                 context.getString(R.string.mobile_settings_playback_summary), PLAYBACK));
         rows.add(SettingsRow.page(R.drawable.ic_player_autoplay, context.getString(R.string.mobile_settings_previews),

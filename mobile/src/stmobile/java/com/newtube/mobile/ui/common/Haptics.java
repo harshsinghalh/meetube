@@ -313,6 +313,7 @@ public final class Haptics {
                 View target = sTapTarget != null ? sTapTarget.get() : null;
                 sTapTarget = null;
                 boolean held = event.getEventTime() - event.getDownTime() >= ViewConfiguration.getLongPressTimeout();
+                if (!held) com.newtube.mobile.cinema.SakugaMotion.tap(target);
                 if (target != null && isOn(target.getContext()) && target.isEnabled() && target.isClickable() && target.isHapticFeedbackEnabled()
                         && !(target instanceof EditText) && !(held && target.isLongClickable())
                         && !(target instanceof com.google.android.material.navigation.NavigationBarItemView)) { // its own crunch

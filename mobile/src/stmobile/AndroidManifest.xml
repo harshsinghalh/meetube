@@ -1162,6 +1162,9 @@
         <meta-data
             android:name="com.android.automotive"
             android:resource="@xml/automotive_app_desc" />
+        <activity android:name="com.newtube.mobile.cinema.CinemaPreview"
+            android:exported="false" android:screenOrientation="sensorLandscape"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
     </application>
 
 </manifest>

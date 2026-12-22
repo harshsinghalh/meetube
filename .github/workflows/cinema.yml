@@ -1,0 +1,142 @@
+name: Cinema
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '35 5 * * 1'
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['cinema-v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cinema-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.repository == 'harshsinghalh/meetube'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      tip: ${{ steps.merge.outputs.tip }}
+      branch: ${{ steps.merge.outputs.branch }}
+      tree: ${{ steps.merge.outputs.tree }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: merge
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          cinema/tools/sync.sh
+      - uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654
+        with:
+          java-version: '21'
+          distribution: temurin
+      - name: Build and test without signing credentials
+        run: |
+          git submodule update --init --recursive
+          sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+          python3 -m pip install playwright
+          python3 -m playwright install chromium
+          cinema/tools/verify.sh
+      - name: Allow hosted runner to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify frame capture, playback and recreation
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 30
+          arch: x86_64
+          target: default
+          emulator-port: 5554
+          disable-animations: false
+          script: cinema/tools/device.sh emulator-5554
+
+  propose:
+    if: needs.check.outputs.tip != ''
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          fetch-depth: 0
+      - name: Propose only the tested merge tree
+        env:
+          TIP: ${{ needs.check.outputs.tip }}
+          BRANCH: ${{ needs.check.outputs.branch }}
+          TREE: ${{ needs.check.outputs.tree }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          cinema/tools/sync.sh "$TIP"
+          test "$(git rev-parse HEAD^{tree})" = "$TREE"
+          git push origin "HEAD:refs/heads/$BRANCH"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
+            --title "Review upstream MeeTube ${TIP:0:12}" \
+            --body "Cinema checks passed on tree $TREE. Review playback and upgrades before merging. No APK has been published."
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/cinema-v')
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          fetch-depth: 0
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654
+        with:
+          java-version: '21'
+          distribution: temurin
+      - name: Check release metadata and build unsigned APK
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          test "$(python3 cinema/tools/release.py)" = "$GITHUB_REF_NAME"
+          sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+          ./gradlew --max-workers=4 :mobile:assembleStmobileRelease
+      - name: Sign and verify the Cinema APK
+        env:
+          KEY: ${{ secrets.CINEMA_KEY }}
+          PASS: ${{ secrets.CINEMA_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          test -n "$KEY" && test -n "$PASS" || { echo 'Missing Cinema signing credentials'; exit 1; }
+          trap 'rm -f "$RUNNER_TEMP/cinema.jks"' EXIT
+          printf '%s' "$KEY" | base64 -d > "$RUNNER_TEMP/cinema.jks"
+          mkdir dist
+          apk="dist/MeeTube-Cinema-${GITHUB_REF_NAME#cinema-v}.apk"
+          apksigner sign --ks "$RUNNER_TEMP/cinema.jks" --ks-pass env:PASS --ks-key-alias cinema \
+            --out "$apk" mobile/build/outputs/renamed_apks/stmobileRelease/*_universal.apk
+          python3 cinema/tools/release.py --apk "$apk" --tag "$GITHUB_REF_NAME"
+      - name: Publish APK and update manifest together
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          prior=$(gh release list --limit 100 --exclude-drafts --exclude-pre-releases --json tagName -q '.[].tagName' | grep '^cinema-v' | sort -V | tail -1 || true)
+          if [[ -n "$prior" ]]; then
+            test "$prior" != "$GITHUB_REF_NAME"
+            test "$(printf '%s\n' "$prior" "$GITHUB_REF_NAME" | sort -V | tail -1)" = "$GITHUB_REF_NAME"
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "MeeTube Cinema ${GITHUB_REF_NAME#cinema-v}" \
+            --notes-file dist/notes.md dist/*.apk dist/cinema.json dist/SHA256SUMS
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest

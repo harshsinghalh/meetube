@@ -1,0 +1,16 @@
+// Apply after the upstream flavor. Fork releases own their identity and version sequence.
+def release = new Properties()
+rootProject.file("cinema/release.properties").withInputStream { release.load(it) }
+android.productFlavors.stmobile {
+    applicationId "io.github.harshsinghalh.meetube"
+    versionCode release.getProperty('code').toInteger()
+    versionName release.getProperty('version') + " Cinema"
+}
+android.sourceSets.stmobile {
+    java.srcDir '../cinema/src/main/java'
+    res.srcDir '../cinema/src/main/res'
+    assets.srcDir '../cinema/src/main/assets'
+}
+android.sourceSets.test.java.srcDir '../cinema/src/test/java'
+android.buildTypes.debug.buildConfigField 'boolean', 'IN_APP_UPDATES', 'false'
+android.sourceSets.androidTest.java.srcDir '../cinema/src/androidTest/java'

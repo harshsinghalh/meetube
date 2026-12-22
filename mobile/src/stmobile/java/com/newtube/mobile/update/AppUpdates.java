@@ -349,6 +349,32 @@ public final class AppUpdates implements AppUpdateCheckerListener {
      * permission. @return false when there is nothing to install or no installer
      */
     public boolean install(Activity activity) {
+        if (mInfo == null || mInfo.apkPath == null || mVerifying) return mVerifying;
+        UpdateInfo candidate = mInfo;
+        mVerifying = true;
+        new Thread(() -> {
+            boolean valid = com.newtube.mobile.cinema.CinemaUpdate.trusted(mContext,
+                    candidate.apkPath, candidate.versionCode);
+            activity.runOnUiThread(() -> {
+                mVerifying = false;
+                if (activity.isFinishing() || activity.isDestroyed() || mInfo != candidate) return;
+                if (!valid || !launchInstaller(activity)) {
+                    android.widget.Toast.makeText(activity, valid ? "Android could not open the installer."
+                            : "This update does not match MeeTube Cinema. Your installed version is unchanged.",
+                            android.widget.Toast.LENGTH_LONG).show();
+                    if (!valid) {
+                        mInfo = null;
+                        setPhase(Phase.CHECK_FAILED);
+                    }
+                }
+            });
+        }, "Cinema update verification").start();
+        return true;
+    }
+
+    private boolean mVerifying;
+
+    private boolean launchInstaller(Activity activity) {
         String path = mInfo != null ? mInfo.apkPath : null;
         Uri uri = path != null ? FileHelpers.getFileUri(activity, path) : null;
 

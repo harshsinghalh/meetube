@@ -1,0 +1,8 @@
+<resources>
+    <string name="cinema_name" translatable="false">MeeTube Cinema</string>
+    <string-array name="update_urls" translatable="false">
+        <item>https://github.com/harshsinghalh/meetube/releases/latest/download/cinema.json</item>
+    </string-array>
+    <item type="id" name="cinema_fx"/>
+    <item type="id" name="cinema_chrome"/>
+</resources>

@@ -1,0 +1,32 @@
+"""Run every player move inside a browser with networking disabled."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import os
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path=os.getenv('CHROMIUM'), headless=True, args=['--no-sandbox'])
+    page = browser.new_page(viewport={"width": 900, "height": 420})
+    errors, requests = [], []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    assets = Path(__file__).resolve().parents[1] / "src/main/assets/sakuga"
+    def intercept(route):
+        url = route.request.url
+        if url in ["http://localhost/" + f for f in ["index.html", "core.js", "player.js", "faces.css"]]:
+            route.fulfill(path=assets / url.split("/")[-1])
+        else:
+            requests.append(url)
+            route.abort()
+    page.route("**/*", intercept)
+    page.goto("http://localhost/index.html")
+    assert page.evaluate("typeof window.react") == "function", errors
+    for key in page.evaluate("Object.keys(words)"):
+        page.evaluate("key => react(key,true,true,450,225,80,48,1)", key)
+        page.wait_for_timeout(210)
+        assert page.evaluate("!/[ぁ-ヿ]/.test(document.body.textContent)"), key
+    page.evaluate("() => { for (let i=0; i<500; i++) react('seek',true,true,400,220,48,48,i%2?1:-1) }")
+    page.wait_for_timeout(3200)
+    assert not errors, errors
+    assert not requests, requests
+    assert page.evaluate('Sakuga.FX.stats().items') == 0
+    assert page.evaluate('document.querySelectorAll(".sk-w").length') == 0
+    print('Player moves and 500 rapid seeks passed. No network requests or retained effects.')
+    browser.close()

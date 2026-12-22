@@ -17,6 +17,7 @@ permissions:
 
 jobs:
   build:
+    if: github.repository == 'yashoncode/meetube'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

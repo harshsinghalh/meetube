@@ -49,6 +49,9 @@ public class VideoStateControllerPositionTest {
     @Before
     public void setUp() {
         Context context = RuntimeEnvironment.getApplication();
+        // FULL_VOLUME now requires the explicit boost preference (off by default).
+        context.getSharedPreferences("meetube_audio", Context.MODE_PRIVATE)
+                .edit().putBoolean("volume_boost", true).commit();
         video.videoId = "timestamp-video";
         PlayerData prefs = PlayerData.instance(context);
         prefs.setPlayerVolume(0.6f); // an old setting: ignored
@@ -188,6 +191,15 @@ public class VideoStateControllerPositionTest {
         controller.onVideoLoaded(video);
         assertEquals(List.of(1_000L, 10_000L), seeks);
         assertEquals(0, video.pendingPosMs);
+    }
+
+    @Test
+    public void unboostedTimestampRestoresUnityGain() {
+        RuntimeEnvironment.getApplication().getSharedPreferences("meetube_audio", Context.MODE_PRIVATE)
+                .edit().remove("volume_boost").commit();
+        video.pendingPosMs = 1_000;
+        controller.onVideoLoaded(video);
+        assertEquals(1f, restoredVolume, 0.001f);
     }
 
     @Test

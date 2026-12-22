@@ -492,9 +492,15 @@ public class PlayerTimeBar extends View implements TimeBar {
     // ---------------------------------------------------------------------------------
 
     /** MEETUBE(progress colour): the played line in the picked palette's gradient (Ember: red to pink). */
+    void refreshCinemaColours() {
+        applyColor(com.newtube.mobile.ui.common.ProgressColor.videoKey(getContext()));
+        invalidate();
+    }
+
     private void applyColor(int key) {
         mColor = key;
         int[] colors = com.newtube.mobile.ui.common.ProgressColor.videoColors(getContext());
+        colors = com.newtube.mobile.cinema.GlassControls.barColours(getContext(), colors);
         mHeadColor = colors[0];
         mTailColor = colors[1];
         mPlayedPaint.setColor(mHeadColor);

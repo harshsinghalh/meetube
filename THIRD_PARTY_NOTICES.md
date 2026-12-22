@@ -46,6 +46,8 @@ separately from their code, and MeeTube uses it under those terms:
 
 ## Bundled / vendored code
 
+- **Sakuga UI** by LeeHongji and contributors, MIT. [Source](https://github.com/LeeHongji/sakuga-ui/tree/fcb5255a6a961cffdfdeade15ac028c17c2c566d) · [License](cinema/src/main/assets/sakuga/LICENSE.txt). Cinema adapts the motion presets to Android and translates sound words in the bundled effects engine.
+
 - **DoubleTapPlayerView** (`doubletapplayerview-media3/`) — © Vincent Kammerer,
   **MIT** (https://github.com/vkay94/DoubleTapPlayerView). MeeTube vendors a
   media3-rebased fork. See [`doubletapplayerview-media3/LICENSE`](doubletapplayerview-media3/LICENSE).
