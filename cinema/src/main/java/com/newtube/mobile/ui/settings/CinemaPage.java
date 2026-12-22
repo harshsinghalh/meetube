@@ -31,6 +31,7 @@ final class CinemaPage {
         toggle("sparkle", "Sparkles", "Small glints follow bright colours.", false);
         toggle("brightness", "Adaptive brightness", "Soften the glow in bright scenes.", true);
         toggle("cuts", "Detect scene changes", "Follow hard cuts quickly and soften flashes.", true);
+        choice("falloff", "Light falloff", 2, "Uniform", "Gentle", "Natural", "Steep");
         choice("strength", "Intensity", 3, "25%", "50%", "75%", "100%");
         choice("colour", "Saturation", 2, "Muted", "Natural", "Vivid", "Rich");
         choice("smooth", "Transition", 1, "Quick", "Smooth", "Slow");

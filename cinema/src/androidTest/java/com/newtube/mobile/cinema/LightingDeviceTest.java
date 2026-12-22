@@ -21,21 +21,24 @@ public final class LightingDeviceTest {
         Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertEquals(CinemaUpdate.PACKAGE + ".debug", app.getPackageName());
         SharedPreferences prefs = Cinema.prefs(app);
-        for (String key : new String[]{"edges","left","right","gradient","segments","safe","sparkle"}) {
+        for (String key : new String[]{"edges","left","right","gradient","segments","falloff","safe","sparkle"}) {
             assertFalse("Requires clean test lighting preferences", prefs.contains(key));
         }
         try {
             check(prefs, true, true, true, false);
             check(prefs, true, false, true, true);
             check(prefs, false, true, false, false);
+            prefs.edit().putInt("falloff",0).commit();
+            check(prefs, true, true, true, false);
         } finally {
-            prefs.edit().remove("gradient").remove("segments").remove("left").remove("right").commit();
+            prefs.edit().remove("gradient").remove("segments").remove("falloff").remove("left").remove("right").commit();
         }
     }
 
     private static void check(SharedPreferences p, boolean left, boolean right, boolean gradient, boolean segments) {
         p.edit().putBoolean("left",left).putBoolean("right",right)
                 .putBoolean("gradient",gradient).putBoolean("segments",segments).commit();
+        boolean fade = p.getInt("falloff",2) != 0;
         try (ActivityScenario<CinemaPreview> ignored = ActivityScenario.launch(CinemaPreview.class)) {
             for (int attempt = 0; attempt < 24; attempt++) {
                 SystemClock.sleep(450);
@@ -44,36 +47,46 @@ public final class LightingDeviceTest {
                 try {
                     int margin = (b.getWidth() - b.getHeight()*16/9)/2;
                     if (margin < 12) continue;
-                    if (matches(b,margin,false,left,gradient) && matches(b,margin,true,right,gradient)) {
+                    if (matches(b,margin,false,left,gradient,fade) && matches(b,margin,true,right,gradient,fade)) {
                         android.util.Log.i("CinemaLighting","Matched left=" + left + " right=" + right
-                                + " gradient=" + gradient + " segments=" + segments);
+                                + " gradient=" + gradient + " segments=" + segments + " falloff=" + fade);
                         return;
                     }
                 } finally {
                     b.recycle();
                 }
             }
-            fail("Unexpected light level, horizontal falloff or wrong side. left=" + left
-                    + " right=" + right + " gradient=" + gradient + " segments=" + segments);
+            fail("Unexpected light level, direction or side. left=" + left
+                    + " right=" + right + " gradient=" + gradient + " segments=" + segments + " falloff=" + fade);
         }
     }
 
-    private static boolean matches(Bitmap b, int width, boolean right, boolean enabled, boolean gradient) {
-        int x = width/8, x2 = width*3/5;
-        if (right) {
-            x = b.getWidth()-1-x;
-            x2 = b.getWidth()-1-x2;
-        }
-        // Avoid player controls at the top and bottom. A dark fade would make these columns differ.
-        int peak = 0, first = b.getPixel(x,b.getHeight()/4), variation = 0;
+    private static boolean matches(Bitmap b, int width, boolean right, boolean enabled,
+                                   boolean gradient, boolean fade) {
+        int edge = right ? b.getWidth()-1 : 0;
+        int step = right ? -1 : 1;
+        int outer = edge + step * (width/10);
+        int middle = edge + step * (width/2);
+        int inner = edge + step * (width*9/10);
+        // Use the same row in all three columns, outside the playback controls.
+        int peak = 0, first = b.getPixel(inner,b.getHeight()/4), variation = 0;
         for (int y=b.getHeight()/4; y<b.getHeight()*7/10; y+=3) {
-            int c = b.getPixel(x,y);
-            if (distance(c,b.getPixel(x2,y)) > 4) return false;
-            peak = Math.max(peak,distance(c,Color.BLACK));
+            int c = b.getPixel(inner,y);
+            int near = distance(c,Color.BLACK);
+            int mid = distance(b.getPixel(middle,y),Color.BLACK);
+            int far = distance(b.getPixel(outer,y),Color.BLACK);
+            if (!enabled) {
+                if (Math.max(near,Math.max(mid,far)) > 3) return false;
+            } else if (fade) {
+                if (near + 3 < mid || mid + 3 < far) return false;
+                if (near > 64 && (mid > near*.83f || far > mid*.78f || far < near*.22f)) return false;
+            } else if (distance(c,b.getPixel(outer,y)) > 4 || distance(c,b.getPixel(middle,y)) > 4) {
+                return false;
+            }
+            peak = Math.max(peak,near);
             variation = Math.max(variation,distance(first,c));
         }
-        if (!enabled) return peak <= 3;
-        return peak >= 95 && (gradient ? variation > 30 : variation <= 4);
+        return !enabled || (peak >= 95 && (gradient ? variation > 30 : variation <= 4));
     }
 
     private static int distance(int a, int b) {

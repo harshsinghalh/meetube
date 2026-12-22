@@ -1,13 +1,13 @@
 # MeeTube Cinema
 
-A sunset can light one side of the player orange and leave the other blue. MeeTube Cinema fills the black bars with two crisp RGB strips. Each strip follows the colours along its own edge of the video. The picture stays the same size.
+A sunset can light one side of the player orange and leave the other blue. MeeTube Cinema fills the black bars with two crisp RGB strips. Each strip picks up colours from the nearest edge of the video. The light is strongest there and fades towards the edge of the screen. The picture stays the same size.
 
-[Download the Android APK](https://github.com/harshsinghalh/meetube/releases) · [Watch the 12-second demo](cinema/docs/demo.mp4) · [Compare the lighting in 1.0.0 and 1.0.1](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.1/comparison.mp4) · [Test results](cinema/TESTING.md)
+[Download the Android APK](https://github.com/harshsinghalh/meetube/releases) · [Watch the 12-second demo](cinema/docs/demo.mp4) · [Compare Uniform and Natural](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.2/comparison.mp4) · [Test results](cinema/TESTING.md)
 
 ![Liquid Glass controls above Afterglow, with pink light on the left and blue on the right](cinema/docs/liquid.png)
 
 <!-- cinema-release -->
-**[Cinema 1.0.1](https://github.com/harshsinghalh/meetube/releases/tag/cinema-v1.0.1)** · Brighter RGB side lighting follows 32 colours on each edge, with crisp borders and no horizontal fade.
+**[Cinema 1.0.2](https://github.com/harshsinghalh/meetube/releases/tag/cinema-v1.0.2)** · Light starts at each edge of the video and fades towards the outside of the screen.
 <!-- /cinema-release -->
 
 ## Try it on your phone
@@ -18,6 +18,8 @@ Open **Settings → Cinema → Play lighting test**. Watch the sky change from p
 
 | To change | In Settings → Cinema |
 | --- | --- |
+| How far the light reaches | **Light falloff** starts at **Natural**. Try **Gentle** for a wider wash or **Steep** for a narrow band close to the video. |
+| The even lighting from 1.0.1 | Set **Light falloff** to **Uniform**. |
 | Stronger colour | Set **Intensity** to **100%** and **Saturation** to **Vivid** or **Rich**. Leave **Adaptive brightness** on to tame white scenes. |
 | Separate bands of colour | Turn on **Gradient** and **LED segments** for 32 distinct bands on each side. |
 | Light on just one side | Turn off **Left edge** or **Right edge**. |
@@ -29,7 +31,7 @@ Open **Settings → Cinema → Play lighting test**. Watch the sky change from p
 
 ![Colour Glass during video playback on the Android 15 emulator](cinema/docs/android-15.png)
 
-The Android 15 screenshot shows the two sides after the colours switch places. Compare [the opening scene on Android 11](cinema/docs/android-11.png).
+The Android 15 screenshot shows the two sides after the colours switch places. Compare [the colours before the switch on Android 11](cinema/docs/android-11.png).
 
 See the same frame with [a continuous gradient](cinema/docs/colour.png), [LED segments](cinema/docs/segments.png) or [one solid colour per side](cinema/docs/solid.png). These images and the demo use Android’s graphics library to render the test player. The demo changes control styles halfway through.
 
@@ -39,7 +41,7 @@ In the test player, the arrows skip two seconds. On the watch page they still pl
 
 Play a video that leaves space on both sides in landscape. A full-width video leaves no margins to light. Use **Playback → Ambient mode** to change the background below the video separately.
 
-Cinema reads a small copy of the video locally. It samples 32 zones on each side and draws transitions at the screen’s pace. The strips fill the margins without a blur filter or a fade to black. Battery saver and heat slow the sampling. Wide-gamut devices can use a higher precision buffer. Actual output depends on the video, Android and the display. See [how the renderer works](cinema/TESTING.md#the-colour-path).
+Cinema reads a small copy of the video locally. It samples 32 zones on each side and draws transitions at the screen’s pace. The fade changes the strength of each colour with distance. There is no blur filter. Battery saver and heat slow the sampling. Wide-gamut devices can use a higher precision buffer. Actual output depends on the video, Android and the display. See [how the renderer works](cinema/TESTING.md#the-colour-path).
 
 ## Updates
 

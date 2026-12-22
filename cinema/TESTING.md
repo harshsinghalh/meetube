@@ -1,8 +1,35 @@
 # Testing MeeTube Cinema
 
+## What changed in 1.0.2
+
+[Watch the same frames in both versions](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.2/comparison.mp4). The top half shows Uniform lighting in 1.0.1. The bottom half shows Natural lighting in 1.0.2. **The clip contains a brief flash at 9.3 seconds.**
+
+The light next to the picture stayed within 1% of its previous colour level on both sides. In the new render, the colour level halfway across each margin was about 64% of the level next to the picture. Near the outside it was about 32%.
+
+| Mean peak RGB channel (0–255) | Beside the picture | Halfway across | Near the outside |
+| --- | ---: | ---: | ---: |
+| Left, 1.0.1 | 169.92 | 155.08 | 155.08 |
+| Left, 1.0.2 | 169.41 | 108.72 | 54.09 |
+| Right, 1.0.1 | 171.43 | 156.50 | 156.51 |
+| Right, 1.0.2 | 170.98 | 109.66 | 54.65 |
+
+For each pixel we took the largest red, green or blue value, then averaged over all 360 frames of the two original renders. The measurement covers rows 108 through 409. Columns 2–5, 58–61 and 114–117 count outwards from each edge of the picture, starting at zero. The strips extend 120 pixels on each side. The results describe encoded colours. Physical brightness depends on the display and its settings.
+
+To reproduce the comparison with NumPy and FFmpeg, run the following from the repository root.
+
+```bash
+mkdir -p cinema/build/frames
+git show cinema-v1.0.1:cinema/docs/demo.mp4 > cinema/build/frames/uniform.mp4
+python3 cinema/tools/lighting_compare.py cinema/build/frames/uniform.mp4 cinema/docs/demo.mp4
+```
+
+All 17 focused host tests passed. The native graphics tests checked all four settings, including sharp colour boundaries, disabled sides, solid colours and 128 layout changes with unequal, single-pixel or missing margins. A separate run of the colour sampler and transition code kept all output channels in range through one million synthetic updates.
+
+[Android 11 and Android 15 emulators](https://github.com/harshsinghalh/meetube/actions/runs/51061380137) passed all four playback checks after an in-place upgrade from the 1.0.1 debug APK. They verified both sides together, left-only LED segments, a right-only solid colour and Uniform mode. A saved preference survived the upgrade and playback. The signed ARM release APK uses the same certificate as 1.0.1. Testing on a physical device is still needed to measure display latency and viewing comfort.
+
 ## What changed in 1.0.1
 
-[Compare the two versions](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.1/comparison.mp4) with 1.0.0 above and 1.0.1 below. Both play the same clip. **There is a brief flash at 9.3 seconds.**
+[Compare the two earlier versions](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.1/comparison.mp4) with 1.0.0 above and 1.0.1 below. Both play the same clip. **There is a brief flash at 9.3 seconds.**
 
 We compared the default lighting in the two [Android preview renders](#reproduce-the-visuals) over all 360 frames. This includes the change from 75% to 100% default intensity. The figures describe the video pixels. A phone’s brightness in nits and how bright the light feels will vary.
 
@@ -19,14 +46,15 @@ The comparison uses the full 120-pixel width of each margin, rows 108 through 40
 ```bash
 mkdir -p cinema/build/frames
 git show cinema-v1.0.0:cinema/docs/demo.mp4 > cinema/build/frames/before.mp4
-python3 cinema/tools/lighting_compare.py cinema/build/frames/before.mp4 cinema/docs/demo.mp4
+git show cinema-v1.0.1:cinema/docs/demo.mp4 > cinema/build/frames/uniform.mp4
+python3 cinema/tools/lighting_compare.py cinema/build/frames/before.mp4 cinema/build/frames/uniform.mp4
 ```
 
 All 14 focused host tests passed. Native Android graphics tests checked every row of a hard red-to-green cut, the boundary of the video, all 32 LED segments, independent sides and solid colour mode. The colour tests covered grey scenes, white text, saturation, intensity and one-sided flashes.
 
 A separate stress run used `CINEMA_STRESS=1000` with `EdgeColoursTest` for one million synthetic updates. Every channel stayed finite and within range. The median for sampling and one interpolation step was 0.005088 ms, p95 was 0.006780 ms and p99 was 0.072557 ms on the Linux host. These figures exclude Android surface capture, drawing and display time. End-to-end latency and 120 Hz playback still need physical device measurements.
 
-[Android 11](docs/android-11.png) and [Android 15](docs/android-15.png) emulators [passed all three playback checks](https://github.com/harshsinghalh/meetube/actions/runs/51058690965) after an in-place upgrade of the x86_64 debug APK from 1.0.0 to 1.0.1. The tests sampled two columns in each margin with both gradients enabled, the left LED segments alone and the right solid colour alone. The saved preference was still present after playback. Both ARM release APKs have the same signing certificate. The emulator checks do not cover a physical ARM phone or the stable update feed.
+[Android 11](https://github.com/harshsinghalh/meetube/blob/cinema-v1.0.1/cinema/docs/android-11.png) and [Android 15](https://github.com/harshsinghalh/meetube/blob/cinema-v1.0.1/cinema/docs/android-15.png) emulators [passed all three playback checks](https://github.com/harshsinghalh/meetube/actions/runs/51058690965) after an in-place upgrade of the x86_64 debug APK from 1.0.0 to 1.0.1. The tests sampled two columns in each margin with both gradients enabled, the left LED segments alone and the right solid colour alone. The saved preference was still present after playback. Both ARM release APKs have the same signing certificate. The emulator checks do not cover a physical ARM phone or the stable update feed.
 
 ## What was checked for 1.0.0
 
@@ -63,7 +91,7 @@ This exercises the sync fixtures, release metadata, offline effects, mobile, com
 
 The source construction benchmark uses four local fixtures with 200 warmup and 200 measured iterations each. Gradle writes XML results under each module’s `build/test-results/` directory. To use a system browser, set `CHROMIUM` to its absolute path.
 
-On a disposable x86_64 Android emulator, run `cinema/tools/device.sh emulator-5554` with the actual emulator serial. The script changes the emulator’s size and density. The instrumented test checks for colour at both edges, repeatedly pauses and seeks, recreates the activity twice and verifies that style choices persist. A second test samples two columns in each margin during playback to check horizontal uniformity, colour variation, solid colour and the disabled side.
+On a disposable x86_64 Android emulator, run `cinema/tools/device.sh emulator-5554` with the actual emulator serial. The script changes the emulator’s size and density. The instrumented test checks for colour at both edges, repeatedly pauses and seeks, recreates the activity twice and verifies that style choices persist. A second test samples three columns per margin during playback. It checks that each side gets darker towards the outside in Natural mode, stays even in Uniform mode and goes black when disabled.
 
 ### Before promoting a build
 
@@ -75,6 +103,8 @@ On a disposable x86_64 Android emulator, run `cinema/tools/device.sh emulator-55
 ## The colour path
 
 A worker requests a 32 × 64 copy of the video surface. Only the four outer columns on each side contribute to the result. Each pair of rows makes one of 32 zones. Colourful pixels near the edge carry more weight than neutral pixels farther in. The renderer draws an independent vertical gradient on each side and keeps strong colour changes sharp. LED segments draw individual rectangles instead. Solid mode averages each side separately. The colour code reuses its arrays and draws transitions on Android animation callbacks. A failed capture retries at a lower rate. Protected video may leave black margins.
+
+The two sides share the same falloff curve. On each side, the pixel touching the video has distance `d = 0` and the one at the outside of the display has `d = 1`. Light opacity is `1 / (1 + (k × d)²)`. Gentle, Natural and Steep use `k` values of 0.9, 1.5 and 2.5. Uniform keeps the original 1.0.1 treatment. The view caches a horizontal gradient for each margin and darkens the colour over the black player background. It applies this after drawing any sparkles. Corner glow reduces the shading at the top and bottom in multicolour mode. The picture itself stays outside the draw area.
 
 | Sampling mode | Delay after the last copy |
 | --- | --- |

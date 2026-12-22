@@ -32,7 +32,13 @@ def measure(path):
             luminance = linear[sides] @ np.array([.2126, .7152, .0722])
             span = sides.max(axis=3) - sides.min(axis=3)
             outer = (luminance[0, :, :60].mean() + luminance[1, :, -60:].mean()) / 2
-            frames.append([luminance.mean(), *luminance.mean(axis=(1, 2)), span.mean(), outer])
+            # Read both margins from the video outward. Skip two pixels at the
+            # boundaries to reduce the impact of video compression.
+            bands = np.stack((sides[0, :, ::-1], sides[1]))
+            samples = [side[:, x:x+4].max(axis=2).mean()
+                       for side in bands for x in (2, 58, 114)]
+            frames.append([luminance.mean(), *luminance.mean(axis=(1, 2)), span.mean(), outer,
+                           *samples])
     if decoder.returncode or len(frames) != 360:
         raise ValueError(f"Expected 360 complete frames from {path}")
     return np.mean(frames, axis=0)
@@ -46,6 +52,8 @@ if __name__ == "__main__":
     before, after = measure(args.before), measure(args.after)
     print("Metric                  Before     After     Ratio")
     labels = ("Both sides", "Left", "Right", "RGB channel span", "Outer half of sides")
+    labels += tuple(f"{side} {position} RGB" for side in ("Left", "Right")
+                    for position in ("near", "mid", "far"))
     for label, old, new in zip(labels, before, after):
         ratio = f"{new/old:.2f}x" if old else "n/a"
         print(f"{label:20} {old:9.5f} {new:9.5f} {ratio:>9}")

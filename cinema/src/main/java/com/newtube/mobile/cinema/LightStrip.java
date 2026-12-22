@@ -39,6 +39,9 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
     private final float[] positions = new float[2 * EdgeColours.ZONES];
     private final Shader[] ramps = new Shader[2];
     private final Paint trim = new Paint(0);
+    private final int falloff;
+    private final Paint[] shade = {new Paint(Paint.DITHER_FLAG), new Paint(Paint.DITHER_FLAG)};
+    private final int[] shadeWidth = new int[2];
     private final Paint star = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final boolean left, right, corners, sparkle, animate;
     private Bitmap capture;
@@ -70,7 +73,8 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
         sparkle = prefs.getBoolean("sparkle", false) && animate;
         multicolour = prefs.getBoolean("gradient", true);
         segmented = prefs.getBoolean("segments", false);
-        trim.setColor(0x16000000);
+        falloff = Math.max(0, Math.min(3, prefs.getInt("falloff", 2)));
+        trim.setColor(falloff == 0 ? 0x16000000 : 0x0a000000);
         colours = new EdgeColours(multicolour, prefs.getBoolean("cuts", true),
                 prefs.getBoolean("brightness", true), prefs.getInt("colour", 2),
                 prefs.getInt("strength", 3), prefs.getInt("smooth", 1));
@@ -216,10 +220,11 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
 
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         ramps[0] = ramps[1] = null;
+        shadeWidth[0] = shadeWidth[1] = 0;
     }
 
     // One vertical colour ramp for each side. No bitmap stretching, cross-edge sampling,
-    // horizontal falloff or blur. The shader copies the stops, so the buffers can be reused.
+    // or blur. The shader copies the stops, so the buffers can be reused.
     private Shader ramp(int side, int h) {
         if (ramps[side] != null) return ramps[side];
         int count = EdgeColours.ZONES;
@@ -253,6 +258,34 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
         return ramps[side];
     }
 
+    // Local x increases towards the picture on both sides. The outermost pixel has
+    // distance 1 and the source pixel has distance 0, even for unequal margins.
+    private Paint falloffPaint(int side, int width, int height) {
+        Paint paint = shade[side];
+        if (shadeWidth[side] == width) return paint;
+        // On the black player background, drawing black at 1 - opacity gives exactly
+        // the same result as fading the light to opacity. No extra layer or blur pass.
+        float rate = falloff == 1 ? .9f : falloff == 2 ? 1.5f : 2.5f;
+        int[] alpha = new int[33];
+        for (int i = 0; i < alpha.length; i++) {
+            float distance = rate * i / (alpha.length - 1);
+            float opacity = 1f / (1f + distance * distance);
+            alpha[i] = Color.argb(Math.round(255 * (1f - opacity)), 0, 0, 0);
+        }
+        Shader mask = new LinearGradient(width - .5f, 0, .5f, 0, alpha, null, Shader.TileMode.CLAMP);
+        if (corners && multicolour && Build.VERSION.SDK_INT >= 28) {
+            // Ease off the shade at the ends without any change to the source colour.
+            // Older hardware canvases cannot compose two shaders of the same type.
+            Shader ends = new LinearGradient(0, 0, 0, height,
+                    new int[]{0xcc000000, Color.BLACK, Color.BLACK, 0xcc000000},
+                    new float[]{0, .09f, .91f, 1}, Shader.TileMode.CLAMP);
+            mask = new ComposeShader(mask, ends, PorterDuff.Mode.DST_IN);
+        }
+        paint.setShader(mask);
+        shadeWidth[side] = width;
+        return paint;
+    }
+
     private void drawSide(Canvas canvas, int width, int side, boolean enabled, boolean glints, long now) {
         int height = getHeight();
         if (width <= 0) return;
@@ -276,7 +309,7 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
                 canvas.drawRect(0, height * z / count, width, height * (z + 1) / count, flat);
             }
         }
-        if (multicolour && width >= 4) {
+        if (multicolour && width >= 4 && (falloff == 0 || (corners && Build.VERSION.SDK_INT < 28))) {
             // A precise narrow rail along the picture. Its ends extend into the corners.
             int rail = Math.max(1, width / 12);
             int cap = corners ? height / EdgeColours.ZONES : 0;
@@ -301,6 +334,9 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
                 canvas.drawLine(x, y - radius * 1.4f, x, y + radius * 1.4f, star);
             }
             canvas.restore();
+        }
+        if (falloff != 0 && width > 1) {
+            canvas.drawRect(destination, falloffPaint(side, width, height));
         }
     }
 }

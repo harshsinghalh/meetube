@@ -18,6 +18,8 @@ import org.robolectric.annotation.ConscryptMode;
 import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.util.ReflectionHelpers;
 
+import java.util.function.BiConsumer;
+
 import static org.junit.Assert.*;
 
 @ConscryptMode(ConscryptMode.Mode.OFF)
@@ -28,11 +30,16 @@ public class LightStripRenderTest {
     private static final int WIDTH = 1600, HEIGHT = 720, MARGIN = 160;
 
     // Supply a known capture to the real view. The right side is always blue.
-    private Bitmap render(boolean gradient, boolean segments, boolean right) {
+    private Bitmap render(boolean gradient, boolean segments, boolean right, int falloff) {
+        return render(gradient,segments,right,falloff,(strip,video) -> {});
+    }
+
+    private Bitmap render(boolean gradient, boolean segments, boolean right, int falloff,
+                          BiConsumer<LightStrip, View> check) {
         Cinema.prefs(RuntimeEnvironment.getApplication()).edit()
                 .putBoolean("gradient",gradient).putBoolean("segments",segments)
                 .putBoolean("right",right).putBoolean("brightness",false)
-                .putBoolean("corners",false).commit();
+                .putBoolean("corners",false).putInt("falloff",falloff).commit();
         try (var host = Robolectric.buildActivity(CinemaPreview.class).create().start().visible()) {
             FrameLayout root = ReflectionHelpers.getField(host.get(),"root");
             View video = ReflectionHelpers.getField(host.get(),"video");
@@ -54,13 +61,14 @@ public class LightStripRenderTest {
             strip.onPixelCopyFinished(PixelCopy.SUCCESS);
             Bitmap b = Bitmap.createBitmap(WIDTH,HEIGHT,Bitmap.Config.ARGB_8888);
             strip.draw(new Canvas(b));
+            check.accept(strip,video);
             strip.close();
             return b;
         }
     }
 
-    @Test public void gradientKeepsAHardCutAndDoesNotFadeOrCoverTheVideo() {
-        Bitmap b = render(true,false,true);
+    @Test public void uniformKeepsAHardCutAndDoesNotFadeOrCoverTheVideo() {
+        Bitmap b = render(true,false,true,0);
         for (int y=0; y<HEIGHT; y++) {
             assertEquals(y < HEIGHT/2 ? Color.RED : Color.GREEN, b.getPixel(MARGIN-1,y));
             assertEquals(Color.BLUE,b.getPixel(WIDTH-MARGIN,y));
@@ -72,7 +80,7 @@ public class LightStripRenderTest {
     }
 
     @Test public void everySegmentHasOneExactColourAndTheDisabledSideStaysBlack() {
-        Bitmap b = render(true,true,false);
+        Bitmap b = render(true,true,false,2);
         for (int z=0; z<EdgeColours.ZONES; z++) {
             for (int y=HEIGHT*z/EdgeColours.ZONES; y<HEIGHT*(z+1)/EdgeColours.ZONES; y++) {
                 assertEquals(z%2 == 0 ? Color.RED : Color.GREEN,b.getPixel(MARGIN-1,y));
@@ -82,11 +90,74 @@ public class LightStripRenderTest {
     }
 
     @Test public void solidModeCombinesOnlyRowsOnTheSameEdge() {
-        Bitmap b = render(false,true,true);
+        Bitmap b = render(false,true,true,0);
         for (int y=0; y<HEIGHT; y++) {
             assertEquals(Color.rgb(128,128,0),b.getPixel(0,y));
             assertEquals(Color.rgb(128,128,0),b.getPixel(MARGIN-1,y));
             assertEquals(Color.BLUE,b.getPixel(WIDTH-1,y));
         }
+    }
+
+    @Test public void allFalloffModesMirrorTheSourceAndPreserveAHardColourCut() {
+        int[] outside = {0,141,78,35};
+        int[] middle = {0,212,163,100};
+        for (int mode=1; mode<=3; mode++) {
+            Bitmap b = render(true,false,true,mode);
+            int previous = 255;
+            for (int distance=0; distance<MARGIN; distance++) {
+                int l = MARGIN-1-distance;
+                int r = WIDTH-1-l;
+                int top = b.getPixel(l,HEIGHT/2-1);
+                int bottom = b.getPixel(l,HEIGHT/2);
+                int other = b.getPixel(r,HEIGHT/2);
+                int value = Color.red(top);
+                // Dithering can move a channel by one code value.
+                assertTrue(value <= previous+1);
+                assertEquals(value,Color.green(bottom),1);
+                assertEquals(value,Color.blue(other),1);
+                assertEquals(0,Color.green(top) | Color.blue(top) | Color.red(bottom)
+                        | Color.blue(bottom) | Color.red(other) | Color.green(other));
+                if (distance == 0) assertEquals(255,value);
+                if (distance == MARGIN/2) assertEquals(middle[mode],value,2);
+                if (distance == MARGIN-1) assertEquals(outside[mode],value,1);
+                previous = value;
+            }
+            assertEquals(Color.TRANSPARENT,b.getPixel(MARGIN,HEIGHT/2));
+            assertEquals(Color.TRANSPARENT,b.getPixel(WIDTH-MARGIN-1,HEIGHT/2));
+        }
+    }
+
+    @Test public void aSolidHueStillFadesAwayFromEachSource() {
+        Bitmap b = render(false,false,true,2);
+        for (int y=0; y<HEIGHT; y+=5) {
+            assertEquals(Color.rgb(128,128,0),b.getPixel(MARGIN-1,y));
+            assertEquals(Color.BLUE,b.getPixel(WIDTH-MARGIN,y));
+            int outer = b.getPixel(0,y);
+            assertEquals(39,Color.red(outer),1);
+            assertEquals(Color.red(outer),Color.green(outer));
+            assertEquals(0,Color.blue(outer));
+            assertEquals(78,Color.blue(b.getPixel(WIDTH-1,y)),1);
+        }
+    }
+
+    @Test public void changingTheLayoutReanchorsBothLightsIndependently() {
+        render(true,false,true,2,(strip,video) -> {
+            Bitmap output = Bitmap.createBitmap(WIDTH,HEIGHT,Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(output);
+            int y = HEIGHT/4;
+            for (int n=0; n<128; n++) {
+                int left = n == 0 ? 0 : n == 1 ? 1 : (n*17)%353;
+                int right = n == 2 ? 0 : n == 3 ? 1 : 3 + (n*7)%177;
+                video.layout(left,0,WIDTH-right,HEIGHT);
+                output.eraseColor(Color.TRANSPARENT);
+                strip.draw(canvas);
+                assertEquals(Color.TRANSPARENT,output.getPixel(left,y));
+                assertEquals(Color.TRANSPARENT,output.getPixel(WIDTH-right-1,y));
+                if (left > 0) assertEquals(Color.RED,output.getPixel(left-1,y));
+                if (right > 0) assertEquals(Color.BLUE,output.getPixel(WIDTH-right,y));
+                if (left > 1) assertEquals(78,Color.red(output.getPixel(0,y)),1);
+                if (right > 1) assertEquals(78,Color.blue(output.getPixel(WIDTH-1,y)),1);
+            }
+        });
     }
 }

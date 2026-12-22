@@ -1,5 +1,11 @@
 # Cinema releases
 
+## 1.0.2
+
+- Light starts at each edge of the video and fades towards the outside of the screen.
+- Choose Natural, Gentle or Steep under Light falloff. Uniform keeps the lighting from 1.0.1.
+- The fade works with gradients, LED segments and solid colours. Each side keeps its own colours and the video stays sharp.
+
 ## 1.0.1
 
 - Brighter RGB side lighting follows 32 colours on each edge, with crisp borders and no horizontal fade.
