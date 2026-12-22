@@ -1,5 +1,11 @@
 # Cinema releases
 
+## 1.0.3
+
+- The watch page now reads video colours directly from the player, independently of Ambient mode.
+- If Android cannot copy video frames, the strips can use a small sample of the displayed video and retry normal capture automatically.
+- The Natural fade and all lighting settings from 1.0.2 stay the same.
+
 ## 1.0.2
 
 - Light starts at each edge of the video and fades towards the outside of the screen.

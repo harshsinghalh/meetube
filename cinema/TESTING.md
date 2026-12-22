@@ -1,5 +1,44 @@
 # Testing MeeTube Cinema
 
+## Watch page lighting in 1.0.3
+
+The original demo uses the offline test player. The watch page plays video through Media3, usually on a TextureView. In [the 1.0.2 reproduction](https://github.com/harshsinghalh/meetube/actions/runs/51069646480), forcing the ambient reader into its failure state stopped both strips while the video continued to play. Android 11 showed the older background effect. Android 15 showed black side bars. The diagnostic run completed successfully because it logged the failure for comparison.
+
+Cinema now requests a 32 × 64 copy from the active playback surface. If the regular video surface is unavailable or a copy fails, it can sample the displayed texture. This fallback reuses a bitmap and waits at least 100 ms between reads because reading a texture can block the UI thread. The strip retries the surface after three seconds or when it changes. A separate check catches a successful but empty copy. It keeps genuinely black scenes dark. HDR uses the active SurfaceView, without falling back to the hidden texture.
+
+[WatchLightingTest](src/androidTest/java/com/newtube/mobile/cinema/WatchLightingTest.java) opens the bundled clip as a downloaded video on the normal watch page. It measures the colour and falloff at three positions in each margin, then lets playback reach the scene where pink and blue trade places. It repeats both checks with the ambient reader disabled, with the regular capture source unavailable and after 24 pause, seek and resume cycles.
+
+An early test kept seeking into the middle of the clip. [It detected the opening colours but missed the reversal](https://github.com/harshsinghalh/meetube/actions/runs/51070766531). The first two keyframes are at 0 and 8.33 seconds. The updated test lets playback run across the transition and checks the playback position before accepting a screenshot. The colour thresholds are unchanged.
+
+[Android 11 passed all three checks](https://github.com/harshsinghalh/meetube/actions/runs/51071583378/job/157693256210) after updating the x86_64 debug build from 1.0.2 to 1.0.3. The saved control speed was still present after playback.
+
+Early Android 15 runs used emulator 37.3.10. The first attempt showed an unresponsive Pixel Launcher dialog over the video. Later attempts lost the graphics connection or stalled during playback, [even with the emulator’s hardware decoder disabled](https://github.com/harshsinghalh/meetube/actions/runs/51075080061). The emulator also logged invalid graphics buffers in the 1.0.2 run.
+
+On emulator 35.6.11 the [software decoder run](https://github.com/harshsinghalh/meetube/actions/runs/51117290509) advanced the playback clock while both the picture and the margins stayed black. A [diagnostic run](https://github.com/harshsinghalh/meetube/actions/runs/51117596484) with the same app captured [blue on the left](docs/watch-15-blue.png) and [pink on the left](docs/watch-15-pink.png) before the emulator disconnected. The two screenshots show the colours in opposite positions. Both passed the colour and fade checks across all 41 sampled rows per side. A [landscape-only run](https://github.com/harshsinghalh/meetube/actions/runs/51118628156) also lost its emulator connection. The full Android 15 watch-page stress test remains unverified.
+
+The emulators played the bundled clip locally. Live YouTube playback and the signed ARM release on a physical phone remain untested. The 1.0.3 release APK has the same package and signing certificate as 1.0.2.
+
+All 1,484 host tests passed without skips. The mobile suite covered 1,078 tests, shared code 355 and SABR 51. This includes two watch-page capture tests for missing producers, failed and empty copies, paused playback and genuine black frames. A separate stress run covered one million colour updates. Sampling and one interpolation step took 0.0070 ms at p95 and 0.0351 ms at p99 on the Linux host. These figures exclude frame capture, drawing and display time.
+
+### Compare the recording with the demo
+
+[1.0.2 on Android 15](docs/watch-before.png) · [1.0.3 on Android 15](docs/watch-15-pink.png) · [1.0.3 on Android 11](docs/watch-page.png) · [Texture fallback](docs/watch-fallback.png) · [Watch the app recording](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.3/watch.mp4)
+
+The Android 11 emulator recorded the regular watch page after the seek test. Both the recording and the [original demo](docs/demo.mp4) include a **brief flash**. The recording uses the same clip, with the controls hidden. It covers the first ten seconds. The demo runs for twelve seconds and includes a dark section at the end.
+
+The percentages show how much colour remains at two distances from the picture. We used the average peak RGB channel beside the picture as 100% on each side, following the measurement method below. The two videos have different durations and frame rates, so their absolute brightness can differ.
+
+| Video | Left halfway | Left outside | Right halfway | Right outside |
+| --- | ---: | ---: | ---: | ---: |
+| Published demo, 360 frames | 64.2% | 31.9% | 64.1% | 32.0% |
+| Watch page, 231 frames | 64.1% | 32.0% | 64.5% | 32.2% |
+
+To reproduce the measurements with FFmpeg, ffprobe and NumPy, save the recording as `watch.mp4` in the repository root and run the command below. It reads every recorded frame once.
+
+```bash
+python3 cinema/tools/lighting_compare.py --recording cinema/docs/demo.mp4 watch.mp4
+```
+
 ## What changed in 1.0.2
 
 [Watch the same frames in both versions](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.2/comparison.mp4). The top half shows Uniform lighting in 1.0.1. The bottom half shows Natural lighting in 1.0.2. **The clip contains a brief flash at 9.3 seconds.**
@@ -91,7 +130,7 @@ This exercises the sync fixtures, release metadata, offline effects, mobile, com
 
 The source construction benchmark uses four local fixtures with 200 warmup and 200 measured iterations each. Gradle writes XML results under each module’s `build/test-results/` directory. To use a system browser, set `CHROMIUM` to its absolute path.
 
-On a disposable x86_64 Android emulator, run `cinema/tools/device.sh emulator-5554` with the actual emulator serial. The script changes the emulator’s size and density. The instrumented test checks for colour at both edges, repeatedly pauses and seeks, recreates the activity twice and verifies that style choices persist. A second test samples three columns per margin during playback. It checks that each side gets darker towards the outside in Natural mode, stays even in Uniform mode and goes black when disabled.
+On a disposable x86_64 Android emulator, run `cinema/tools/device.sh emulator-5554` with the actual emulator serial. The script changes the emulator’s size, density and rotation settings. The instrumented test checks for colour at both edges, repeatedly pauses and seeks, recreates the activity twice and verifies that style choices persist. A second test samples three columns per margin during preview playback. It checks that each side gets darker towards the outside in Natural mode, stays even in Uniform mode and goes black when disabled. The watch page test above covers the main player.
 
 ### Before promoting a build
 

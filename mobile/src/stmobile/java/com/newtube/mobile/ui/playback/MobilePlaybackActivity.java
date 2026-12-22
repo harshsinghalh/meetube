@@ -3033,8 +3033,8 @@ public class MobilePlaybackActivity extends MobileActivity
             if (mCinemaStrip != null) mCinemaStrip.close();
             mCinemaStrip = LightStrip.attach(mVideoArea, mPlayerView.getContentFrame(),
                     () -> mHdrOutput && mHdrSurface != null && !mHdrSwapPending
-                            ? mHdrSurface.getHolder().getSurface()
-                            : mVideoTexture != null ? AmbientGlow.producer(mVideoTexture) : null,
+                            ? mHdrSurface.getHolder().getSurface() : mSessionSurface,
+                    () -> mHdrOutput || mHdrSwapPending ? null : mVideoTexture,
                     () -> mExoPlayerController != null && isPlaying() && !mIsInPip && !mAudioOnly);
             SakugaLayer.open(mVideoArea);
         }

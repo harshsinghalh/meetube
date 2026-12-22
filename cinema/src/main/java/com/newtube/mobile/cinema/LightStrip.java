@@ -23,6 +23,10 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
     private final View picture;
     private final Supplier<Surface> source;
     private final BooleanSupplier playing;
+    private final Supplier<TextureView> texture;
+    private Bitmap textureFrame;
+    private Surface pendingSurface, fallbackSurface;
+    private long retryCopyAt, nextBlackCheck;
     private final Handler main = new Handler(Looper.getMainLooper());
     // On older Android versions PixelCopy.request can block the caller until the GPU finishes.
     private final ExecutorService reader = Executors.newSingleThreadExecutor(r -> new Thread(r, "Cinema capture"));
@@ -51,19 +55,26 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
     private long lastDraw, nextCheck;
 
     public static LightStrip attach(FrameLayout area, View frame, Supplier<Surface> source, BooleanSupplier playing) {
+        return attach(area, frame, source, () -> null, playing);
+    }
+
+    public static LightStrip attach(FrameLayout area, View frame, Supplier<Surface> source,
+                                    Supplier<TextureView> texture, BooleanSupplier playing) {
         SharedPreferences p = Cinema.prefs(area.getContext());
         if (frame == null || !Cinema.enabled(p, "edges")
                 || !(p.getBoolean("left", true) || p.getBoolean("right", true))) return null;
-        LightStrip strip = new LightStrip(area.getContext(), frame, source, playing);
+        LightStrip strip = new LightStrip(area.getContext(), frame, source, texture, playing);
         area.addView(strip, 0, new FrameLayout.LayoutParams(-1, -1));
         strip.post(strip);
         return strip;
     }
 
-    private LightStrip(Context c, View picture, Supplier<Surface> source, BooleanSupplier playing) {
+    private LightStrip(Context c, View picture, Supplier<Surface> source,
+                       Supplier<TextureView> texture, BooleanSupplier playing) {
         super(c);
         this.picture = picture;
         this.source = source;
+        this.texture = texture;
         this.playing = playing;
         prefs = Cinema.prefs(c);
         left = prefs.getBoolean("left", true);
@@ -121,72 +132,134 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
             postDelayed(this, 240);
             return;
         }
-        tune(SystemClock.uptimeMillis());
-        Surface s;
+        long now = SystemClock.uptimeMillis();
+        tune(now);
+        Surface s = activeSurface();
+        if (s == null || !s.isValid() || (s == fallbackSurface && now < retryCopyAt)) {
+            if (!copyTexture()) failed();
+            return;
+        }
+        if (capture == null) allocate();
+        Bitmap buffer = capture;
+        pendingSurface = s;
+        reader.execute(() -> {
+            try {
+                PixelCopy.request(s, buffer, this, main);
+            } catch (IllegalArgumentException | IllegalStateException released) {
+                main.post(() -> onPixelCopyFinished(PixelCopy.ERROR_SOURCE_INVALID));
+            }
+        });
+    }
+
+    private Surface activeSurface() {
         try {
-            s = source.get();
+            return source.get();
         } catch (IllegalArgumentException | IllegalStateException detached) {
-            failed();
-            return;
+            return null;
         }
-        if (s == null || !s.isValid()) {
-            failed();
-            return;
+    }
+
+    // TextureView.getBitmap must run on the UI thread and can wait for the GPU. Only
+    // use it when the decoder surface cannot supply frames. Reuse one small bitmap.
+    private boolean copyTexture() {
+        TextureView view = texture.get();
+        if (view == null || !view.isAvailable() || !view.isShown() || view.getAlpha() <= 0f) return false;
+        if (textureFrame == null) {
+            textureFrame = Bitmap.createBitmap(EdgeColours.WIDTH, EdgeColours.HEIGHT, Bitmap.Config.ARGB_8888);
         }
         try {
-            if (capture == null) allocate();
-            Bitmap buffer = capture;
-            reader.execute(() -> {
-                try {
-                    PixelCopy.request(s, buffer, this, main);
-                } catch (IllegalArgumentException | IllegalStateException released) {
-                    main.post(this::failed);
-                }
-            });
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            failed();
+            textureFrame.eraseColor(Color.TRANSPARENT);
+            if (view.getBitmap(textureFrame) == null) return false;
+        } catch (IllegalArgumentException | IllegalStateException detached) {
+            return false;
         }
+        readEdges(textureFrame, false);
+        displaySample(Math.max(interval, 100));
+        return true;
     }
 
     private void failed() {
         if (stopped) return;
         if (++failures >= 3) {
-            if (wide) {
-                wide = false;
-                capture = null;
-            }
             ready = false;
             invalidate();
         }
-        postDelayed(this, failures < 3 ? 125 : 1000);
+        postDelayed(this, failures < 3 ? 125 : 500);
     }
 
     @Override public void onPixelCopyFinished(int result) {
         if (stopped) return;
-        if (result != PixelCopy.SUCCESS) {
-            failed();
+        Surface requested = pendingSurface;
+        pendingSurface = null;
+        if (requested != null && requested != activeSurface()) {
+            // A handoff or HDR switch completed while this copy was in flight.
+            postDelayed(this, 16);
             return;
         }
+        if (result != PixelCopy.SUCCESS) {
+            if (wide) {
+                wide = false;
+                capture = null;
+                samples = null;
+                postDelayed(this, 16);
+                return;
+            }
+            if (copyTexture()) {
+                fallbackSurface = requested;
+                retryCopyAt = SystemClock.uptimeMillis() + 3000;
+            } else {
+                failed();
+            }
+            return;
+        }
+        fallbackSurface = null;
+        boolean colour = readEdges(capture, wide);
+        // Some drivers report SUCCESS with an empty buffer. Check against the displayed
+        // texture at most once per second. A genuine black scene must stay black.
+        long now = SystemClock.uptimeMillis();
+        if (!colour && now >= nextBlackCheck) {
+            nextBlackCheck = now + 1000;
+            if (copyTexture()) {
+                if (hasLight()) {
+                    fallbackSurface = requested;
+                    retryCopyAt = now + 3000;
+                }
+                return;
+            }
+        }
+        displaySample(interval);
+    }
+
+    private void displaySample(int delay) {
         failures = 0;
-        if (wide) {
+        colours.sample(rgb, delay);
+        ready = true;
+        postInvalidateOnAnimation();
+        postDelayed(this, delay);
+    }
+
+    private boolean hasLight() {
+        for (float channel : rgb) if (channel > .01f) return true;
+        return false;
+    }
+
+    private boolean readEdges(Bitmap frame, boolean halfFloat) {
+        if (halfFloat) {
             samples.clear();
-            capture.copyPixelsToBuffer(samples);
+            frame.copyPixelsToBuffer(samples);
         } else {
-            capture.getPixels(input, 0, capture.getWidth(), 0, 0, capture.getWidth(), capture.getHeight());
+            frame.getPixels(input, 0, frame.getWidth(), 0, 0, frame.getWidth(), frame.getHeight());
         }
         for (int y = 0; y < EdgeColours.HEIGHT; y++) {
             for (int x = 0; x < 8; x++) {
                 int i = y * EdgeColours.WIDTH + (x < 4 ? x : EdgeColours.WIDTH - 8 + x);
                 for (int c = 0; c < 3; c++) {
-                    rgb[3 * i + c] = wide ? Half.toFloat(samples.get(4 * i + c))
+                    rgb[3 * i + c] = halfFloat ? Half.toFloat(samples.get(4 * i + c))
                             : ((input[i] >>> (16 - 8 * c)) & 255) / 255f;
                 }
             }
         }
-        colours.sample(rgb, interval);
-        ready = true;
-        postInvalidateOnAnimation();
-        postDelayed(this, interval);
+        return hasLight();
     }
 
     private static int channel(float f) { return Math.min(255, Math.round(255 * f)); }

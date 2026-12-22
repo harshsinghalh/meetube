@@ -22,7 +22,7 @@ final class CinemaPage {
                         com.newtube.mobile.cinema.CinemaPreview.class))));
         toggle("safe", "Use original player", "Suspend all Cinema effects without losing your choices.", false);
         rows.add(SettingsRow.header("Side lighting"));
-        toggle("edges", "Match video colours", "Fill the side margins in landscape. The picture keeps its original size.", true);
+        toggle("edges", "Match video colours", "Light the space beside a landscape video. Pinch in to fit if zoom hides the sides.", true);
         toggle("left", "Left edge", null, true);
         toggle("right", "Right edge", null, true);
         toggle("gradient", "Gradient", "Follow 32 colours down each edge. Turn off for one colour per side.", true);

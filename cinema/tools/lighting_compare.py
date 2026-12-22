@@ -1,4 +1,4 @@
-"""Compare the side margins of two 1200×540 Cinema preview videos.
+"""Compare the side margins of two 1200×540 Cinema videos.
 
 Run with Python 3, NumPy, FFmpeg and ffprobe. The output describes encoded
 pictures. It cannot predict a phone's brightness, gamma or viewing comfort.
@@ -10,20 +10,25 @@ import subprocess
 import numpy as np
 
 
-def measure(path):
+def measure(path, recording=False):
     metadata = subprocess.check_output([
         "ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-        "stream=width,height,avg_frame_rate", "-of", "json", path,
+        "stream=width,height,avg_frame_rate,nb_frames", "-of", "json", path,
     ])
     video = json.loads(metadata)["streams"][0]
-    if (video["width"], video["height"], video["avg_frame_rate"]) != (1200, 540, "30/1"):
+    if (video["width"], video["height"]) != (1200, 540):
+        raise ValueError(f"{path} must be 1200×540")
+    if not recording and video["avg_frame_rate"] != "30/1":
         raise ValueError(f"{path} must be a 1200×540, 30 fps Cinema preview")
+    expected = int(video["nb_frames"]) if recording else 360
+    # Keep each actual frame once, even with variable screenrecord timestamps.
+    timing = ["-fps_mode", "passthrough", "-enc_time_base", "1:1000000"] if recording else []
     channels = np.linspace(0, 1, 256)
     linear = np.where(channels <= .04045, channels / 12.92, ((channels + .055) / 1.055) ** 2.4)
     frames = []
     with subprocess.Popen([
         "ffmpeg", "-v", "error", "-threads", "2", "-i", path, "-map", "0:v:0",
-        "-pix_fmt", "rgb24", "-f", "rawvideo", "-",
+        *timing, "-pix_fmt", "rgb24", "-f", "rawvideo", "-",
     ], stdout=subprocess.PIPE) as decoder:
         while data := decoder.stdout.read(1200 * 540 * 3):
             rgb = np.frombuffer(data, np.uint8).reshape(540, 1200, 3)
@@ -39,8 +44,8 @@ def measure(path):
                        for side in bands for x in (2, 58, 114)]
             frames.append([luminance.mean(), *luminance.mean(axis=(1, 2)), span.mean(), outer,
                            *samples])
-    if decoder.returncode or len(frames) != 360:
-        raise ValueError(f"Expected 360 complete frames from {path}")
+    if decoder.returncode or not frames or len(frames) != expected:
+        raise ValueError(f"Expected {expected} complete frames from {path}")
     return np.mean(frames, axis=0)
 
 
@@ -48,8 +53,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("before")
     parser.add_argument("after")
+    parser.add_argument("--recording", action="store_true",
+                        help="the second file is an Android screen recording with its own frame rate and duration")
     args = parser.parse_args()
-    before, after = measure(args.before), measure(args.after)
+    before, after = measure(args.before), measure(args.after, args.recording)
     print("Metric                  Before     After     Ratio")
     labels = ("Both sides", "Left", "Right", "RGB channel span", "Outer half of sides")
     labels += tuple(f"{side} {position} RGB" for side in ("Left", "Right")

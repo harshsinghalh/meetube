@@ -2,13 +2,15 @@
 
 A sunset can light one side of the player orange and leave the other blue. MeeTube Cinema fills the black bars with two crisp RGB strips. Each strip picks up colours from the nearest edge of the video. The light is strongest there and fades towards the edge of the screen. The picture stays the same size.
 
-[Download the Android APK](https://github.com/harshsinghalh/meetube/releases) · [Watch the 12-second demo](cinema/docs/demo.mp4) · [Compare Uniform and Natural](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.2/comparison.mp4) · [Test results](cinema/TESTING.md)
+[Download the Android APK](https://github.com/harshsinghalh/meetube/releases) · [Watch the app recording](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.3/watch.mp4) · [Original demo](cinema/docs/demo.mp4) · [Test results](cinema/TESTING.md)
 
-![Liquid Glass controls above Afterglow, with pink light on the left and blue on the right](cinema/docs/liquid.png)
+![The watch page playing Afterglow with independent light on each side](cinema/docs/watch-page.png)
 
 <!-- cinema-release -->
-**[Cinema 1.0.2](https://github.com/harshsinghalh/meetube/releases/tag/cinema-v1.0.2)** · Light starts at each edge of the video and fades towards the outside of the screen.
+**[Cinema 1.0.3](https://github.com/harshsinghalh/meetube/releases/tag/cinema-v1.0.3)** · The watch page now reads video colours directly from the player, independently of Ambient mode.
 <!-- /cinema-release -->
+
+The screenshot and recording show the regular watch page playing the offline clip on an Android 11 emulator. [Compare the missing lights in 1.0.2](cinema/docs/watch-before.png) or [see the colours switch sides during fallback](cinema/docs/watch-fallback.png). The videos contain a brief flash.
 
 ## Try it on your phone
 
@@ -33,13 +35,15 @@ Open **Settings → Cinema → Play lighting test**. Watch the sky change from p
 
 The Android 15 screenshot shows the two sides after the colours switch places. Compare [the colours before the switch on Android 11](cinema/docs/android-11.png).
 
-See the same frame with [a continuous gradient](cinema/docs/colour.png), [LED segments](cinema/docs/segments.png) or [one solid colour per side](cinema/docs/solid.png). These images and the demo use Android’s graphics library to render the test player. The demo changes control styles halfway through.
+See the same frame with [a continuous gradient](cinema/docs/colour.png), [LED segments](cinema/docs/segments.png) or [one solid colour per side](cinema/docs/solid.png). These images and the [Liquid Glass preview](cinema/docs/liquid.png) use Android’s graphics library to render the test player. The demo changes control styles halfway through.
 
 In the test player, the arrows skip two seconds. On the watch page they still play the previous or next video.
 
 ### Where the light appears
 
-Play a video that leaves space on both sides in landscape. A full-width video leaves no margins to light. Use **Playback → Ambient mode** to change the background below the video separately.
+Play a video in landscape. If zoom fills the screen, pinch in to fit the picture. A video that already matches the screen width leaves no side margins to light.
+
+If the sides stay dark, open **MeeTube Cinema** and check **Settings → Cinema**. Turn on **Match video colours**, **Left edge** and **Right edge**, and leave **Use original player** off. Reopen the video. The strips work independently of **Playback → Ambient mode**, which controls the background below the video. Protected video can prevent Android from sharing the colours.
 
 Cinema reads a small copy of the video locally. It samples 32 zones on each side and draws transitions at the screen’s pace. The fade changes the strength of each colour with distance. There is no blur filter. Battery saver and heat slow the sampling. Wide-gamut devices can use a higher precision buffer. Actual output depends on the video, Android and the display. See [how the renderer works](cinema/TESTING.md#the-colour-path).
 
