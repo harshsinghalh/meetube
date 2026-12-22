@@ -51,8 +51,13 @@ public class PreviewRenderTest {
                     .redirectError(ProcessBuilder.Redirect.INHERIT).start();
             frame = Bitmap.createBitmap(960,540,Bitmap.Config.ARGB_8888);
         }
-        for (int style : new int[] {1,2}) {
-            Cinema.prefs(RuntimeEnvironment.getApplication()).edit().putInt("style",style).commit();
+        String[] renders = movie ? new String[]{"liquid", "colour"}
+                : new String[]{"liquid", "colour", "segments", "solid"};
+        for (String render : renders) {
+            int style = render.equals("liquid") ? 1 : 2;
+            Cinema.prefs(RuntimeEnvironment.getApplication()).edit().putInt("style",style)
+                    .putBoolean("segments",render.equals("segments"))
+                    .putBoolean("gradient",!render.equals("solid")).commit();
             try (var controller = Robolectric.buildActivity(CinemaPreview.class).create().start().visible()) {
                 CinemaPreview activity = controller.get();
                 FrameLayout root = ReflectionHelpers.getField(activity,"root");
@@ -88,7 +93,7 @@ public class PreviewRenderTest {
                     }
                     bar.setProgress(time);
                     clock.setText(time<10000 ? "0:0"+time/1000 : "0:"+time/1000);
-                    thumb.drawBitmap(frame,null,new Rect(0,0,32,32),new Paint(Paint.FILTER_BITMAP_FLAG));
+                    thumb.drawBitmap(frame,null,new Rect(0,0,capture.getWidth(),capture.getHeight()),new Paint(Paint.FILTER_BITMAP_FLAG));
                     strip.onPixelCopyFinished(PixelCopy.SUCCESS);
                     output.eraseColor(0);
                     strip.draw(canvas);
@@ -108,7 +113,7 @@ public class PreviewRenderTest {
                         encode.getOutputStream().write(outputBytes.array());
                     } else if (input.isFile()) {
                         try (FileOutputStream out = new FileOutputStream(new File(folder,
-                                style == 1 ? "liquid.png" : "colour.png"))) {
+                                render + ".png"))) {
                             output.compress(Bitmap.CompressFormat.PNG,100,out);
                         }
                     }

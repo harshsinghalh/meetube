@@ -25,12 +25,13 @@ final class CinemaPage {
         toggle("edges", "Match video colours", "Fill the side margins in landscape. The picture keeps its original size.", true);
         toggle("left", "Left edge", null, true);
         toggle("right", "Right edge", null, true);
-        toggle("gradient", "Gradient", "Blend neighbouring zones. Turn off for one colour per side.", true);
+        toggle("gradient", "Gradient", "Follow 32 colours down each edge. Turn off for one colour per side.", true);
+        toggle("segments", "LED segments", "Give each colour a sharp boundary when Gradient is on.", false);
         toggle("corners", "Corner glow", "Bring out the light at the top and bottom.", true);
         toggle("sparkle", "Sparkles", "Small glints follow bright colours.", false);
         toggle("brightness", "Adaptive brightness", "Soften the glow in bright scenes.", true);
         toggle("cuts", "Detect scene changes", "Follow hard cuts quickly and soften flashes.", true);
-        choice("strength", "Intensity", 2, "25%", "50%", "75%", "100%");
+        choice("strength", "Intensity", 3, "25%", "50%", "75%", "100%");
         choice("colour", "Saturation", 2, "Muted", "Natural", "Vivid", "Rich");
         choice("smooth", "Transition", 1, "Quick", "Smooth", "Slow");
         choice("performance", "Sampling", 0, "Automatic", "Battery saver", "Balanced", "Performance", "Ultra");

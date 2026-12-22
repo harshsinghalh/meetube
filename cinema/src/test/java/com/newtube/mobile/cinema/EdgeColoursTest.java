@@ -16,10 +16,10 @@ public class EdgeColoursTest {
         EdgeColours e = new EdgeColours(true,true,false,1,3,1);
         e.sample(rgb,33);
         assertTrue(e.tick(8));
-        for (int i=0; i<32; i++) {
-            assertEquals(i < 16 ? 1 : 0, e.visible[3*i], .0001f);
+        for (int i=0; i<EdgeColours.COUNT; i++) {
+            assertEquals(i < EdgeColours.ZONES ? 1 : 0, e.visible[3*i], .0001f);
             assertEquals(0, e.visible[3*i+1], .0001f);
-            assertEquals(i < 16 ? 0 : 1, e.visible[3*i+2], .0001f);
+            assertEquals(i < EdgeColours.ZONES ? 0 : 1, e.visible[3*i+2], .0001f);
         }
         e.sample(rgb,33);
         assertFalse(e.tick(8));
@@ -32,7 +32,7 @@ public class EdgeColoursTest {
             e.sample(rgb,16);
             e.tick(8);
             assertEquals(gradient ? 1 : .5, e.visible[0], .001);
-            assertEquals(gradient ? 0 : .5, e.visible[45], .001);
+            assertEquals(gradient ? 0 : .5, e.visible[3 * (EdgeColours.ZONES - 1)], .001);
         }
     }
 
@@ -49,26 +49,95 @@ public class EdgeColoursTest {
         assertFalse(e.tick(16));
     }
 
+    private float[] render(boolean adaptive, int colour, int strength) {
+        EdgeColours e = new EdgeColours(true,true,adaptive,colour,strength,1);
+        e.sample(rgb, 33);
+        e.tick(8);
+        return e.visible;
+    }
+
+    @Test public void noColourCastInGreysShadowsAndWhiteHighlights() {
+        for (int setting=0; setting<4; setting++) {
+            for (float input : new float[]{Float.NaN, -1, 0, .01f, .3f, .7f, 1, Float.POSITIVE_INFINITY}) {
+                Arrays.fill(rgb,input);
+                float[] out = render(true,setting,3);
+                for (float v : out) {
+                    assertTrue(Float.isFinite(v));
+                    assertEquals(out[0],v,.00001f);
+                    if (!(input > 0)) assertEquals(0,v,0);
+                    if (input >= 1) assertTrue(v > .35f && v < .55f);
+                }
+            }
+        }
+    }
+
+    @Test public void richPreservesHueAndIntensityStepsForEachPrimary() {
+        for (int channel=0; channel<3; channel++) {
+            for (int i=0; i<rgb.length; i+=3) {
+                rgb[i + channel] = .4f;
+                rgb[i + (channel+1)%3] = .25f;
+                rgb[i + (channel+2)%3] = .1f;
+            }
+            float[] natural = render(false,1,3);
+            float[] rich = render(false,3,3);
+            assertTrue(rich[channel] > .65f);
+            assertTrue(rich[(channel+2)%3] < natural[(channel+2)%3]);
+            for (int power=0; power<4; power++) {
+                float[] out = render(false,3,power);
+                assertEquals(rich[channel]*(power+1)*.25f,out[channel],.0001f);
+                assertEquals((out[channel]+out[(channel+2)%3])/2,out[(channel+1)%3],.0001f);
+                assertEquals(out[channel],out[3*EdgeColours.ZONES+channel],.0001f);
+            }
+        }
+    }
+
+    @Test public void oneColourfulPixelSurvivesWhiteTextOnBothEdges() {
+        Arrays.fill(rgb,1);
+        for (int x : new int[]{0,EdgeColours.WIDTH-1}) rgb[x*3+1] = rgb[x*3+2] = 0;
+        float[] out = render(true,2,3);
+        assertTrue(out[0] - out[1] > .4f);
+        assertEquals(out[1],out[2],.0001f);
+        assertEquals(out[0],out[3*EdgeColours.ZONES],.0001f);
+        assertEquals(out[3],out[4],.0001f);
+    }
+
+    @Test public void aFlashOnOneSideIsDampedEvenWithTheOtherSideBlack() {
+        EdgeColours e = new EdgeColours(true,true,true,2,3,1);
+        e.sample(rgb,16);
+        e.tick(8);
+        for (int y=0; y<EdgeColours.HEIGHT; y++) {
+            int i = y*EdgeColours.WIDTH*3;
+            Arrays.fill(rgb,i,i+12,1);
+        }
+        e.sample(rgb,16);
+        e.tick(16);
+        assertTrue(e.visible[0] > 0 && e.visible[0] < .065f);
+        e.tick(300);
+        assertTrue(e.visible[0] > .45f && e.visible[0] < .55f);
+        for (int i=3*EdgeColours.ZONES; i<e.visible.length; i++) assertEquals(0,e.visible[i],0);
+    }
+
     @Test public void stress() {
         Random r = new Random(2026);
-        long[] times = new long[100000];
-        for (int n=0; n<100; n++) {
+        int cases = Integer.parseInt(System.getenv().getOrDefault("CINEMA_STRESS", "100"));
+        long[] times = new long[cases * 1000];
+        for (int n=0; n<cases; n++) {
             EdgeColours e = new EdgeColours(r.nextBoolean(),r.nextBoolean(),r.nextBoolean(),
                     r.nextInt(4),r.nextInt(4),r.nextInt(3));
             for (int frame=0;frame<1000;frame++) {
                 for (int j=0; j<24; j++) {
-                    int i = (r.nextInt(32) * 32 + (r.nextBoolean() ? 0 : 28)) * 3;
+                    int i = (r.nextInt(EdgeColours.HEIGHT) * EdgeColours.WIDTH + (r.nextBoolean() ? 0 : 28)) * 3;
                     Arrays.fill(rgb,i,i+12,r.nextFloat()*2-.2f);
                 }
                 long start = System.nanoTime();
                 e.sample(rgb,17);
                 e.tick(8.33f);
                 times[n*1000+frame] = System.nanoTime()-start;
-                for (float v:e.visible) assertTrue(Float.isFinite(v) && v >= -.001f && v <= 1.251f);
+                for (float v:e.visible) assertTrue(Float.isFinite(v) && v >= -.001f && v <= 1.001f);
             }
         }
         Arrays.sort(times);
-        System.out.printf("100000 synthetic samples, sample + tick only, p50 %d ns, p95 %d ns, p99 %d ns%n",
-                times[50000],times[95000],times[99000]);
+        System.out.printf("%d synthetic samples, sample + tick only, p50 %d ns, p95 %d ns, p99 %d ns%n",
+                times.length,times[500*cases],times[950*cases],times[990*cases]);
     }
 }

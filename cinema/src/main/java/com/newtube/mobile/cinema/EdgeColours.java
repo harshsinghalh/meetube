@@ -1,8 +1,8 @@
 package com.newtube.mobile.cinema;
 
-/** One 32x32 copy, four columns at each edge, two scanlines per zone. No per-frame objects. */
+/** 32x64 capture, four columns at each edge and two scanlines per zone. */
 final class EdgeColours {
-    static final int WIDTH = 32, HEIGHT = 32, ZONES = HEIGHT / 2;
+    static final int WIDTH = 32, HEIGHT = 64, ZONES = HEIGHT / 2;
     static final int COUNT = 2 * ZONES;
     private final float[] previous = new float[COUNT * 3];
     private final float[] target = new float[COUNT * 3];
@@ -17,50 +17,62 @@ final class EdgeColours {
         this.gradient = gradient;
         this.cuts = cuts;
         this.auto = auto;
-        saturation = new float[]{.65f, 1f, 1.3f, 1.6f}[Math.max(0, Math.min(3, colour))];
+        saturation = new float[]{-.38f, 0, 1f, 1.65f}[Math.max(0, Math.min(3, colour))];
         this.strength = .25f * (Math.min(3, Math.max(0, strength)) + 1);
         this.smooth = smooth == 0 ? .5f : smooth == 2 ? 2f : 1f;
     }
 
-    /** Float input is interleaved, nonlinear extended sRGB. Keep highlights until tone mapping. */
+    private static float finite(float v) {
+        return v > 0 ? Math.min(1.5f, v) : 0;
+    }
+
+    /** Keep genuinely colourful pixels when a zone also contains black bars or white text.
+     * Walk inwards from each edge so the weighting is symmetric in screen space. */
+    private void readZone(float[] rgb, int zone, int base) {
+        int step = zone < ZONES ? 3 : -3;
+        int start = 3 * ((zone % ZONES) * 2 * WIDTH + (step == 3 ? 0 : WIDTH - 1));
+        float rs = 0, gs = 0, bs = 0, weights = 0;
+        for (int y = 0; y < 2; y++) {
+            int i = start + y * WIDTH * 3;
+            for (int x = 0; x < 4; x++, i += step) {
+                float r = finite(rgb[i]), g = finite(rgb[i+1]), b = finite(rgb[i+2]);
+                float chroma = Math.max(r, Math.max(g,b)) - Math.min(r, Math.min(g,b));
+                float weight = (1 - .14f * x) * (1 + 4 * chroma);
+                rs += r * weight;
+                gs += g * weight;
+                bs += b * weight;
+                weights += weight;
+            }
+        }
+        raw[base] = rs / weights;
+        raw[base+1] = gs / weights;
+        raw[base+2] = bs / weights;
+    }
+
+    /** Interleaved extended sRGB. Decide timing on the source before changing the colours. */
     void sample(float[] rgb, int interval) {
         float delta = 0, light = 0, rise = 0;
-        int changed = 0;
+        int changed = 0, bright = 0;
         for (int z = 0; z < COUNT; z++) {
-            int offset = (z % ZONES) * 2 * WIDTH;
-            int start = z < ZONES ? 0 : WIDTH - 4;
-            int base = z * 3;
-            float zone = 0;
-            for (int channel = 0; channel < 3; channel++) {
-                float sum = 0;
-                for (int x = 0; x < 4; x++) {
-                    int i = (offset + start + x) * 3 + channel;
-                    sum += rgb[i] + rgb[i + WIDTH * 3];
-                }
-                float value = Math.min(1.5f, Math.max(0, sum / 8));
-                float diff = value - raw[base + channel];
-                zone += Math.abs(diff);
-                rise += diff;
-                light += value;
-                raw[base + channel] = value;
-            }
-            delta += zone;
-            if (zone > .48f) changed++;
+            int i = z * 3;
+            float r = raw[i], g = raw[i+1], b = raw[i+2];
+            readZone(rgb, z, i);
+            float dr = raw[i]-r, dg = raw[i+1]-g, db = raw[i+2]-b;
+            float diff = Math.abs(dr) + Math.abs(dg) + Math.abs(db);
+            delta += diff;
+            rise += dr + dg + db;
+            light += raw[i] + raw[i+1] + raw[i+2];
+            if (diff > .48f) changed++;
+            if (raw[i] + raw[i+1] + raw[i+2] > 2.2f && dr + dg + db > .8f) bright++;
         }
-        if (!first && delta < .001f) return; // don't restart an unfinished blend when paused
+        if (!first && delta < .001f) return;
         float mean = light / raw.length;
         int scene = cuts ? Scene.classify(delta / raw.length, changed / (float) COUNT,
                 mean, rise / raw.length) : Scene.STEADY;
-        boolean flash = scene == Scene.FLASH && mean > .72f && changed > COUNT / 2;
-        float gain = strength * (auto ? 1.12f - .38f * mean : 1);
+        boolean flash = cuts && (bright >= ZONES / 2 ||
+                (scene == Scene.FLASH && mean > .72f && changed > COUNT / 2));
         System.arraycopy(visible, 0, previous, 0, target.length);
-        for (int i = 0; i < raw.length; i += 3) {
-            float luma = .213f * raw[i] + .715f * raw[i + 1] + .072f * raw[i + 2];
-            for (int j = i; j < i + 3; j++) {
-                float v = gain * (luma + saturation * (raw[j] - luma));
-                target[j] = Math.min(1.25f, Math.max(0, v));
-            }
-        }
+        for (int i = 0; i < raw.length; i += 3) tone(i);
         if (!gradient) {
             for (int edge = 0; edge < 2; edge++) {
                 for (int c = 0; c < 3; c++) {
@@ -74,6 +86,33 @@ final class EdgeColours {
         duration = first ? 1 : flash ? 300 : smooth * (scene != Scene.STEADY ? 32 : Math.max(55, interval));
         elapsed = 0;
         first = false;
+    }
+
+    // Lift midtones without clipping individual channels. Scaling all differences from the
+    // peak equally preserves hue and leaves neutral footage neutral, even in Rich mode.
+    private void tone(int i) {
+        float r = raw[i], g = raw[i+1], b = raw[i+2];
+        float max = Math.max(r, Math.max(g,b));
+        float min = Math.min(r, Math.min(g,b));
+        float peak = Math.min(1, max);
+        float chroma = max - min;
+        float sat = chroma / Math.max(.0001f, max);
+        float gate = Math.max(0, Math.min(1, (peak - .025f) / .085f));
+        float colour = Math.min(1, chroma * 12) * gate;
+        float scale = saturation < 0 ? 1 + saturation :
+                Math.min(1 / Math.max(.0001f, sat), 1 + saturation * (1 - sat) * colour);
+        float lift = peak / (.24f + .76f * peak);
+        float value = peak + (lift - peak) * colour;
+        // Whites, subtitles and bright low-chroma skies need less light in the periphery.
+        if (auto) {
+            value *= 1 - .42f * (1 - sat * scale) * value;
+            // Green and cyan contribute much more perceived light than red or violet.
+            float luma = .213f * r + .715f * g + .072f * b;
+            value *= 1 - .27f * Math.max(0, luma - .55f);
+        }
+        float level = strength * value;
+        float gain = scale * level / Math.max(.0001f, max);
+        for (int j = i; j < i + 3; j++) target[j] = Math.max(0, level - (max - raw[j]) * gain);
     }
 
     boolean tick(float millis) {

@@ -1,33 +1,37 @@
 # MeeTube Cinema
 
-A sunset can light one side of the player orange and leave the other blue. MeeTube Cinema samples each edge of the video and fills the black bars with a soft glow. The picture stays the same size.
+A sunset can light one side of the player orange and leave the other blue. MeeTube Cinema fills the black bars with two crisp RGB strips. Each strip follows the colours along its own edge of the video. The picture stays the same size.
 
-[Download the Android APK](https://github.com/harshsinghalh/meetube/releases) · [Watch the 12-second demo](cinema/docs/demo.mp4) · [Test results](cinema/TESTING.md)
+[Download the Android APK](https://github.com/harshsinghalh/meetube/releases) · [Watch the 12-second demo](cinema/docs/demo.mp4) · [Compare the lighting in 1.0.0 and 1.0.1](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.1/comparison.mp4) · [Test results](cinema/TESTING.md)
 
 ![Liquid Glass controls above Afterglow, with pink light on the left and blue on the right](cinema/docs/liquid.png)
 
 <!-- cinema-release -->
-**[Cinema 1.0.0](https://github.com/harshsinghalh/meetube/releases/tag/cinema-v1.0.0)** · Follow each side of the picture with 16 colour zones or use one colour per side.
+**[Cinema 1.0.1](https://github.com/harshsinghalh/meetube/releases/tag/cinema-v1.0.1)** · Brighter RGB side lighting follows 32 colours on each edge, with crisp borders and no horizontal fade.
 <!-- /cinema-release -->
 
 ## Try it on your phone
 
 Install the Cinema APK on an ARM phone or tablet running Android 7 or newer. You can keep [the original MeeTube](https://github.com/yashoncode/meetube) installed. Cinema has its own sign-in and settings.
 
-Open **Settings → Cinema → Play lighting test**. Watch the sky change from pink to blue at the left edge, then follow the reflection on the right. The [offline clip](cinema/src/main/res/raw/tide.mp4) includes a **brief flash at 9.3 seconds**.
+Open **Settings → Cinema → Play lighting test**. Watch the sky change from pink to blue at the left edge, then follow the reflection on the right. New installs start at 100% intensity. An upgrade keeps the intensity you chose. The [offline clip](cinema/src/main/res/raw/tide.mp4) includes a **brief flash at 9.3 seconds**.
 
 | To change | In Settings → Cinema |
 | --- | --- |
+| Stronger colour | Set **Intensity** to **100%** and **Saturation** to **Vivid** or **Rich**. Leave **Adaptive brightness** on to tame white scenes. |
+| Separate bands of colour | Turn on **Gradient** and **LED segments** for 32 distinct bands on each side. |
 | Light on just one side | Turn off **Left edge** or **Right edge**. |
 | A single colour per side | Turn off **Gradient**. Each side still follows its own edge of the picture. |
-| Softer transitions | Set **Transition** to **Slow** and reduce **Intensity**. |
+| Slower transitions | Set **Transition** to **Slow** and reduce **Intensity**. |
 | Player controls | Choose **Liquid Glass**, **Colour Glass** or **Original**. |
 | Comic lettering and particles | Switch them on separately. **Animate controls** also respects Android’s reduced motion setting. |
 | All Cinema effects | Turn on **Use original player**. Your individual choices stay saved. |
 
 ![Colour Glass during video playback on the Android 15 emulator](cinema/docs/android-15.png)
 
-The Colour Glass screenshot comes from the Android 15 emulator. [See a Sakuga burst during playback](cinema/docs/sakuga.png) or [compare both styles on the same frame](cinema/docs/colour.png). The Liquid Glass image and demo use Android’s graphics library to render the test player. The demo changes styles halfway through.
+The Android 15 screenshot shows the two sides after the colours switch places. Compare [the opening scene on Android 11](cinema/docs/android-11.png).
+
+See the same frame with [a continuous gradient](cinema/docs/colour.png), [LED segments](cinema/docs/segments.png) or [one solid colour per side](cinema/docs/solid.png). These images and the demo use Android’s graphics library to render the test player. The demo changes control styles halfway through.
 
 In the test player, the arrows skip two seconds. On the watch page they still play the previous or next video.
 
@@ -35,7 +39,7 @@ In the test player, the arrows skip two seconds. On the watch page they still pl
 
 Play a video that leaves space on both sides in landscape. A full-width video leaves no margins to light. Use **Playback → Ambient mode** to change the background below the video separately.
 
-Cinema reads a small copy of the video locally. It samples 16 zones on each side and draws between samples at the screen’s pace. Battery saver and heat slow the sampling. Wide-gamut devices can use a higher precision buffer. Actual output depends on the video, Android and the display. See [how the renderer works](cinema/TESTING.md#the-colour-path).
+Cinema reads a small copy of the video locally. It samples 32 zones on each side and draws transitions at the screen’s pace. The strips fill the margins without a blur filter or a fade to black. Battery saver and heat slow the sampling. Wide-gamut devices can use a higher precision buffer. Actual output depends on the video, Android and the display. See [how the renderer works](cinema/TESTING.md#the-colour-path).
 
 ## Updates
 

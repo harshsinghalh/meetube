@@ -30,22 +30,22 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
     private final EdgeColours colours;
     private final float[] rgb = new float[EdgeColours.WIDTH * EdgeColours.HEIGHT * 3];
     private final int[] input = new int[EdgeColours.WIDTH * EdgeColours.HEIGHT];
-    private final int[] output = new int[EdgeColours.COUNT];
     private final int[] position = new int[2], origin = new int[2];
     private final Rect destination = new Rect();
-    private final Rect row = new Rect();
-    private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
-    private final Paint shade = new Paint(Paint.DITHER_FLAG);
+    private final Paint flat = new Paint(0);
+    private final boolean multicolour, segmented;
+    private final int[] stops = new int[2 * EdgeColours.ZONES];
+    private final long[] wideStops = new long[2 * EdgeColours.ZONES];
+    private final float[] positions = new float[2 * EdgeColours.ZONES];
+    private final Shader[] ramps = new Shader[2];
+    private final Paint trim = new Paint(0);
     private final Paint star = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final boolean left, right, corners, sparkle, animate;
-    private Bitmap capture, palette;
-    private ShortBuffer samples, pixels;
+    private Bitmap capture;
+    private ShortBuffer samples;
     private boolean wide, stopped, ready, saving;
-    private int interval, failures, lastHeight;
-    private final int[] widths = new int[2];
-    private final Shader[] fades = new Shader[2];
+    private int interval, failures;
     private long lastDraw, nextCheck;
-    private Shader ends;
 
     public static LightStrip attach(FrameLayout area, View frame, Supplier<Surface> source, BooleanSupplier playing) {
         SharedPreferences p = Cinema.prefs(area.getContext());
@@ -68,9 +68,12 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
         corners = prefs.getBoolean("corners", true);
         animate = Cinema.animations(c);
         sparkle = prefs.getBoolean("sparkle", false) && animate;
-        colours = new EdgeColours(prefs.getBoolean("gradient", true), prefs.getBoolean("cuts", true),
+        multicolour = prefs.getBoolean("gradient", true);
+        segmented = prefs.getBoolean("segments", false);
+        trim.setColor(0x16000000);
+        colours = new EdgeColours(multicolour, prefs.getBoolean("cuts", true),
                 prefs.getBoolean("brightness", true), prefs.getInt("colour", 2),
-                prefs.getInt("strength", 2), prefs.getInt("smooth", 1));
+                prefs.getInt("strength", 3), prefs.getInt("smooth", 1));
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         wide = Build.VERSION.SDK_INT >= 26 && prefs.getInt("precision", 0) == 0 &&
                 Cinema.display(c).isWideColorGamut() && !Cinema.lowMemory(c);
@@ -80,11 +83,7 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
     private void allocate() {
         Bitmap.Config config = wide ? Bitmap.Config.RGBA_F16 : Bitmap.Config.ARGB_8888;
         capture = Bitmap.createBitmap(EdgeColours.WIDTH, EdgeColours.HEIGHT, config);
-        palette = Bitmap.createBitmap(2, EdgeColours.ZONES, config);
-        if (wide) {
-            samples = buffer(capture);
-            pixels = buffer(palette);
-        }
+        if (wide) samples = buffer(capture);
     }
 
     private static ShortBuffer buffer(Bitmap bitmap) {
@@ -188,21 +187,12 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
 
     private static int channel(float f) { return Math.min(255, Math.round(255 * f)); }
 
-    private void upload() {
-        float[] v = colours.visible;
-        if (wide) pixels.clear();
-        for (int i = 0; i < EdgeColours.COUNT; i++) {
-            int j = 3 * (i / 2 + i % 2 * EdgeColours.ZONES);
-            if (wide) {
-                pixels.put(Half.toHalf(v[j])).put(Half.toHalf(v[j + 1])).put(Half.toHalf(v[j + 2])).put(Half.toHalf(1f));
-            } else {
-                output[i] = Color.rgb(channel(v[j]), channel(v[j + 1]), channel(v[j + 2]));
-            }
+    private void ink(float r, float g, float b) {
+        if (wide && Build.VERSION.SDK_INT >= 29) {
+            flat.setColor(Color.pack(r, g, b, 1f, ColorSpace.get(ColorSpace.Named.EXTENDED_SRGB)));
+        } else {
+            flat.setColor(Color.rgb(channel(r), channel(g), channel(b)));
         }
-        if (wide) {
-            pixels.flip();
-            palette.copyPixelsFromBuffer(pixels);
-        } else palette.setPixels(output, 0, 2, 0, 0, 2, EdgeColours.ZONES);
     }
 
     @Override protected void onDraw(Canvas canvas) {
@@ -210,7 +200,7 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
         long now = SystemClock.uptimeMillis();
         boolean blending = colours.tick(animate ? Math.max(1, Math.min(32, now - lastDraw)) : 1000);
         lastDraw = now;
-        if (blending) upload();
+        if (blending) ramps[0] = ramps[1] = null;
         getLocationInWindow(origin);
         picture.getLocationInWindow(position);
         int l = Math.max(0, Math.min(getWidth(), position[0] - origin[0]));
@@ -224,33 +214,73 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
         if (blending || glints) postInvalidateOnAnimation();
     }
 
+    @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        ramps[0] = ramps[1] = null;
+    }
+
+    // One vertical colour ramp for each side. No bitmap stretching, cross-edge sampling,
+    // horizontal falloff or blur. The shader copies the stops, so the buffers can be reused.
+    private Shader ramp(int side, int h) {
+        if (ramps[side] != null) return ramps[side];
+        int count = EdgeColours.ZONES;
+        float[] v = colours.visible;
+        float before = .5f;
+        for (int z = 0; z < count; z++) {
+            int j = (side * count + z) * 3;
+            // Preserve cuts such as a skyline. Only interpolate the gradual colour changes.
+            float after = .5f;
+            if (z + 1 < count) {
+                float change = Math.max(Math.abs(v[j]-v[j+3]),
+                        Math.max(Math.abs(v[j+1]-v[j+4]), Math.abs(v[j+2]-v[j+5])));
+                after = .5f * Math.min(1, Math.max(.01f, (change - .09f) / .26f));
+            }
+            int i = z * 2;
+            positions[i] = (z + .5f - before) / count;
+            positions[i+1] = (z + .5f + after) / count;
+            before = after;
+            if (wide && Build.VERSION.SDK_INT >= 29) {
+                wideStops[i] = wideStops[i+1] = Color.pack(v[j],v[j+1],v[j+2],1f,
+                        ColorSpace.get(ColorSpace.Named.EXTENDED_SRGB));
+            } else {
+                stops[i] = stops[i+1] = Color.rgb(channel(v[j]),channel(v[j+1]),channel(v[j+2]));
+            }
+        }
+        if (wide && Build.VERSION.SDK_INT >= 29) {
+            ramps[side] = new LinearGradient(0, 0, 0, h, wideStops, positions, Shader.TileMode.CLAMP);
+        } else {
+            ramps[side] = new LinearGradient(0, 0, 0, h, stops, positions, Shader.TileMode.CLAMP);
+        }
+        return ramps[side];
+    }
+
     private void drawSide(Canvas canvas, int width, int side, boolean enabled, boolean glints, long now) {
         int height = getHeight();
         if (width <= 0) return;
+        flat.setShader(null);
         if (!enabled) {
-            shade.setShader(null);
-            shade.setColor(Color.BLACK);
-            canvas.drawRect(0, 0, width, height, shade);
+            flat.setColor(Color.BLACK);
+            canvas.drawRect(0, 0, width, height, flat);
             return;
         }
-        row.set(side, 0, side + 1, EdgeColours.ZONES);
         destination.set(0, 0, width, height);
-        canvas.drawBitmap(palette, row, destination, paint);
-        if (widths[side] != width) {
-            widths[side] = width;
-            fades[side] = new LinearGradient(0, 0, width, 0, new int[]{0xee000000, 0x9a000000, 0x24000000},
-                    null, Shader.TileMode.CLAMP);
+        if (multicolour && !segmented) {
+            flat.setShader(ramp(side, height));
+            canvas.drawRect(destination, flat);
+            flat.setShader(null);
+        } else {
+            int count = multicolour ? EdgeColours.ZONES : 1;
+            float[] v = colours.visible;
+            for (int z = 0; z < count; z++) {
+                int j = (side * EdgeColours.ZONES + z) * 3;
+                ink(v[j], v[j+1], v[j+2]);
+                canvas.drawRect(0, height * z / count, width, height * (z + 1) / count, flat);
+            }
         }
-        if (lastHeight != height) {
-            lastHeight = height;
-            ends = new LinearGradient(0, 0, 0, height, new int[]{0, 0x22000000, 0x22000000, 0},
-                    new float[]{0, .22f, .78f, 1}, Shader.TileMode.CLAMP);
-        }
-        shade.setShader(fades[side]);
-        canvas.drawRect(destination, shade);
-        if (corners) {
-            shade.setShader(ends);
-            canvas.drawRect(destination, shade);
+        if (multicolour && width >= 4) {
+            // A precise narrow rail along the picture. Its ends extend into the corners.
+            int rail = Math.max(1, width / 12);
+            int cap = corners ? height / EdgeColours.ZONES : 0;
+            canvas.drawRect(0, cap, width - rail, height - cap, trim);
         }
         if (glints) {
             canvas.save();

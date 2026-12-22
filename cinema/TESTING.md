@@ -1,8 +1,36 @@
 # Testing MeeTube Cinema
 
+## What changed in 1.0.1
+
+[Compare the two versions](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.1/comparison.mp4) with 1.0.0 above and 1.0.1 below. Both play the same clip. **There is a brief flash at 9.3 seconds.**
+
+We compared the default lighting in the two [Android preview renders](#reproduce-the-visuals) over all 360 frames. This includes the change from 75% to 100% default intensity. The figures describe the video pixels. A phone’s brightness in nits and how bright the light feels will vary.
+
+| Mean over the clip | 1.0.0 | 1.0.1 | Ratio |
+| --- | ---: | ---: | ---: |
+| Relative luminance, both margins | 0.01110 | 0.12428 | 11.20× |
+| Left | 0.01018 | 0.11650 | 11.44× |
+| Right | 0.01202 | 0.13207 | 10.99× |
+| Relative luminance, outer half of both margins | 0.00374 | 0.12205 | 32.67× |
+| Largest minus smallest RGB channel, 0–255 | 22.51 | 130.29 | 5.79× |
+
+The comparison uses the full 120-pixel width of each margin, rows 108 through 409 of each 1200 × 540 frame, clear of the controls. The outer half covers the 60 pixels closest to each screen edge, where the old fade was darkest. FFmpeg decodes each original MP4. The script converts the resulting RGB values to linear light assuming sRGB and applies Rec. 709 luminance coefficients. To repeat it, install NumPy and FFmpeg, then run these commands from a checkout with the release tags.
+
+```bash
+mkdir -p cinema/build/frames
+git show cinema-v1.0.0:cinema/docs/demo.mp4 > cinema/build/frames/before.mp4
+python3 cinema/tools/lighting_compare.py cinema/build/frames/before.mp4 cinema/docs/demo.mp4
+```
+
+All 14 focused host tests passed. Native Android graphics tests checked every row of a hard red-to-green cut, the boundary of the video, all 32 LED segments, independent sides and solid colour mode. The colour tests covered grey scenes, white text, saturation, intensity and one-sided flashes.
+
+A separate stress run used `CINEMA_STRESS=1000` with `EdgeColoursTest` for one million synthetic updates. Every channel stayed finite and within range. The median for sampling and one interpolation step was 0.005088 ms, p95 was 0.006780 ms and p99 was 0.072557 ms on the Linux host. These figures exclude Android surface capture, drawing and display time. End-to-end latency and 120 Hz playback still need physical device measurements.
+
+[Android 11](docs/android-11.png) and [Android 15](docs/android-15.png) emulators [passed all three playback checks](https://github.com/harshsinghalh/meetube/actions/runs/51058690965) after an in-place upgrade of the x86_64 debug APK from 1.0.0 to 1.0.1. The tests sampled two columns in each margin with both gradients enabled, the left LED segments alone and the right solid colour alone. The saved preference was still present after playback. Both ARM release APKs have the same signing certificate. The emulator checks do not cover a physical ARM phone or the stable update feed.
+
 ## What was checked for 1.0.0
 
-The host tests ran on Linux with JDK 17. The [light](docs/liquid.png) and [dark](docs/colour.png) renders use Robolectric’s native Android 14 graphics renderer. They show the offline player views with decoded video frames supplied to the capture callback. The demo runs at 30 fps and switches styles at six seconds. It cannot measure capture latency or display refresh rate.
+The host tests ran on Linux with JDK 17. The [light](https://github.com/harshsinghalh/meetube/blob/cinema-v1.0.0/cinema/docs/liquid.png) and [dark](https://github.com/harshsinghalh/meetube/blob/cinema-v1.0.0/cinema/docs/colour.png) renders use Robolectric’s native Android 14 graphics renderer. They show the offline player views with decoded video frames supplied to the capture callback. The demo runs at 30 fps and switches styles at six seconds. It cannot measure capture latency or display refresh rate.
 
 | Check | Result |
 | --- | --- |
@@ -19,7 +47,7 @@ The initial Android 11 run exposed an exception in an older WebView even though 
 
 ![An Android 11 emulator capture during rapid playback taps and seeks](docs/sakuga.png)
 
-[Android 11 playback](docs/android-11.png) · [Android 15 playback](docs/android-15.png) · [Android 15 during repeated seeks](docs/rapid-seek.png)
+[Android 15 during repeated seeks](docs/rapid-seek.png)
 
 ## Run the checks
 
@@ -35,7 +63,7 @@ This exercises the sync fixtures, release metadata, offline effects, mobile, com
 
 The source construction benchmark uses four local fixtures with 200 warmup and 200 measured iterations each. Gradle writes XML results under each module’s `build/test-results/` directory. To use a system browser, set `CHROMIUM` to its absolute path.
 
-On a disposable x86_64 Android emulator, run `cinema/tools/device.sh emulator-5554` with the actual emulator serial. The script changes the emulator’s size and density. The instrumented test checks for colour at both edges, repeatedly pauses and seeks, recreates the activity twice and verifies that style choices persist.
+On a disposable x86_64 Android emulator, run `cinema/tools/device.sh emulator-5554` with the actual emulator serial. The script changes the emulator’s size and density. The instrumented test checks for colour at both edges, repeatedly pauses and seeks, recreates the activity twice and verifies that style choices persist. A second test samples two columns in each margin during playback to check horizontal uniformity, colour variation, solid colour and the disabled side.
 
 ### Before promoting a build
 
@@ -46,7 +74,7 @@ On a disposable x86_64 Android emulator, run `cinema/tools/device.sh emulator-55
 
 ## The colour path
 
-A worker requests a 32 × 32 copy of the video surface. Only the four outer columns on each side contribute to the result. Each pair of rows makes one of 16 zones. Solid mode averages each side separately. The colour code reuses its arrays and draws transitions on Android animation callbacks. A failed capture retries at a lower rate. Protected video may leave black margins.
+A worker requests a 32 × 64 copy of the video surface. Only the four outer columns on each side contribute to the result. Each pair of rows makes one of 32 zones. Colourful pixels near the edge carry more weight than neutral pixels farther in. The renderer draws an independent vertical gradient on each side and keeps strong colour changes sharp. LED segments draw individual rectangles instead. Solid mode averages each side separately. The colour code reuses its arrays and draws transitions on Android animation callbacks. A failed capture retries at a lower rate. Protected video may leave black margins.
 
 | Sampling mode | Delay after the last copy |
 | --- | --- |
