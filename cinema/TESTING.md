@@ -2,18 +2,24 @@
 
 ## What was checked for 1.0.0
 
-The host tests ran on Linux with JDK 17. The screenshots use Robolectric’s native Android 14 graphics renderer. They show the actual offline player views with decoded video frames supplied to the capture callback. The demo runs at 30 fps and switches styles at six seconds. It cannot measure capture latency or display refresh rate.
+The host tests ran on Linux with JDK 17. The [light](docs/liquid.png) and [dark](docs/colour.png) renders use Robolectric’s native Android 14 graphics renderer. They show the offline player views with decoded video frames supplied to the capture callback. The demo runs at 30 fps and switches styles at six seconds. It cannot measure capture latency or display refresh rate.
 
 | Check | Result |
 | --- | --- |
 | Android host tests | 1,472 passed with no skips. The mobile suite covered 1,066 cases, shared code 355 and SABR 51. |
 | Colour processing | 100,000 synthetic samples across 100 combinations of controls. All output channels stayed finite and within range. |
-| Offline Sakuga engine | The browser exercised all 14 mapped player events and 500 rapid seeks. No network requests, outstanding particles or lettering remained. |
+| Offline Sakuga engine | The browser exercised all 14 mapped player events and 500 rapid seeks twice, once with modern Canvas and once without roundRect. It made no external requests. Particles and lettering cleared after both runs. |
 | Sync | An unchanged upstream and a clean merge succeeded. A conflict and a change to a protected directory both stopped. All four left main untouched. |
 | Update policy | The host tests accepted a newer matching package and rejected a foreign package, a downgrade, a repeated version, mismatched metadata and missing or different certificates. The release check also rejected an APK signed with a different key. |
-| Device testing | The device test APK compiled. This workspace had no KVM acceleration. The Android 11 emulator restarted during boot and its package service was unavailable at install time. No physical phone, live stream, HDR panel or in-place upgrade has been validated. |
+| Device testing | The [Android 11 and 15 emulator tests](https://github.com/harshsinghalh/meetube/actions/runs/51052835263) passed on the x86_64 debug build. Each verified both margins, 36 play/pause taps, 36 seeks and two activity recreations. Each upgraded a minimal test package from version code 9999 to 10000 and retained saved Cinema preferences after playback. A physical phone, a live stream, an HDR panel and a production update from the stable feed still need testing. |
 
-A standalone run of `EdgeColoursTest.stress` measured 0.000902 ms at the median, 0.004747 ms at p95 and 0.007892 ms at p99 for colour sampling and one interpolation step. The full Gradle run measured 0.005338 ms at p95 and 0.021572 ms at p99. These figures exclude video decoding, Android frame capture, scheduling, drawing and display latency. The capture intervals alone exceed 0.1 ms. A 120 Hz display presents a frame about every 8.33 ms.
+A standalone run of `EdgeColoursTest.stress` measured 0.000902 ms at the median, 0.004747 ms at p95 and 0.007892 ms at p99 for colour sampling and one interpolation step. Across two full Gradle runs, p95 ranged from 0.004136 to 0.005338 ms and p99 from 0.005949 to 0.021572 ms. These figures exclude video decoding, Android frame capture, scheduling, drawing and display latency. The capture intervals alone exceed 0.1 ms. A 120 Hz display presents a frame about every 8.33 ms.
+
+The initial Android 11 run exposed an exception in an older WebView even though playback continued. The player now draws rounded corners with tangent arcs when Canvas lacks `roundRect`. The [first run](https://github.com/harshsinghalh/meetube/actions/runs/51051579591) showed the problem three times. The device checks now scan the WebView log for uncaught Sakuga exceptions. Both emulators passed after the fix.
+
+![An Android 11 emulator capture during rapid playback taps and seeks](docs/sakuga.png)
+
+[Android 11 playback](docs/android-11.png) · [Android 15 playback](docs/android-15.png) · [Android 15 during repeated seeks](docs/rapid-seek.png)
 
 ## Run the checks
 

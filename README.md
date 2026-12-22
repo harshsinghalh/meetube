@@ -25,9 +25,11 @@ Open **Settings → Cinema → Play lighting test**. Watch the sky change from p
 | Comic lettering and particles | Switch them on separately. **Animate controls** also respects Android’s reduced motion setting. |
 | All Cinema effects | Turn on **Use original player**. Your individual choices stay saved. |
 
-![Colour Glass controls over the same scene](cinema/docs/colour.png)
+![Colour Glass during video playback on the Android 15 emulator](cinema/docs/android-15.png)
 
-The screenshots and demo use Android’s native graphics library to render the offline test player. The demo switches from Liquid Glass to Colour Glass halfway through. The watch page keeps MeeTube’s existing actions, including previous and next video. In the test player those arrows move two seconds.
+The Colour Glass screenshot comes from the Android 15 emulator. [See a Sakuga burst during playback](cinema/docs/sakuga.png) or [compare both styles on the same frame](cinema/docs/colour.png). The Liquid Glass image and demo use Android’s graphics library to render the test player. The demo changes styles halfway through.
+
+In the test player, the arrows skip two seconds. On the watch page they still play the previous or next video.
 
 ### Where the light appears
 
@@ -37,7 +39,7 @@ Cinema reads a small copy of the video locally. It samples 16 zones on each side
 
 ## Updates
 
-Cinema checks [this fork’s stable releases](https://github.com/harshsinghalh/meetube/releases) for updates. Prereleases require a manual download. Android identifies it as `io.github.harshsinghalh.meetube`. Installing the upstream app leaves Cinema in place. If an update fails verification, keep your installation and check the [signing certificate](cinema/signer.sha256) before trying again.
+Cinema checks [this fork’s stable releases](https://github.com/harshsinghalh/meetube/releases) for updates. Prereleases require a manual download. Until there’s a stable release, the in-app check may report that the feed is unavailable. Android identifies it as `io.github.harshsinghalh.meetube`. Installing the upstream app leaves Cinema in place. If an update fails verification, keep your installation and check the [signing certificate](cinema/signer.sha256) before trying again.
 
 Upstream changes go through a test branch and review before release. [Maintainer instructions](cinema/MAINTAINING.md) cover syncing, release signing and recovery.
 

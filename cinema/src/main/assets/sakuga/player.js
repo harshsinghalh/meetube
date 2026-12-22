@@ -1,5 +1,21 @@
 // The native controls keep their semantics. This transparent layer draws the original
 // Sakuga moves at their bounds. Nothing in this document can control the player.
+// Older Android WebViews lack Canvas roundRect. Sakuga uses one scalar corner radius.
+// Draw the same path with tangent arcs without changing the animation or touching the core.
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+    CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radius = 0) {
+        const r = Math.min(Math.max(0, radius), Math.abs(w) / 2, Math.abs(h) / 2);
+        if (!r) return this.rect(x, y, w, h);
+        const dx = Math.sign(w) * r;
+        this.moveTo(x + dx, y);
+        this.arcTo(x + w, y, x + w, y + h, r);
+        this.arcTo(x + w, y + h, x, y + h, r);
+        this.arcTo(x, y + h, x, y, r);
+        this.arcTo(x, y, x + w, y, r);
+        this.closePath();
+        this.moveTo(x, y);
+    };
+}
 const {configure, moves, sfx} = Sakuga;
 configure({fonts:'system', sound:false, maxParticles:80, maxWords:3, adaptive:true});
 Sakuga.loadFaces();
