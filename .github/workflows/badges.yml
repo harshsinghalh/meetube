@@ -19,6 +19,7 @@ concurrency: badges
 
 jobs:
   badges:
+    if: github.repository == 'yashoncode/meetube'
     runs-on: ubuntu-latest
     steps:
       - name: Write badges

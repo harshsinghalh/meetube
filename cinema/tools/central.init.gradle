@@ -1,0 +1,16 @@
+// Hosted runners share an egress address. Use Google's public Maven Central mirror in CI.
+// No changes to the checkout's own repositories, credentials or dependency versions.
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2'
+gradle.beforeProject { project ->
+    [project.buildscript.repositories, project.repositories].each { repositories ->
+        repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).all { repo ->
+            if (repo.url?.host == 'repo.maven.apache.org') {
+                repo.url = project.uri(mirror)
+            }
+        }
+    }
+    project.tasks.withType(org.gradle.api.tasks.testing.Test).configureEach {
+        systemProperty 'robolectric.dependency.repo.url', mirror
+        maxHeapSize = '1800m'
+    }
+}

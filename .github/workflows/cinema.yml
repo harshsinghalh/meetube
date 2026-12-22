@@ -52,6 +52,7 @@ jobs:
       - name: Build and test without signing credentials
         run: |
           git submodule update --init --recursive
+          install -Dm644 cinema/tools/central.init.gradle "$HOME/.gradle/init.d/cinema.gradle"
           if [[ ! -f "$ANDROID_HOME/platforms/android-37.0/android.jar" || ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]]; then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"
           fi
@@ -123,6 +124,7 @@ jobs:
           set -euo pipefail
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
           test "$(python3 cinema/tools/release.py)" = "$GITHUB_REF_NAME"
+          install -Dm644 cinema/tools/central.init.gradle "$HOME/.gradle/init.d/cinema.gradle"
           if [[ ! -f "$ANDROID_HOME/platforms/android-37.0/android.jar" || ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]]; then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"
           fi
