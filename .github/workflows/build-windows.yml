@@ -1,0 +1,141 @@
+name: Build & Verify MeeTube Windows (.exe)
+
+on:
+  push:
+    tags:
+      - 'v*'
+    branches:
+      - main
+    paths:
+      - 'meetube-windows/**'
+      - 'tests/stress/**'
+      - '.github/workflows/build-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: meetube-windows
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: meetube-windows/package-lock.json
+
+      - name: Setup Rust stable (MSVC)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo registry & target
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: meetube-windows -> target
+
+      - name: Setup Python 3.12 + Playwright + Pillow
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python deps & Chromium
+        working-directory: .
+        run: |
+          python -m pip install --upgrade pip
+          pip install playwright pillow
+          python -m playwright install chromium
+
+      - name: Install FFmpeg (for 4K muxing & MP4 demo encoding)
+        working-directory: .
+        run: |
+          choco install ffmpeg -y --no-progress
+          ffmpeg -version | Select-Object -First 1
+
+      - name: Install frontend dependencies & typecheck/build
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm run build
+
+      - name: Rust check, clippy (-D warnings), and unit tests
+        run: |
+          cargo check --workspace
+          cargo clippy -p meetube-core --all-targets -- -D warnings
+          cargo test -p meetube-core
+
+      - name: Build meetube-server release (for Windows stress & screenshot verification)
+        run: cargo build -p meetube-core --bin meetube-server --release
+
+      - name: Build Tauri v2 Windows .exe Installer (NSIS) & Portable Binary
+        run: |
+          npx tauri build --bundles nsis
+          New-Item -ItemType Directory -Force -Path ..\release-assets | Out-Null
+          $nsis = Get-ChildItem -Path "target\release\bundle\nsis\*.exe" | Select-Object -First 1
+          if (-not $nsis) { throw "NSIS installer .exe not found!" }
+          Copy-Item $nsis.FullName "..\release-assets\MeeTube_1.0.0_x64-setup.exe" -Force
+          Copy-Item "target\release\meetube-desktop.exe" "..\release-assets\MeeTube_Portable_x64.exe" -Force
+          Set-Location ..\release-assets
+          $sums = @()
+          Get-ChildItem *.exe | ForEach-Object {
+            $h = (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower()
+            $sums += "$h  $($_.Name)"
+          }
+          $sums | Out-File -Encoding ascii "SHA256SUMS.txt"
+          Get-Content SHA256SUMS.txt
+
+      - name: Smoke-test compiled MeeTube_Portable_x64.exe
+        working-directory: .
+        run: |
+          $exe = Resolve-Path "release-assets\MeeTube_Portable_x64.exe"
+          $proc = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 6
+          if ($proc.HasExited) {
+            throw "MeeTube_Portable_x64.exe exited prematurely with code $($proc.ExitCode)"
+          }
+          Write-Host "Smoke test PASSED: PID $($proc.Id), WorkingSet=$([math]::Round($proc.WorkingSet64/1MB,1)) MB"
+          Stop-Process -Id $proc.Id -Force
+
+      - name: Run 6-Vector Extreme Stress Suite on Windows
+        working-directory: .
+        run: python tests/stress/run_stress_suite.py
+
+      - name: Capture 9 Breakpoint Screenshots & 1080p30 H.264 Demo Video on Windows
+        working-directory: .
+        run: python tests/stress/capture_proof.py
+
+      - name: Verify Non-Blank Screenshots & Demo Video Frame Motion
+        working-directory: .
+        run: python tests/stress/verify_artifacts.py
+
+      - name: Upload Windows .exe & Verification Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: meetube-windows-v1.0.0
+          path: |
+            release-assets/*
+            verification-artifacts/**/*
+          if-no-files-found: error
+
+      - name: Publish GitHub Release (on v* tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: .
+        uses: softprops/action-gh-release@v2
+        with:
+          name: MeeTube Windows ${{ github.ref_name }}
+          body_path: RELEASE_NOTES.md
+          files: |
+            release-assets/MeeTube_1.0.0_x64-setup.exe
+            release-assets/MeeTube_Portable_x64.exe
+            release-assets/SHA256SUMS.txt

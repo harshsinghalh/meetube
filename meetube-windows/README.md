@@ -1,0 +1,39 @@
+# MeeTube Windows — Native Desktop Client (`.exe`)
+
+Full-stack **Tauri v2 + Rust + React 18 + TypeScript + Vite** port of **MeeTube & MeeTune** with **Liquid Glass UI fidelity**, **native Windows 10/11 Mica/Acrylic & SMTC integration**, **bundled SQLite persistence**, **multi-client HTTP/2 InnerTube extraction**, and **FFmpeg 4K muxed downloads**.
+
+## Latest Windows Release
+Download **`MeeTube_1.0.0_x64-setup.exe`** (NSIS Installer), **`MeeTube_Portable_x64.exe`** (Standalone Portable), and **`SHA256SUMS.txt`** from **[GitHub Releases](https://github.com/harshsinghalh/meetube/releases)**.
+
+## Feature Parity (MeeTube + MeeTune)
+See [`../MIGRATION_AUDIT.md`](../MIGRATION_AUDIT.md) for the complete 1:1 Android → Windows parity matrix covering every Gradle module, extraction lane, database table, design token, and screen.
+
+- **MeeTube (Video):** Ad-free InnerTube HTTP/2 playback (`ANDROID`, `ANDROID_VR`, `IOS`, `VISIONOS` HLS, `WEB`), local Range proxy (`127.0.0.1`) with automatic 403 route rotation, SponsorBlock auto-skip/prompt, Return YouTube Dislike, DeArrow titles/thumbnails, chapters, Most Replayed heatmap SVG, captions & synced transcript, comments w/ Timed filter, Shorts w/ ambient glow & virtualization, Theater (`T`), Fullscreen (`F`), Always-on-Top PiP window (`I`), full keyboard shortcuts.
+- **MeeTune (Music):** Seamless dual-app switch sharing SQLite session, audio-only Opus/M4A stream mode, **word/line synced lyrics** (LRCLIB + LyricsPlus cascade + offline SQLite cache), 3 skins (`MeeTune`, `Glacier`, `Glastic`), 10-band spectrum visualizer, **7-band Equalizer (`60 Hz–14 kHz`) with all 13 Android presets**, spatial sound (`Off`/`Light`/`Strong`/`Cinema`/`Wide`), loudness normalization, Slowed/Nightcore, and queue.
+- **Downloads & Storage:** Multi-stream 4K video+audio lossless FFmpeg muxing, MP3/M4A/Opus extraction, `.vtt` subtitle export, offline Range playback, WAL SQLite at `%APPDATA%\MeeTube\meetube.db`, GitHub Releases updater feed.
+
+## Verification Proof (Screenshots & Walkthrough Video)
+| Home Desktop (1920×1080) | Watch Player + RYD + Chapters + Up Next |
+|---|---|
+| ![Home](../verification-artifacts/screenshots/01-home-desktop-1920x1080.png) | ![Player](../verification-artifacts/screenshots/02-player-live-video-1920x1080.png) |
+| **Shorts + Ambient Glow** | **MeeTune + Live LRCLIB Synced Lyrics** |
+| ![Shorts](../verification-artifacts/screenshots/03-shorts-ambient-glow.png) | ![MeeTune](../verification-artifacts/screenshots/04-meetune-synced-lyrics.png) |
+| **Downloads 4K Queue** | **Liquid Glass Themes & Settings** |
+| ![Downloads](../verification-artifacts/screenshots/05-downloads-4k-queue.png) | ![Settings](../verification-artifacts/screenshots/09-settings-themes.png) |
+| **Split 960px Rail** | **Compact 480px Dock** |
+| ![Split](../verification-artifacts/screenshots/07-responsive-split-960px.png) | ![Compact](../verification-artifacts/screenshots/06-responsive-compact-480px.png) |
+
+- **Floating Always-on-Top PiP:** [`08-pip-floating-window.png`](../verification-artifacts/screenshots/08-pip-floating-window.png)
+- **Extreme Stress-Test Report:** [`../verification-artifacts/STRESS_TEST_REPORT.md`](../verification-artifacts/STRESS_TEST_REPORT.md)
+- **Walkthrough Demo Recording:** [`../verification-artifacts/`](../verification-artifacts/)
+
+## Build from Source (Windows 10/11)
+```powershell
+cd meetube-windows
+npm ci
+npm run build
+cargo check --workspace
+cargo clippy -p meetube-core --all-targets -- -D warnings
+cargo test -p meetube-core
+npx tauri build --bundles nsis
+```

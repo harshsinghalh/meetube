@@ -1,4 +1,13 @@
-# MeeTube Cinema
+# MeeTube Cinema & MeeTube Windows
+
+> **NEW — MeeTube Windows Desktop (`.exe`):** Native **Tauri v2 + Rust + React + SQLite** port with full MeeTube + MeeTune parity, Liquid Glass UI, SponsorBlock, RYD, DeArrow, synced lyrics, 7-band EQ, spatial audio, and 4K FFmpeg downloads.
+> **[Download Windows Release (`v1.0.0`)](https://github.com/harshsinghalh/meetube/releases/tag/v1.0.0)** · [Windows Docs](meetube-windows/README.md) · [Migration Audit](MIGRATION_AUDIT.md) · [Stress-Test Report](verification-artifacts/STRESS_TEST_REPORT.md) · [Screenshots & Demo](verification-artifacts/)
+>
+> ![MeeTube Windows Home (1920x1080)](verification-artifacts/screenshots/01-home-desktop-1920x1080.png)
+
+---
+
+## MeeTube Cinema (Android)
 
 A sunset can light one side of the player orange and leave the other blue. MeeTube Cinema fills the black bars with two crisp RGB strips. Each strip picks up colours from the nearest edge of the video. The light is strongest there and fades towards the edge of the screen. The picture stays the same size.
 

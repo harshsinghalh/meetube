@@ -10,6 +10,8 @@
 
 # generated files
 bin/
+!meetube-windows/crates/meetube-core/src/bin/
+!meetube-windows/crates/meetube-core/src/bin/**
 gen/
 
 # Local configuration file (sdk path, etc)

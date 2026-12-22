@@ -1,0 +1,29 @@
+[package]
+name = "meetube-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "MeeTube & MeeTune Windows Desktop Client with Liquid Glass UI"
+
+[lib]
+name = "meetube_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+meetube-core = { path = "../crates/meetube-core" }
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-dialog = "2"
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[target.'cfg(target_os = "windows")'.dependencies]
+window-vibrancy = "0.5"
+souvlaki = "0.7"
