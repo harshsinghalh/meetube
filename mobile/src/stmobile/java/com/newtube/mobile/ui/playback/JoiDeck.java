@@ -1,0 +1,316 @@
+package com.newtube.mobile.ui.playback;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Shader;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.SeekBar;
+import android.widget.TextView;
+
+import com.newtube.mobile.ui.meetune.Joi;
+import com.newtube.mobile.ui.meetune.JoiButton;
+import com.newtube.mobile.ui.meetune.MeeTune;
+
+import java.util.Locale;
+
+import static com.newtube.mobile.ui.meetune.Joi.Option;
+import static com.newtube.mobile.ui.meetune.JoiButton.Icon;
+
+/** Portrait controls for the existing MeeTune session. The source artwork, gestures, lyrics,
+ * player callbacks and clock remain owned by MeeTunePlayerSkin. */
+final class JoiDeck extends FrameLayout {
+    private final MeeTunePlayerSkin.Controls controls;
+    private final TextView title, artist, elapsed, format, remaining, output;
+    private final JoiButton star, add, shuffle, previous, play, next, repeat, cast, lyrics, queue, more, down;
+    private final Timeline bar;
+    private final Paint wash = new Paint();
+    private final boolean actions, modes, outputEnabled;
+    private Joi.Palette palette;
+    private boolean words, scrubbing, total;
+    private int bottom, top, lastMode = -1, fadeFrom, fadeTo;
+    private int oldStart = -1, oldEnd = -1;
+    private Boolean wasLiked;
+    private long duration;
+
+    JoiDeck(Context c, MeeTunePlayerSkin.Controls controls, Runnable back, Runnable forward,
+            Runnable like, Runnable save, Runnable showWords, Runnable showQueue) {
+        super(c);
+        this.controls = controls;
+        setWillNotDraw(false);
+        actions = Option.HEART.on(c);
+        modes = Option.MODES.on(c);
+        outputEnabled = Option.OUTPUT.on(c);
+        total = MeeTune.totalTime(c);
+        title = text(21, true);
+        artist = text(15, false);
+        Joi.marquee(title);
+        Joi.marquee(artist);
+        star = key(Icon.STAR, 21, like);
+        add = key(Icon.ADD, 22, save);
+        down = key(Icon.DOWN, 22, controls::minimize);
+        shuffle = key(Icon.SHUFFLE, 25, () -> {
+            MeeTune.setShuffle(c, !MeeTune.shuffle(c));
+            modes();
+        });
+        previous = key(Icon.PREV, 48, back);
+        play = key(Icon.PLAY, 46, () -> {
+            controls.playPause();
+            playState();
+        });
+        next = key(Icon.NEXT, 48, forward);
+        repeat = key(Icon.REPEAT, 24, () -> { Joi.repeat(c); modes(); });
+        elapsed = text(11, false);
+        format = text(10, false);
+        format.setGravity(Gravity.CENTER);
+        if (!Option.FORMAT.on(c)) format.setVisibility(GONE);
+        remaining = text(11, false);
+        remaining.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        remaining.setOnClickListener(v -> {
+            total = !total;
+            times(controls.position());
+        });
+        bar = new Timeline(c);
+        addView(bar);
+        bar.setContentDescription("Playback position");
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onStartTrackingTouch(SeekBar bar) { scrubbing = true; }
+            @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
+                bar.invalidate(); // Custom timeline has no progress drawable.
+                if (!fromUser || duration <= 0) return;
+                long target = duration * value / bar.getMax();
+                times(target);
+                if (!scrubbing) controls.seek(target); // keyboard and accessibility
+            }
+            @Override public void onStopTrackingTouch(SeekBar bar) {
+                scrubbing = false;
+                if (!controls.live() && duration > 0) controls.seek(duration * bar.getProgress() / bar.getMax());
+            }
+        });
+        cast = key(Icon.ROUTE, 23, controls::cast);
+        output = text(12, false);
+        output.setOnClickListener(v -> controls.cast());
+        if (!outputEnabled) {
+            cast.setVisibility(GONE);
+            output.setVisibility(GONE);
+        }
+        lyrics = key(Icon.LYRICS, 23, showWords);
+        queue = key(Icon.QUEUE, 23, showQueue);
+        more = key(Icon.MORE, 23, controls::more);
+        shuffle.setVisibility(modes ? VISIBLE : GONE);
+        repeat.setVisibility(modes ? VISIBLE : GONE);
+        star.setVisibility(actions ? VISIBLE : GONE);
+        add.setVisibility(actions ? VISIBLE : GONE);
+        colour(0xff1867ce);
+    }
+
+    private int dp(float units) { return Joi.dp(getContext(), units); }
+    private TextView text(int size, boolean bold) {
+        TextView label = Joi.label(getContext(), size, bold);
+        addView(label);
+        return label;
+    }
+    private JoiButton key(Icon icon, int size, Runnable command) {
+        JoiButton button = new JoiButton(getContext(), icon, size, command);
+        addView(button);
+        return button;
+    }
+
+    void insets(int top, int bottom) {
+        if (this.top == top && this.bottom == bottom) return;
+        this.top = top;
+        this.bottom = bottom;
+        requestLayout();
+    }
+
+    void colour(int colour) {
+        palette = new Joi.Palette(getContext(), colour);
+        for (JoiButton b : new JoiButton[]{previous, next, play, queue, more, cast}) b.style(palette, false, false);
+        lyrics.style(palette, words, false);
+        add.style(palette, false, true);
+        star.style(palette, Boolean.TRUE.equals(wasLiked), true);
+        down.tint(Color.WHITE);
+        android.graphics.drawable.GradientDrawable shade = new android.graphics.drawable.GradientDrawable();
+        shade.setColor(0x44000000);
+        shade.setCornerRadius(dp(28));
+        down.setBackground(shade);
+        title.setTextColor(palette.ink);
+        artist.setTextColor(palette.detail);
+        for (TextView label : new TextView[]{elapsed,remaining,format,output}) label.setTextColor(palette.detail);
+        bar.colour(palette.accent);
+        lastMode = -1;
+        modes();
+        oldStart = -1;
+        requestLayout();
+        invalidate();
+    }
+
+    int lyricsColour() {
+        return androidx.core.graphics.ColorUtils.calculateContrast(Color.WHITE, palette.base) >= 4.5
+                ? palette.base : androidx.core.graphics.ColorUtils.blendARGB(palette.base, Color.BLACK, .61f);
+    }
+
+    void lyrics(boolean showing) {
+        if (showing == words) return;
+        words = showing;
+        lyrics.style(palette, words, false);
+        for (View v : new View[]{title, artist}) v.setVisibility(words ? GONE : VISIBLE);
+        star.setVisibility(!words && actions ? VISIBLE : GONE);
+        add.setVisibility(!words && actions ? VISIBLE : GONE);
+        requestLayout();
+        invalidate();
+    }
+
+    private void modes() {
+        Context c = getContext();
+        int mode = MeeTune.playMode(c);
+        if (mode == lastMode) return;
+        lastMode = mode;
+        shuffle.style(palette, MeeTune.shuffle(c), false);
+        boolean one = mode == MeeTune.PLAY_MODES[2], stop = mode == MeeTune.PLAY_MODES[3];
+        repeat.icon(one ? Icon.ONE : stop ? Icon.STOP : Icon.REPEAT);
+        repeat.style(palette, one || stop, false);
+    }
+
+    private void playState() { play.icon(controls.playing() ? Icon.PAUSE : Icon.PLAY); }
+
+    void names(CharSequence track, CharSequence by) {
+        if (!TextUtils.equals(title.getText(), track)) title.setText(track);
+        if (!TextUtils.equals(artist.getText(), by)) artist.setText(by);
+    }
+
+    void update(boolean liked, CharSequence device, CharSequence codec, int rate) {
+        if (wasLiked == null || wasLiked != liked) {
+            star.icon(liked ? Icon.STARRED : Icon.STAR);
+            star.style(palette, liked, true);
+            wasLiked = liked;
+        }
+        if (!TextUtils.equals(output.getText(), device)) output.setText(device);
+        String spec = rate > 0 ? (rate % 1000 == 0 ? String.valueOf(rate/1000) : String.valueOf(rate/100 / 10f))
+                + " kHz" : "";
+        if (!TextUtils.isEmpty(codec)) spec += (spec.isEmpty() ? "" : " · ") + codec;
+        if (!TextUtils.equals(format.getText(), spec)) format.setText(spec);
+        duration = controls.duration();
+        bar.setEnabled(duration > 0 && !controls.live());
+        if (!scrubbing) {
+            long time = Math.max(0, controls.position());
+            bar.setProgress(controls.live() ? bar.getMax() : duration > 0
+                    ? (int) Math.min(bar.getMax(), time * bar.getMax() / duration) : 0);
+            times(time);
+        }
+        modes();
+        playState();
+    }
+
+    private void times(long time) {
+        String now = controls.live() ? "LIVE" : clock(time);
+        String rest = controls.live() || duration <= 0 ? "" : total ? clock(duration) : "−" + clock(duration - time);
+        if (!TextUtils.equals(elapsed.getText(), now)) elapsed.setText(now);
+        if (!TextUtils.equals(remaining.getText(), rest)) remaining.setText(rest);
+    }
+
+    private static String clock(long millis) {
+        long s = Math.max(0, millis / 1000);
+        return s >= 3600 ? String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+                : String.format(Locale.ROOT, "%02d:%02d", s / 60, s % 60);
+    }
+
+    private void at(View v, int x, int y, int width, int height) {
+        LayoutParams lp = (LayoutParams) v.getLayoutParams();
+        lp.gravity = Gravity.TOP | Gravity.LEFT;
+        lp.leftMargin = x;
+        lp.topMargin = y;
+        lp.width = Math.max(1, width);
+        lp.height = Math.max(1, height);
+    }
+
+    int lyricsFoot() { return Math.max(0, fadeTo - dp(6)); }
+
+    @Override protected void onMeasure(int ws, int hs) {
+        int w = MeasureSpec.getSize(ws), h = MeasureSpec.getSize(hs);
+        int usable = h - bottom;
+        int edge = Math.min(dp(21), w / 17);
+        int right = w - edge;
+        int foot = usable - Math.min(dp(60), usable / 13);
+        int side = Math.min(dp(44), w / 7);
+        int gap = Math.min(dp(57), w / 7);
+        at(more, right-side, foot-side/2, side, side);
+        at(queue, right-side-gap, foot-side/2, side, side);
+        at(lyrics, right-side-2*gap, foot-side/2, side, side);
+        at(cast, edge-dp(10), foot-side/2, side, side);
+        at(output, edge+side-dp(8), foot-side/2, right-edge-side*2-2*gap, side);
+        int progress = foot - Math.min(dp(54), usable / 15);
+        at(bar, edge, progress-dp(18), w-2*edge, dp(36));
+        int labels = progress - dp(24);
+        at(elapsed, edge, labels-dp(12), dp(65), dp(24));
+        at(remaining, right-dp(65), labels-dp(12), dp(65), dp(24));
+        at(format, edge+dp(66), labels-dp(12), w-2*edge-dp(132), dp(24));
+        int center = words ? labels - dp(47) : labels - Math.min(dp(101), usable/9);
+        int pad = Math.min(dp(44), w / 8);
+        int stride = (w - edge*2 - pad) / 4;
+        int size = Math.min(words ? dp(42) : dp(60), stride);
+        at(shuffle, edge, center-pad/2, pad, pad);
+        at(repeat, right-pad, center-pad/2, pad, pad);
+        at(previous, w/2-stride-size/2, center-size/2, size, size);
+        at(play, (w-size)/2, center-size/2, size, size);
+        at(next, w/2+stride-size/2, center-size/2, size, size);
+        int mid = center - Math.min(dp(110), usable/8);
+        int badge = Math.min(dp(36), w/10);
+        int labelW = w-2*edge-(actions ? 2*badge+dp(18) : 0);
+        at(title, edge, mid-dp(28), labelW, dp(31));
+        at(artist, edge, mid+dp(3), labelW, dp(25));
+        at(add, right-badge, mid-badge/2, badge, badge);
+        at(star, right-2*badge-dp(8), mid-badge/2, badge, badge);
+        at(down, (w-dp(40))/2, top+dp(3), dp(40), dp(32));
+        fadeFrom = words ? center - dp(56) : mid - Math.min(dp(107), usable/8);
+        fadeTo = words ? center - dp(24) : mid + dp(42);
+        if (oldStart != fadeFrom || oldEnd != fadeTo) {
+            oldStart = fadeFrom;
+            oldEnd = fadeTo;
+            wash.setShader(new LinearGradient(0, fadeFrom, 0, fadeTo, new int[]{
+                    Joi.alpha(palette.base,0), Joi.alpha(palette.base, 70),
+                    Joi.alpha(palette.base, 220), palette.base}, new float[]{0, .38f, .68f, 1}, Shader.TileMode.CLAMP));
+        }
+        super.onMeasure(ws, hs);
+    }
+
+    @Override protected void onDraw(Canvas canvas) {
+        canvas.drawRect(0, fadeFrom, getWidth(), getHeight(), wash);
+    }
+
+    @Override public boolean onTouchEvent(android.view.MotionEvent event) {
+        // The lyrics scroll underneath this gradient. Only the visible lines should accept taps.
+        return (words && event.getY() >= fadeTo) || super.onTouchEvent(event);
+    }
+
+    private static final class Timeline extends SeekBar {
+        private final Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int ink;
+        Timeline(Context context) {
+            super(context);
+            setMax(10000);
+            setThumb(null);
+            setProgressDrawable(null);
+            setBackground(null);
+            setPadding(0,0,0,0);
+            setLayoutDirection(LAYOUT_DIRECTION_LTR);
+        }
+        void colour(int colour) { ink = colour; invalidate(); }
+        @Override protected synchronized void onDraw(Canvas canvas) {
+            float y = getHeight()/2f, r = Joi.dp(getContext(), 2);
+            float x = r + (getWidth() - 2*r) * getProgress() / (float)getMax();
+            pen.setColor(Joi.alpha(ink, 75));
+            canvas.drawRoundRect(0, y-r, getWidth(), y+r, r,r,pen);
+            pen.setColor(ink);
+            canvas.drawRoundRect(0, y-r, x, y+r, r,r,pen);
+            float radius = isPressed() ? r*2.3f : r*1.5f;
+            canvas.drawRoundRect(Math.max(0,x-radius), y-radius*2.4f, Math.min(getWidth(),x+radius),
+                    y+radius*2.4f, radius, radius, pen);
+        }
+    }
+}

@@ -63,6 +63,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         String params;
         /** The page's cover, for the blurred backdrop: the tapped card's, then the head's. */
         String art;
+        MeeTuneAdapter.Row localHeader;
         /** MeeTuneSettings.SETTINGS or EQUALIZER; 0 for music. */
         int settings;
         List<MeeTuneAdapter.Row> rows;
@@ -111,6 +112,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
     @Override
     protected void onCreate(@Nullable Bundle state) {
         super.onCreate(state);
+        if (state != null) mArtworkId = state.getString("joi_artwork_id");
         MeeTuneSongCache.warmUp(this);
         setContentView(R.layout.activity_meetune);
         com.newtube.mobile.ui.common.Motion.frostIn(findViewById(android.R.id.content)); // comes in out of MeeTube's blur
@@ -574,6 +576,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
     private void show(Page page, boolean reload) {
         mGeneration++; // a load still out for the page before lands nowhere (Home's rows came in under Settings)
         if (!reload && activeSelection() != null) activeSelection().stop(); // another page: not the picked rows
+        clearAlbum();
         if (mPill != null) mPill.unfold(); // a new page: the bar comes back
         boolean pushed = !mStack.isEmpty();
         syncPull();
@@ -1141,7 +1144,158 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         backdrop.setTranslationY(first != null ? first.getTop() - mList.getPaddingTop() : -backdrop.getHeight());
     }
 
+    private JoiAlbum mAlbum;
+    private JoiDock mJoiDock;
+    private Joi.Palette mAlbumPalette;
+    private String mArtworkId;
+
+    private void clearAlbum() {
+        if (mAlbum == null) return;
+        if (mJoiDock != null) ((ViewGroup) mJoiDock.getParent()).removeView(mJoiDock);
+        mAlbum = null;
+        mAlbumPalette = null;
+        mJoiDock = null;
+        mPill.album(null, null);
+        mList.setPadding(mList.getPaddingLeft(), mListBase + mStatusTop, mList.getPaddingRight(), mList.getPaddingBottom());
+        findViewById(R.id.meetune_top).setVisibility(View.VISIBLE);
+    }
+
+    private void showAlbum(Page page, MeeTuneAdapter.Row header) {
+        String id = page.browseId;
+        mList.setPadding(mList.getPaddingLeft(), 0, mList.getPaddingRight(), mList.getPaddingBottom());
+        findViewById(R.id.meetune_top).setVisibility(View.INVISIBLE);
+        if (Joi.Option.DOCK.on(this)) {
+            mJoiDock = new JoiDock(this, findViewById(R.id.meetune_blur), this::back,
+                    v -> pageMenu(v, header.item, header.siblings),
+                    () -> mNav.setSelectedItemId(HOME), () -> mNav.setSelectedItemId(LIBRARY),
+                    () -> mNav.setSelectedItemId(SEARCH), () -> mNav.setSelectedItemId(EXPLORE));
+            android.widget.FrameLayout.LayoutParams params = new android.widget.FrameLayout.LayoutParams(
+                    -1, Joi.dp(this, 48), android.view.Gravity.BOTTOM);
+            ((ViewGroup)findViewById(R.id.meetune_root)).addView(mJoiDock, params);
+        }
+        mAlbum = new JoiAlbum(this, this, header, id, new JoiAlbum.Actions() {
+            @Override public int height() {
+                return mList.getHeight() > 0 ? mList.getHeight() : getResources().getDisplayMetrics().heightPixels;
+            }
+            @Override public int bottom() { return mPill.albumBottom(); }
+            @Override public void theme(JoiAlbum album, Joi.Palette palette) {
+                if (mAlbum != null && album != mAlbum || page != current()) return;
+                mAlbumPalette = palette;
+                mPill.tint(palette);
+            }
+            @Override public void tracks() {
+                if (mList.getLayoutManager() instanceof LinearLayoutManager) {
+                    ((LinearLayoutManager)mList.getLayoutManager()).scrollToPositionWithOffset(1, mListBase + mStatusTop);
+                }
+            }
+            @Override public void library() { mNav.setSelectedItemId(LIBRARY); }
+            @Override public void artwork() { chooseArtwork(id); }
+            @Override public void more(View v) { pageMenu(v, header.item, header.siblings); }
+        });
+        mPill.album(mAlbum, mJoiDock);
+        mPill.tint(mAlbumPalette);
+        mAlbum.syncPlay();
+        for (MusicApi.Item track : header.siblings) track.artworkPage = id;
+        mAlbum.load(MeeTune.prefs(this).getString("joi_cover:" + id, null),
+                MeeTune.prefs(this).getBoolean("joi_video:" + id, false));
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putString("joi_artwork_id", mArtworkId);
+    }
+
+    private final ActivityResultLauncher<String[]> mChooseCover = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(), uri -> {
+                String id = mArtworkId;
+                mArtworkId = null;
+                if (uri == null || id == null || !"content".equals(uri.getScheme())) return;
+                try {
+                    getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    String type = getContentResolver().getType(uri);
+                    storeArtwork(id, uri.toString(), type != null && type.startsWith("video/"));
+                } catch (SecurityException unavailable) {
+                    android.widget.Toast.makeText(this, "Choose a file that can be opened again later.",
+                            android.widget.Toast.LENGTH_LONG).show();
+                }
+            });
+
+    private void storeArtwork(String id, String uri, boolean video) {
+        android.content.SharedPreferences prefs = MeeTune.prefs(this);
+        String key = "joi_cover:" + id;
+        String previous = prefs.getString(key, null);
+        prefs.edit().putString(key, uri).putBoolean("joi_video:" + id, video)
+                .putLong("joi_revision", prefs.getLong("joi_revision", 0) + 1).apply();
+        if (previous != null && !prefs.getAll().containsValue(previous)) {
+            try {
+                getContentResolver().releasePersistableUriPermission(Uri.parse(previous), Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (SecurityException ignored) { /* The document provider revoked the previous permission. */ }
+        }
+        if (id.equals(current().browseId) && current().rows != null) {
+            current().scroll = null;
+            render(current());
+        }
+    }
+
+    private void chooseArtwork(String id) {
+        new android.app.AlertDialog.Builder(this).setTitle("Album artwork")
+                .setItems(new String[]{"Choose a photo or silent video loop", "Use the original artwork",
+                        "Customize Joi"}, (dialog, which) -> {
+                    if (which == 0) {
+                        mArtworkId = id;
+                        mChooseCover.launch(new String[]{"image/*", "video/*"});
+                    } else if (which == 1) storeArtwork(id, null, false);
+                    else push(settingsPage(MeeTuneSettings.JOI));
+                }).show();
+    }
+
+    private void findAlbum(Page page) {
+        EditText query = new EditText(this);
+        query.setSingleLine(true);
+        query.setText(page.find);
+        new android.app.AlertDialog.Builder(this).setTitle("Find in album").setView(query)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setNeutralButton("Clear", (dialog, which) -> find(""))
+                .setPositiveButton("Find", (dialog, which) -> {
+                    find(query.getText().toString());
+                    if (mList.getLayoutManager() instanceof LinearLayoutManager) {
+                        ((LinearLayoutManager)mList.getLayoutManager()).scrollToPositionWithOffset(1, mListBase + mStatusTop);
+                    }
+                }).show();
+    }
+
+    private void syncLocalHeader(Page page) {
+        if (!MeeTuneLibrary.isPlaylist(page.browseId)) return;
+        boolean enabled = Joi.enabled(this, Joi.Option.ALBUM);
+        if (head(page.rows) == page.localHeader && page.localHeader != null) {
+            if (!enabled) {
+                page.rows.remove(0);
+                page.localHeader = null;
+                page.queue = null;
+                page.scroll = null;
+            }
+            return;
+        }
+        if (!enabled || head(page.rows) != null || page.rows.isEmpty()) return;
+        MeeTuneAdapter.Row header = new MeeTuneAdapter.Row(MeeTuneAdapter.HEADER);
+        header.item = new MusicApi.Item();
+        header.item.title = MeeTuneLibrary.playlistTitle(this, page.browseId, page.title);
+        header.item.artist = header.item.title;
+        header.item.meta = "Playlist";
+        header.siblings = new ArrayList<>();
+        for (MeeTuneAdapter.Row row : page.rows) {
+            if (row.type != MeeTuneAdapter.SONG) continue;
+            if (header.item.art == null) header.item.art = row.item.art;
+            header.siblings.add(row.item);
+        }
+        if (header.siblings.isEmpty()) return;
+        page.localHeader = header;
+        page.queue = null;
+        page.rows.add(0, header);
+    }
+
     private void render(Page page) {
+        syncLocalHeader(page);
         if (!mStill) com.newtube.mobile.ui.common.Motion.frostIn(mList); // pages come in out of blur, as MeeTube's
         for (MeeTuneAdapter.Row row : page.rows) { // the head's cover is the big one
             if (row.type == MeeTuneAdapter.HEADER && row.item.art != null && !row.item.art.equals(page.art)) {
@@ -1151,6 +1305,14 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
             }
         }
         mProgress.setVisibility(View.GONE);
+        clearAlbum();
+        MeeTuneAdapter.Row header = head(page.rows);
+        String id = page.browseId;
+        if (id != null && header != null && !header.siblings.isEmpty()
+                && (id.startsWith("MPRE") || id.startsWith("VL") || id.startsWith("PL") || MeeTuneLibrary.isPlaylist(id))
+                && Joi.enabled(this, Joi.Option.ALBUM)) {
+            showAlbum(page, header);
+        }
         mAdapter.setRows(display(page));
         boolean list = trackRun(page.rows)[1] - trackRun(page.rows)[0] > 1 && head(page.rows) != null;
         mSort.setVisibility(list ? View.VISIBLE : View.GONE);
@@ -1160,6 +1322,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         } else {
             mMessage.setVisibility(View.GONE);
         }
+        if (mAlbum != null) mList.post(this::syncTopFrost);
         if (page.scroll != null && mList.getLayoutManager() != null) {
             mList.getLayoutManager().onRestoreInstanceState(page.scroll);
         } else {
@@ -1301,9 +1464,13 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
      */
     private List<MeeTuneAdapter.Row> display(Page page) {
         List<MeeTuneAdapter.Row> rows = shown(page);
+        if (mAlbum != null && page == current() && head(rows) != null) {
+            rows = new ArrayList<>(rows);
+            rows.set(0, MeeTuneAdapter.viewRow(mAlbum));
+        }
         if (page.likedPhone != null) { // Liked music: the account's likes, or the ones kept on this phone
             List<MeeTuneAdapter.Row> out = new ArrayList<>(rows);
-            out.add(head(rows) != null ? 1 : 0, MeeTuneAdapter.viewRow(sectionChips(page,
+            out.add(head(rows) != null || mAlbum != null ? 1 : 0, MeeTuneAdapter.viewRow(sectionChips(page,
                     java.util.Arrays.asList(getString(R.string.meetune_liked_account), getString(R.string.meetune_on_phone)),
                     () -> {
                         page.browseId = page.section == 1 ? page.likedPhone : CarMusic.LIKED;
@@ -1441,6 +1608,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
             String browseId = current().browseId;
             head.saved = !MeeTuneLibrary.isSaved(this, browseId);
             MeeTuneLibrary.setSaved(this, browseId, head, head.saved);
+            if (mAlbum != null) mAlbum.showPin();
             icon.setImageResource(head.saved ? R.drawable.ic_mobile_check : R.drawable.ic_mobile_add);
             android.widget.Toast.makeText(this, head.saved ? R.string.meetune_saved_phone : R.string.meetune_unsaved_phone,
                     android.widget.Toast.LENGTH_SHORT).show();
@@ -1463,6 +1631,11 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         android.widget.LinearLayout content = new android.widget.LinearLayout(this);
         android.widget.PopupWindow popup = glassPopup(content, 250);
         Page page = current();
+        if (mAlbum != null) {
+            popupRow(content, "Album artwork", false, () -> { popup.dismiss(); chooseArtwork(page.browseId); });
+            popupRow(content, "Find in album", !page.find.isEmpty(), () -> { popup.dismiss(); findAlbum(page); });
+            popupRow(content, "Customize Joi", false, () -> { popup.dismiss(); push(settingsPage(MeeTuneSettings.JOI)); });
+        }
         if (MeeTune.DOWNLOADS.equals(page.browseId)) {
             popupRow(content, getString(R.string.meetune_select), false, () -> {
                 popup.dismiss();
@@ -1496,7 +1669,8 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
             popupRow(content, getString(head.saved ? R.string.meetune_unsave : R.string.meetune_save), false, () -> {
                 popup.dismiss();
                 View row = mList.getLayoutManager() != null ? mList.getLayoutManager().findViewByPosition(0) : null;
-                ImageView icon = row != null ? row.findViewById(R.id.meetune_add_icon) : null;
+                ImageView icon = mAlbum != null ? mAlbum.saveIcon()
+                        : row != null ? row.findViewById(R.id.meetune_add_icon) : null;
                 if (icon != null) save(head, icon);
             });
         }
@@ -1505,6 +1679,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
             popupRow(content, getString(kept ? R.string.meetune_unsave_phone : R.string.meetune_save_phone), false, () -> {
                 popup.dismiss();
                 MeeTuneLibrary.setSaved(this, page.browseId, head, !kept);
+                if (mAlbum != null) mAlbum.showPin();
                 android.widget.Toast.makeText(this, kept ? R.string.meetune_unsaved_phone : R.string.meetune_saved_phone,
                         android.widget.Toast.LENGTH_SHORT).show();
             });
@@ -2046,7 +2221,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
             mTapX = event.getRawX();
             mTapY = event.getRawY();
         }
-        return (mNavBar != null && mNavBar.onTouch(event)) || super.dispatchTouchEvent(event);
+        return (mJoiDock == null && mNavBar != null && mNavBar.onTouch(event)) || super.dispatchTouchEvent(event);
     }
 
     /** MEETUNE(status bar): the page runs up under the status bar, frosted there as MeeTube's Settings. */
@@ -2070,7 +2245,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
             row.requestLayout();
             ((ViewGroup.MarginLayoutParams) mTopChips.getLayoutParams()).topMargin = top + rowHeight;
             mTopChips.requestLayout();
-            mList.setPadding(mList.getPaddingLeft(), listBase + top, mList.getPaddingRight(), mList.getPaddingBottom());
+            mList.setPadding(mList.getPaddingLeft(), mAlbum == null ? listBase + top : 0, mList.getPaddingRight(), mList.getPaddingBottom());
             suggestions.setPadding(suggestions.getPaddingLeft(), listBase + top, suggestions.getPaddingRight(),
                     suggestions.getPaddingBottom());
             syncTopChips();
@@ -2126,6 +2301,12 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
     private void syncTopFrost() {
         float alpha = mYouTubeBar && mStack.isEmpty() || !mYouTubeBar && current().settings != 0 ? 1f
                 : Math.min(1f, mList.computeVerticalScrollOffset() / (float) MeeTuneAdapter.dp(this, 48));
+        if (mAlbum != null) {
+            boolean show = mAlbum.isAttachedToWindow() && mAlbum.getParent() instanceof View
+                    && ((View) mAlbum.getParent()).getBottom() > mList.getHeight() * .45f;
+            if (!mList.canScrollVertically(-1) || show) alpha = 0;
+            findViewById(R.id.meetune_top).setVisibility(alpha == 0 && mJoiDock != null ? View.INVISIBLE : View.VISIBLE);
+        }
         if (mTopFrost.getAlpha() != alpha) mTopFrost.setAlpha(alpha);
     }
 
@@ -2179,6 +2360,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         for (int id : new int[] {R.id.meetune_mini, R.id.meetune_mini_tab, R.id.meetune_mini_search}) {
             com.newtube.mobile.ui.common.NavStyle.applyGlass(findViewById(id));
         }
+        if (mAlbum != null && mAlbumPalette != null) mPill.tint(mAlbumPalette);
         showAvatar(); // signed in or switched on MeeTube's You page meanwhile
         String account = accountKey();
         if (!account.equals(mAccount)) { // switched in MeeTune's settings (or MeeTube's) meanwhile

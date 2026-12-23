@@ -35,6 +35,59 @@ import java.util.Objects;
  */
 public final class MeeTuneMiniPill {
     private final Activity mActivity;
+    private JoiAlbum album;
+    private JoiDock dock;
+    private int originalTitle, originalArtist, originalTint;
+    private android.content.res.ColorStateList originalPlay, originalNext;
+
+    void album(@Nullable JoiAlbum page, @Nullable JoiDock navigation) {
+        if (dock == null && navigation != null) {
+            originalTitle = mTitle.getCurrentTextColor();
+            originalArtist = mArtist.getCurrentTextColor();
+            originalTint = ((com.newtube.mobile.ui.common.GlassView)mPill).getTint();
+            originalPlay = mPlay.getImageTintList();
+            originalNext = ((ImageView)mNext).getImageTintList();
+        } else if (dock != null && navigation == null) {
+            mTitle.setTextColor(originalTitle);
+            mArtist.setTextColor(originalArtist);
+            mTitle.setSelected(false);
+            mTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            mPlay.setImageTintList(originalPlay);
+            ((ImageView)mNext).setImageTintList(originalNext);
+            mNext.setContentDescription(mActivity.getString(R.string.meetune_like));
+            ((com.newtube.mobile.ui.common.GlassView)mPill).setTint(originalTint);
+            mPlay.setBackground(mRing);
+        }
+        album = page;
+        dock = navigation;
+        if (dock != null) {
+            if (mFolding != null) mFolding.cancel();
+            mFold = mFoldTo = 0;
+            mPlay.setBackground(null);
+            Joi.marquee(mTitle);
+        }
+        showLike();
+        place();
+        padList();
+    }
+
+    void tint(Joi.Palette p) {
+        if (dock == null) return;
+        dock.colour(p);
+        mTitle.setTextColor(p.ink);
+        mArtist.setTextColor(p.detail);
+        android.content.res.ColorStateList tint = android.content.res.ColorStateList.valueOf(p.ink);
+        mPlay.setImageTintList(tint);
+        ((ImageView)mNext).setImageTintList(tint);
+        ((com.newtube.mobile.ui.common.GlassView)mPill).setTint(
+                androidx.core.graphics.ColorUtils.compositeColors(p.glass, Joi.alpha(p.base, 156)));
+    }
+
+    int albumBottom() {
+        if (dock == null) return mList.getPaddingBottom();
+        int inset = ((ViewGroup.MarginLayoutParams)mNavGlass.getLayoutParams()).bottomMargin;
+        return inset + Joi.dp(mActivity, mPill.getVisibility() == View.VISIBLE ? 116 : 48);
+    }
     private final View mPill;
     private final View mTab;
     private final View mSearch;
@@ -117,7 +170,8 @@ public final class MeeTuneMiniPill {
         mNext.setOnClickListener(v -> {
             Haptics.click(v);
             Motion.pop(v);
-            MeeTune.toggleLike(mActivity, mVideo, this::showLike);
+            if (dock != null && !mResuming) MiniPlayerBridge.next();
+            else MeeTune.toggleLike(mActivity, mVideo, this::showLike);
         });
         mListPad = list.getPaddingBottom();
         mDp = MeeTuneAdapter.dp(activity, 1);
@@ -328,6 +382,12 @@ public final class MeeTuneMiniPill {
     }
 
     private void showLike() {
+        if (dock != null && !mResuming) {
+            ((ImageView)mNext).setImageResource(R.drawable.ic_meetune_forward);
+            mNext.setContentDescription("Next track");
+            return;
+        }
+        mNext.setContentDescription(mActivity.getString(R.string.meetune_like));
         ((ImageView) mNext).setImageResource(MeeTune.liked(mVideoId)
                 ? R.drawable.ic_meetune_heart_filled : R.drawable.ic_meetune_heart);
     }
@@ -340,15 +400,19 @@ public final class MeeTuneMiniPill {
             showLike();
             if (MeeTune.miniLike(mActivity)) MeeTune.checkLike(mActivity, mVideoId, this::showLike);
         }
-        if (MeeTune.miniLike(mActivity) == (mNext.getVisibility() == View.GONE)) place(); // the switch in Settings flipped
+        if (dock != null) showLike();
+        if ((dock != null || MeeTune.miniLike(mActivity)) == (mNext.getVisibility() == View.GONE)) place(); // the switch in Settings flipped
         boolean changed = !android.text.TextUtils.equals(mTitle.getText(), video.title);
         mTitle.setText(video.title);
         if (changed && mSwipe != null) mSwipe.songChanged();
         mArtist.setText(video.author);
-        String art = MeeTune.art(video);
+        String picked = Joi.cover(mActivity, video.videoId);
+        String art = picked == null ? MeeTune.art(video) : picked;
         if (!Objects.equals(art, mArtUrl)) {
             mArtUrl = art;
-            Glide.with(mArt).load(art).into(mArt);
+            var request = Glide.with(mArt).load(art).disallowHardwareConfig();
+            if (picked != null) request = request.error(Glide.with(mArt).load(MeeTune.art(video)).disallowHardwareConfig());
+            request.into(mArt);
         }
         if (mShownPlaying == null || mShownPlaying == playing || !mPill.isShown()) {
             if (mShownPlaying == null || mShownPlaying != playing) setIcon(playing);
@@ -571,6 +635,7 @@ public final class MeeTuneMiniPill {
     }
 
     private boolean refresh() {
+        if (album != null) album.syncPlay();
         if (mFlight) return true; // the player is landing here: fly() keeps the pill up
         Video video = MiniPlayerBridge.getVideo();
         boolean music = video != null && MeeTune.isMusic(video) && MeeTune.musicPlayer(mActivity);
@@ -596,6 +661,7 @@ public final class MeeTuneMiniPill {
             if (mPill.getVisibility() == View.VISIBLE) {
                 fold(false);
                 mPill.setVisibility(View.GONE);
+                if (dock != null) place();
                 padList();
             }
             return false;
@@ -616,11 +682,13 @@ public final class MeeTuneMiniPill {
 
     private void padList() {
         boolean above = mPill.getVisibility() == View.VISIBLE;
+        if (album != null) album.requestLayout();
         mList.setPadding(mList.getPaddingLeft(), mList.getPaddingTop(), mList.getPaddingRight(),
                 mListPad + (above ? 64 * mDp : 0));
     }
 
     private void fold(boolean fold) {
+        if (dock != null) return;
         if (fold && (YouTubeMode.isOn(mActivity) || !chipFitsFolded())) return;
         float to = fold ? 1f : 0f;
         if (mFolding != null && mFolding.isRunning()) {
@@ -668,6 +736,11 @@ public final class MeeTuneMiniPill {
         int navBottom = parent.getHeight() - mNavGlass.getBottom();
         int rowBottom = navBottom + (mNavGlass.getHeight() - size) / 2;
         int openBottom = navBottom + mNavGlass.getHeight() + gap;
+        if (dock != null) {
+            left = right = Joi.dp(mActivity, 20);
+            openBottom = navBottom;
+            margins(dock, left, right, albumBottom() - Joi.dp(mActivity, 48));
+        }
         // Settings can keep one circle only: the pill runs on to that side's edge.
         int circles = MeeTune.foldCircles(mActivity);
         boolean tab = circles != MeeTune.FOLD_SEARCH;
@@ -700,7 +773,7 @@ public final class MeeTuneMiniPill {
         margins(mSearch, 0, right, circleBottom);
         float swap = Math.min(1f, f / 0.2f); // the bar hands over to its halves at once
         mNavGlass.setAlpha(1f - swap);
-        mNavGlass.setVisibility(swap >= 1f ? View.INVISIBLE : View.VISIBLE);
+        mNavGlass.setVisibility(dock != null || swap >= 1f ? View.INVISIBLE : View.VISIBLE);
         float icon = Math.max(0f, Math.min(1f, (f - 0.35f) / 0.5f));
         for (View dot : new View[] {mTab, mSearch}) {
             dot.setAlpha(swap);
@@ -727,7 +800,7 @@ public final class MeeTuneMiniPill {
             next.setMarginStart(room);
             mNext.setLayoutParams(next);
         }
-        mNext.setVisibility(!MeeTune.miniLike(mActivity) ? View.GONE
+        mNext.setVisibility(dock == null && !MeeTune.miniLike(mActivity) ? View.GONE
                 : gone >= 1f ? View.INVISIBLE : View.VISIBLE); // its taps stop once it has faded
     }
 

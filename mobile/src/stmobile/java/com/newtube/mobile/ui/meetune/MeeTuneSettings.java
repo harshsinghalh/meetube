@@ -73,6 +73,7 @@ final class MeeTuneSettings {
     static final int CUSTOMIZE_BRAND = 15;
     static final int CUSTOMIZE_HOME = 16;
     static final int CUSTOMIZE_EFFECTS = 17;
+    static final int JOI = 18;
 
     interface Host {
         /** Pushes the page {@code which}. */
@@ -120,6 +121,7 @@ final class MeeTuneSettings {
     static String title(Context context, int which) {
         switch (which) {
             case EQUALIZER: return context.getString(R.string.meetune_eq);
+            case JOI: return "Joi";
             case CUSTOMIZE: return context.getString(R.string.meetune_set_customize);
             case SOUND: return context.getString(R.string.meetune_set_sound_playback);
             case STREAMING: return context.getString(R.string.meetune_set_stream);
@@ -146,6 +148,7 @@ final class MeeTuneSettings {
     private void build() {
         switch (mWhich) {
             case EQUALIZER: equalizer(); break;
+            case JOI: joi(); break;
             case CUSTOMIZE: customize(); break;
             case SOUND: sound(); break;
             case STREAMING: streaming(); break;
@@ -1021,8 +1024,43 @@ final class MeeTuneSettings {
      * Customization as MeeTube has it: a page per topic (it was one page of 25 rows), each a row
      * with what it holds under its name.
      */
+    private void joi() {
+        LinearLayout card = null;
+        for (Joi.Option option : Joi.Option.values()) {
+            String heading = null;
+            switch (option) {
+                case ENABLE: heading = "Joi"; break;
+                case ALBUM: heading = "Albums and playlists"; break;
+                case PLAYER: heading = "Player and lyrics"; break;
+                case TYPE: heading = "Appearance"; break;
+                default: break;
+            }
+            if (heading != null) {
+                TextView header = (TextView) mInflater.inflate(R.layout.item_mobile_settings_header, mRoot, false);
+                header.setText(heading);
+                mRoot.addView(header);
+                card = card();
+            }
+            if (card.getChildCount() > 0) card.addView(divider());
+            if (option.labels == null) {
+                row(card, 0, option.title, option.note, option.on(mActivity), false,
+                        v -> option.set(mActivity, option.on(mActivity) ? 0 : 1));
+            } else {
+                row(card, 0, option.title, option.labels[option.value(mActivity)], null, true,
+                        v -> choose(option.title, option.labels, null, option.value(mActivity),
+                                n -> option.set(mActivity, n)));
+            }
+        }
+        row(card(), 0, "Reset Joi settings", "Keep custom artwork and all other MeeTune settings.",
+                null, true, v -> new android.app.AlertDialog.Builder(mActivity)
+                        .setTitle("Reset Joi settings?").setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton("Reset", (dialog, which) -> { Joi.reset(mActivity); rebuild(); }).show());
+    }
+
     private void customize() {
         LinearLayout card = card();
+        row(card, R.drawable.ic_settings_customize, "Joi", "Album artwork, glass controls, player and lyrics",
+                null, true, v -> mHost.open(JOI));
         topic(card, R.drawable.ic_meetune_play, CUSTOMIZE_PLAYER, R.string.meetune_cust_player_summary);
         topic(card, R.drawable.ic_settings_font, CUSTOMIZE_BRAND, R.string.meetune_cust_brand_summary);
         topic(card, R.drawable.ic_nav_home_outline, CUSTOMIZE_HOME, R.string.meetune_cust_home_summary);

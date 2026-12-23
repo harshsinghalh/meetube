@@ -42,6 +42,8 @@ import com.newtube.mobile.ui.common.GlassView;
 import com.newtube.mobile.ui.common.GlowProgressBar;
 import com.newtube.mobile.ui.common.Haptics;
 import com.newtube.mobile.ui.meetune.MeeTune;
+import com.newtube.mobile.ui.meetune.Joi;
+import com.newtube.mobile.ui.meetune.JoiButton;
 import com.newtube.mobile.ui.meetune.games.GamesPage;
 
 import java.util.List;
@@ -107,6 +109,9 @@ public final class MeeTunePlayerSkin {
 
     private final View mRoot;
     private final Controls mControls;
+    @Nullable private JoiDeck mJoi;
+    private JoiButton mJoiStar, mJoiAdd;
+    private boolean mJoiActions;
     private final ImageView mBg;
     private final MeeTunePulse mPulse;
     private final ImageView mArt;
@@ -229,12 +234,13 @@ public final class MeeTunePlayerSkin {
     MeeTunePlayerSkin(ViewGroup parent, Controls controls) {
         mControls = controls;
         Context context = parent.getContext();
-        mStyle = MeeTune.playerStyle(context);
+        boolean joi = Joi.enabled(context, Joi.Option.PLAYER);
+        mStyle = joi ? MeeTune.STYLE_MEETUNE : MeeTune.playerStyle(context);
         mLook = MeeTune.playerLook(context);
         mMinimal = mStyle == MeeTune.STYLE_MINIMAL;
-        mGlacier = MeeTune.glacierPlayer(context);
+        mGlacier = !joi && MeeTune.glacierPlayer(context);
         mGlastic = mStyle == MeeTune.STYLE_GLASTIC;
-        mArtStyle = MeeTune.coverStyle(context);
+        mArtStyle = joi ? MeeTune.ART_IMMERSIVE : MeeTune.coverStyle(context);
         mTheme = mMinimal ? MeeTune.minimal(context, MeeTune.MIN_THEME) : MeeTune.THEME_SIMPLE;
         mCard = mArtStyle != MeeTune.ART_IMMERSIVE;
         mTall = mMinimal && !mCard && MeeTune.minimal(context, MeeTune.MIN_TALL) == 1;
@@ -312,7 +318,7 @@ public final class MeeTunePlayerSkin {
             }
         });
         mArt.setClipToOutline(true);
-        ((FadeImage) mArt).setFeather(!mCard && !mMinimal);
+        ((FadeImage) mArt).setFeather(!joi && !mCard && !mMinimal);
         ((FadeImage) mArt).setDisc(disc() ? mArtStyle : 0);
         if (mCard) {
             ((FadeImage) mArt).setFade(0f);
@@ -357,6 +363,7 @@ public final class MeeTunePlayerSkin {
             mRoot.getLocationOnScreen(at);
             int below = Math.max(0, top - (at[1] - Math.round(mRoot.getTranslationY())));
             handle.setTranslationY(below);
+            if (mJoi != null) mJoi.insets(below, bars().bottom);
             View bestPart = mRoot.findViewById(R.id.meetune_player_best_part);
             if (mCard && mGlacier) bestPart.setTranslationY(below); // beside it
             mQueueClose.setTranslationY(below);
@@ -370,7 +377,8 @@ public final class MeeTunePlayerSkin {
         mRoot.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             applyLand();
             if (mLand) mRoot.post(this::fitArt); // the handle may have moved (status bar): the card stays under it
-            else if (mCard) fitArt();
+            else if (mCard || mJoi != null) fitArt();
+            syncJoi();
         });
         mRoot.getViewTreeObserver().addOnPreDrawListener(() -> {
             footLyrics();
@@ -550,6 +558,44 @@ public final class MeeTunePlayerSkin {
         }
         if (mGlacier) applyGlacier();
         if (mMinimal) applyMinimal();
+        if (joi) {
+            Runnable add = () -> {
+                if (context instanceof android.app.Activity) Joi.add((android.app.Activity) context, mVideo);
+                else controls.more();
+            };
+            mJoiActions = Joi.Option.HEART.on(context);
+            mJoiStar = new JoiButton(context, JoiButton.Icon.STAR, 21, this::like);
+            mJoiAdd = new JoiButton(context, JoiButton.Icon.ADD, 22, add);
+            mJoiStar.tint(Color.WHITE);
+            mJoiAdd.tint(Color.WHITE);
+            ((ViewGroup)mHeadLike.getParent()).addView(mJoiStar);
+            ((ViewGroup)mHeadMore.getParent()).addView(mJoiAdd);
+            mJoi = new JoiDeck(context, controls, this::playPrevious, this::playNext, this::like,
+                    add, () -> setMode(mMode == NORMAL ? LYRICS : NORMAL), () -> setMode(QUEUE));
+            ((ViewGroup)mRoot).addView(mJoi, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            syncJoi();
+        }
+    }
+
+    private void syncJoi() {
+        if (mJoi == null) return;
+        boolean visible = !mLand && (mMode == NORMAL || mMode == LYRICS);
+        mJoi.setVisibility(visible ? View.VISIBLE : View.GONE);
+        mJoi.lyrics(mMode == LYRICS);
+        boolean words = visible && mMode == LYRICS;
+        mJoiStar.setVisibility(words ? View.VISIBLE : View.GONE);
+        mJoiAdd.setVisibility(words ? View.VISIBLE : View.GONE);
+        mHeadLike.setVisibility(words ? View.GONE : View.VISIBLE);
+        mHeadMore.setVisibility(words ? View.GONE : View.VISIBLE);
+        int actionVisibility = words && !mJoiActions ? View.GONE : View.VISIBLE;
+        ((View)mHeadLike.getParent()).setVisibility(actionVisibility);
+        ((View)mHeadMore.getParent()).setVisibility(actionVisibility);
+        if (mMode != FULL) mControlsColumn.setVisibility(visible ? View.INVISIBLE : View.VISIBLE);
+        if (mMode != QUEUE && mMode != GAMES) {
+            mRoot.findViewById(R.id.meetune_player_handle).setVisibility(visible ? View.INVISIBLE : View.VISIBLE);
+        }
+        mPage.setBackgroundColor(!mLand && (mMode == LYRICS || mMode == FULL)
+                ? mJoi.lyricsColour() : Color.TRANSPARENT);
     }
 
     /** The cover is a record now: one of the Vinyl cover styles, unless the song's own video plays in its place. */
@@ -974,6 +1020,11 @@ public final class MeeTunePlayerSkin {
         stopCanvas();
         mCanvasNoName = video.getTitle() == null;
         String canvasFor = video.videoId;
+        if (mJoi != null && Joi.cover(mRoot.getContext(), canvasFor) != null) {
+            var chosen = Joi.loop(mRoot.getContext(), canvasFor);
+            if (chosen != null && !video.isLive && !mControls.live()) startCanvas(chosen);
+            return;
+        }
         com.newtube.mobile.ui.meetune.MeeTuneCanvas.find(mRoot.getContext(), video, clip -> {
             // A live station is no album song: a matched album's moving cover was cropped over its own
             // wide frame and kept swapping with it, the cover looking stretched now and then.
@@ -992,9 +1043,9 @@ public final class MeeTunePlayerSkin {
     private void canvasShape() {
         boolean tall = canvasTall();
         // a card fills its own shape, whatever the clip's
-        mCanvasVideo.setResizeMode(tall || mCard ? androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+        mCanvasVideo.setResizeMode(tall || mCard || mJoi != null ? androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                 : androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
-        videoAtFoot(!tall && !mCard);
+        videoAtFoot(!tall && !mCard && mJoi == null);
         mArtGlide = true;
         fitArt();
     }
@@ -1506,6 +1557,15 @@ public final class MeeTunePlayerSkin {
         int width = mArt.getWidth();
         if (width == 0) return;
         ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) mArt.getLayoutParams();
+        if (mJoi != null && mRoot.getHeight() > 0 && !mVideoSong) {
+            int target = Math.round((mRoot.getHeight() - bars().bottom) * .73f);
+            if (params.height != target || params.topMargin != 0) {
+                params.height = target;
+                params.topMargin = 0;
+                mArt.setLayoutParams(params);
+            }
+            return;
+        }
         int height = Math.round(width * mArtShape);
         // A wide cover (a video's 16:9 frame) no longer hugs the top under the status bar: it sits in
         // the middle of the space above the song's name. A square one still fills it from the top.
@@ -1603,7 +1663,7 @@ public final class MeeTunePlayerSkin {
             ((ViewGroup.MarginLayoutParams) mButtonRow.getLayoutParams()).topMargin = Math.round((land ? 10 : 16) * dp);
             if (mGlacier) sizeGlacier(land);
             mButtonRow.requestLayout();
-            ((FadeImage) mArt).setFeather(!land && !mCard && !mMinimal);
+            ((FadeImage) mArt).setFeather(mJoi == null && !land && !mCard && !mMinimal);
             ((FadeImage) mArt).setFade(land || mCard ? 0f : 1f);
             ((FadeFrame) mCanvas).plain = land || mCard; // a card sideways: nothing fades into the page
             mCanvas.invalidate();
@@ -1895,6 +1955,10 @@ public final class MeeTunePlayerSkin {
         dimForCover(art);
         ((EqBars) mRoot.findViewById(R.id.meetune_player_eq)).setColor(accent);
         mAccent = accent;
+        if (mJoi != null) {
+            mJoi.colour(accent);
+            syncJoi();
+        }
         if (mQueueBars != null) mQueueBars.setColor(accent);
         if (mGamesPage != null) mGamesPage.setAccent(accent);
         tintInfoPill(accent);
@@ -1970,7 +2034,10 @@ public final class MeeTunePlayerSkin {
         if (video.videoId != null && !video.videoId.equals(mVideoId)) {
             mVideoId = video.videoId;
             mNextArtFetched = false;
-            images().load(MeeTune.art(video)).into((ImageView) mRoot.findViewById(R.id.meetune_player_head_art));
+            String picked = mJoi == null ? null : Joi.cover(mRoot.getContext(), mVideoId);
+            var thumb = images().load(MeeTune.art(video));
+            if (picked != null) thumb = images().load(picked).error(thumb);
+            thumb.into((ImageView) mRoot.findViewById(R.id.meetune_player_head_art));
             fetchLyrics(video);
             if (MeeTune.isVideoSong(video)) startVideoSong();
             else {
@@ -1993,10 +2060,11 @@ public final class MeeTunePlayerSkin {
             String fallback = "https://i.ytimg.com/vi/" + video.videoId + "/hqdefault.jpg";
             com.bumptech.glide.RequestManager images = images();
             com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable> cover = images.load(art)
-                    .error(images.load(fallback));
+                    .disallowHardwareConfig().error(images.load(fallback).disallowHardwareConfig());
             if (art.startsWith("https://i.ytimg.com/")) { // a video's big thumbnail: its small one first, quick
-                cover = cover.thumbnail(images.load("https://i.ytimg.com/vi/" + video.videoId + "/mqdefault.jpg"));
+                cover = cover.thumbnail(images.load("https://i.ytimg.com/vi/" + video.videoId + "/mqdefault.jpg").disallowHardwareConfig());
             }
+            if (picked != null) cover = images.load(picked).disallowHardwareConfig().error(cover);
             // The cover fills the square at the top; a wide thumbnail (a song with no album art) is cropped
             // to its middle, where a Topic song keeps its album art.
             cover.into(new com.bumptech.glide.request.target.CustomViewTarget<ImageView, android.graphics.drawable.Drawable>(mArt) {
@@ -2333,6 +2401,10 @@ public final class MeeTunePlayerSkin {
     private TextView lyricLine(CharSequence text, int sp, int color) {
         TextView line = new TextView(mRoot.getContext());
         line.setText(text);
+        if (mJoi != null && sp >= 22) {
+            int scale = Joi.Option.LYRICS.value(line.getContext());
+            sp = Math.round(sp * (scale == 0 ? .86f : scale == 1 ? 1.08f : 1.26f));
+        }
         line.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp);
         line.setTextColor(color);
         line.setTypeface(MeeTune.lyricsTypeface(line.getContext()));
@@ -2683,6 +2755,7 @@ public final class MeeTunePlayerSkin {
             mControlsColumn.animate().alpha(1f).translationY(0f).setDuration(260)
                     .setInterpolator(com.newtube.mobile.ui.common.Motion.STANDARD).start();
         }
+        syncJoi();
         padPage();
         mSung = -2; // scroll to the sung line in the new room
         mTouchedAt = -HANDS_OFF_MS;
@@ -3157,6 +3230,7 @@ public final class MeeTunePlayerSkin {
         }
         int foot =mMode == FULL ? -1 : mControlsColumn.getTop() + Math.round(mControlsColumn.getTranslationY())
                 - mPage.getTop() - mLyricsScroll.getTop();
+        if (mJoi != null && mMode == LYRICS) foot = mJoi.lyricsFoot() - mPage.getTop() - mLyricsScroll.getTop();
         ((LyricsScroll) mLyricsScroll).setFoot(foot);
         ((QueueList) mQueueList).setFoot(mMode == FULL ? -1 : mControlsColumn.getTop() + Math.round(mControlsColumn.getTranslationY())
                 - mPage.getTop() - mQueuePage.getTop() - mQueueList.getTop());
@@ -3703,6 +3777,7 @@ public final class MeeTunePlayerSkin {
 
     private void fadeAllBut(float f, float density) {
         float gone = Math.max(0f, 1f - 2.5f * f);
+        if (mJoi != null) mJoi.setAlpha(gone);
         View text = (View) mTitle.getParent();
         ViewGroup column = (ViewGroup) mControlsColumn;
         for (int i = 0; i < column.getChildCount(); i++) {
@@ -4008,6 +4083,7 @@ public final class MeeTunePlayerSkin {
     }
 
     private void showNames(Video video) {
+        if (mJoi != null) mJoi.names(video.getTitle(), video.getAuthor());
         mTitle.setText(video.getTitle());
         mTitle.setSelected(true); // marquee
         mArtist.setText(video.getAuthor());
@@ -4021,6 +4097,7 @@ public final class MeeTunePlayerSkin {
         if (isShown()) return;
         mRoot.setTranslationY(0f);
         showExtras();
+        syncJoi();
         mRoot.setVisibility(View.VISIBLE);
         com.newtube.mobile.ui.common.Motion.frostIn(mRoot); // out of blur, as MeeTube's pages come in
         mRoot.removeCallbacks(mTick);
@@ -4135,6 +4212,12 @@ public final class MeeTunePlayerSkin {
         int star = liked() ? R.drawable.ic_meetune_heart_filled : R.drawable.ic_meetune_heart;
         mLike.setImageResource(star);
         mHeadLike.setImageResource(star);
+        if (mJoi != null && !mLand) {
+            mJoiStar.icon(liked() ? JoiButton.Icon.STARRED : JoiButton.Icon.STAR);
+            Format heard = mControls.audioFormat();
+            mJoi.update(liked(), ((TextView)mRoot.findViewById(R.id.meetune_player_device)).getText(),
+                    mFormat.getText(), heard == null ? 0 : heard.sampleRate);
+        }
         followLyrics(position);
         if (mAudio != null && !mVolume.isPressed()) { // the keys moved it, or the drag ended between steps
             int step = mAudio.getStreamVolume(AudioManager.STREAM_MUSIC);

@@ -19,6 +19,12 @@ Cinema fills the space beside a landscape video with colours from the picture. T
 **[Cinema 1.0.4](https://github.com/harshsinghalh/meetube/releases/tag/cinema-v1.0.4)** · Both sides now blend continuously from top to bottom, with the same fade away from the picture.
 <!-- /cinema-release -->
 
+### MeeTube Lighting 1.0.6 with Joi for MeeTune
+
+[Download the signed Android APK](https://github.com/harshsinghalh/meetube/raw/refs/tags/lighting-apk-1.0.6-1/MeeTube-Lighting-1.0.6.apk) · [Player settings and verification](cinema/JOI.md) · [SHA-256](https://github.com/harshsinghalh/meetube/blob/lighting-apk-1.0.6-1/SHA256SUMS)
+
+Tap the MeeTube logo to enter MeeTune. Open an album or a playlist, then hold the cover to choose a photo or a silent video. **MeeTune → Settings → Customizations → Joi** controls the album layout, portrait player, lyrics, colours and motion. This update keeps the continuous side lights from 1.0.5.
+
 ### Standalone MeeTube Lighting 1.0.5
 
 [Download MeeTube Lighting 1.0.5 for Android](https://github.com/harshsinghalh/meetube/raw/refs/tags/lighting-apk-1.0.5-1/MeeTube-Lighting-1.0.5.apk) · [Lighting test results](cinema/TESTING.md#standalone-lighting-105)

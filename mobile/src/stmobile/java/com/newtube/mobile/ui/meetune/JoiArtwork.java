@@ -1,0 +1,295 @@
+package com.newtube.mobile.ui.meetune;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.drawable.BitmapDrawable;
+import android.net.Uri;
+import android.os.SystemClock;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleOwner;
+import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.ui.AspectRatioFrameLayout;
+import androidx.media3.ui.PlayerView;
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.request.target.BitmapImageViewTarget;
+import com.newtube.mobile.ui.playback.MeeTunePlayerSkin;
+import java.util.function.IntConsumer;
+
+import static com.newtube.mobile.ui.meetune.Joi.Option;
+
+/** Cover chosen through Android's document picker, or the album's own image.
+ * A loop never takes audio focus. It is released on scroll, window changes and pause. */
+final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
+    private final ImageView image;
+    private final Matrix matrix = new Matrix();
+    private final float focus;
+    private final boolean moves;
+    private final long cycle;
+    private final long start = SystemClock.uptimeMillis();
+    private PlayerView surface;
+    private Uri video;
+    private ExoPlayer loop;
+    private boolean resumed, failed;
+    private String fallback;
+    private final Detail detail;
+    private final IntConsumer colour;
+    private final Lifecycle lifecycle;
+
+    JoiArtwork(Context c, String title, Detail detail, IntConsumer colour) {
+        super(c);
+        this.detail = detail;
+        this.colour = colour;
+        lifecycle = c instanceof LifecycleOwner ? ((LifecycleOwner)c).getLifecycle() : null;
+        focus = .5f * Option.CROP.value(c);
+        moves = Joi.animate(c);
+        cycle = new long[]{24000, 15500, 9500}[Option.SPEED.value(c)];
+        image = new ImageView(c);
+        image.setContentDescription(title);
+        image.setScaleType(ImageView.ScaleType.MATRIX);
+        image.setImageDrawable(new MeeTuneCover(title));
+        addView(image, new LayoutParams(-1, -1));
+    }
+
+    void load(String url, String picked, boolean isVideo) {
+        fallback = url;
+        Uri local = picked != null ? Uri.parse(picked) : null;
+        video = isVideo && Option.VIDEO.on(getContext()) ? local : null;
+        poster(local == null ? url : local, local != null);
+        sync();
+    }
+
+    private void poster(Object model, boolean custom) {
+        Glide.with(image).asBitmap().load(model).override(1152, 1152).disallowHardwareConfig()
+                .placeholder(image.getDrawable()).dontAnimate().into(new BitmapImageViewTarget(image) {
+                    @Override protected void setResource(Bitmap bitmap) {
+                        super.setResource(bitmap);
+                        detail.bitmap(bitmap);
+                        if (bitmap != null) {
+                            colour.accept(MeeTunePlayerSkin.accent(new BitmapDrawable(getResources(), bitmap)));
+                            frame();
+                        }
+                    }
+                    @Override public void onLoadFailed(android.graphics.drawable.Drawable error) {
+                        super.onLoadFailed(error);
+                        if (custom) image.post(() -> {
+                            if (isAttachedToWindow()) poster(fallback, false);
+                        });
+                    }
+                });
+    }
+
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            if (!resumed || !isShown() || !moves || loop != null) return;
+            frame();
+            postDelayed(this, 33);
+        }
+    };
+
+    private void frame() {
+        if (image.getDrawable() == null) return;
+        float w = getWidth(), h = getHeight();
+        int iw = image.getDrawable().getIntrinsicWidth(), ih = image.getDrawable().getIntrinsicHeight();
+        if (iw <= 0 || ih <= 0 || w <= 0 || h <= 0) return;
+        double t = (SystemClock.uptimeMillis() - start) * Math.PI * 2 / cycle;
+        float zoom = moves ? (float)(1.035 - .035 * Math.cos(t)) : 1;
+        float scale = Math.max(w / iw, h / ih) * zoom;
+        matrix.setScale(scale, scale);
+        matrix.postTranslate((w - iw * scale) * (moves ? .5f + .13f * (float)Math.sin(t) : .5f),
+                (h - ih * scale) * focus);
+        image.setImageMatrix(matrix);
+    }
+
+    @Override protected void dispatchDraw(Canvas canvas) {
+        if (!canvas.isHardwareAccelerated() && getClipToOutline()) {
+            int pass = canvas.save();
+            Path clip = new Path();
+            float r = Joi.dp(getContext(), 16);
+            clip.addRoundRect(0, 0, getWidth(), getHeight(), r, r, Path.Direction.CW);
+            canvas.clipPath(clip);
+            super.dispatchDraw(canvas);
+            canvas.restoreToCount(pass);
+        } else super.dispatchDraw(canvas);
+    }
+
+    @Override protected void onSizeChanged(int w, int h, int ow, int oh) { frame(); }
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (lifecycle != null) lifecycle.addObserver(this);
+        sync();
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        if (lifecycle != null) lifecycle.removeObserver(this);
+        resumed = false;
+        release();
+        super.onDetachedFromWindow();
+    }
+
+    @Override public void onResume(LifecycleOwner owner) { resumed = true; sync(); }
+    @Override public void onPause(LifecycleOwner owner) { resumed = false; release(); }
+
+    @Override protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (image != null) sync();
+    }
+
+    private void release() {
+        removeCallbacks(tick);
+        if (surface != null) {
+            surface.setPlayer(null);
+            surface.setVisibility(GONE);
+        }
+        if (loop != null) {
+            loop.release();
+            loop = null;
+        }
+    }
+
+    private void sync() {
+        removeCallbacks(tick);
+        if (!resumed || !isAttachedToWindow() || getWindowVisibility() != VISIBLE) {
+            release();
+            return;
+        }
+        if (video == null || failed || !MeeTuneCanvas.mayMove(getContext())) {
+            if (moves) post(tick);
+            return;
+        }
+        if (loop != null) return;
+        try {
+            if (surface == null) {
+                surface = (PlayerView) inflate(getContext(), com.liskovsoft.smartyoutubetv2.tv.R.layout.joi_loop, null);
+                surface.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
+                addView(surface, new LayoutParams(-1, -1));
+            }
+            ExoPlayer player = new ExoPlayer.Builder(getContext()).build();
+            loop = player;
+            player.setVolume(0f);
+            player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build());
+            player.setRepeatMode(Player.REPEAT_MODE_ONE);
+            player.addListener(new Player.Listener() {
+                @Override public void onRenderedFirstFrame() {
+                    if (loop == player) surface.setAlpha(1f);
+                }
+                @Override public void onPlayerError(PlaybackException error) {
+                    post(() -> { if (loop == player) fallback(); });
+                }
+            });
+            surface.setAlpha(0f);
+            surface.setVisibility(VISIBLE);
+            surface.setPlayer(player);
+            player.setMediaItem(MediaItem.fromUri(video));
+            player.prepare();
+            player.play();
+        } catch (RuntimeException e) {
+            fallback();
+        }
+    }
+
+    private void fallback() {
+        failed = true;
+        release();
+        sync();
+    }
+
+    /** Reveal successive crops through a moving outline. The artwork stays owned by Glide. */
+    static final class Detail extends View {
+        private final Path shape = new Path();
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF box = new RectF();
+        private final int style, period;
+        private final boolean motion;
+        private final long started = SystemClock.uptimeMillis();
+        private Bitmap cover;
+
+        Detail(Context c) {
+            super(c);
+            style = Option.RIBBON.value(c);
+            period = new int[]{4500, 2800, 1650}[Option.SPEED.value(c)];
+            motion = Joi.animate(c);
+            edge.setColor(0xdfffffff);
+            edge.setStyle(Paint.Style.STROKE);
+            edge.setStrokeWidth(Math.max(1, Joi.dp(c, 1)));
+            if (style == 3) setVisibility(GONE);
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        void bitmap(Bitmap b) { cover = b; invalidate(); }
+
+        @Override protected void onDraw(Canvas canvas) {
+            if (cover == null || cover.isRecycled() || style == 3) return;
+            int w = getWidth(), h = getHeight();
+            long time = motion ? SystemClock.uptimeMillis() - started : period / 2;
+            float phase = (time % period) / (float) period;
+            float f = Math.min(1f, Math.min(phase, 1 - phase) * 5);
+            float reveal = .014f + .986f * f * f * (3 - 2 * f);
+            float y = .52f * h;
+            int shot = (int)((time / period) % 3);
+            canvas.save();
+            canvas.scale(1f, reveal, w / 2f, y);
+            shape.rewind();
+            if (style == 1) {
+                box.set(0, .18f*h, w, .86f*h);
+                shape.addRoundRect(box, 5, 5, Path.Direction.CW);
+            } else if (style == 2) {
+                shape.moveTo(0, .69f*h); shape.lineTo(.14f*w, .53f*h);
+                shape.lineTo(.11f*w, .49f*h); shape.lineTo(.74f*w, .16f*h);
+                shape.lineTo(.68f*w, .06f*h); shape.lineTo(w, .12f*h);
+                shape.lineTo(.87f*w, .43f*h); shape.lineTo(.94f*w, .49f*h);
+                shape.lineTo(.63f*w, .72f*h); shape.lineTo(.68f*w, .63f*h);
+                shape.lineTo(.09f*w, .94f*h); shape.close();
+            } else {
+                shape.moveTo(0, h*.16f); shape.quadTo(w*.35f,h*.35f,w*.68f,h*.17f);
+                shape.lineTo(w*.78f, h*.02f); shape.lineTo(w*.74f,h*.19f);
+                shape.lineTo(w*.95f,h*.07f); shape.lineTo(w*.90f,h*.23f);
+                shape.lineTo(w,h*.17f); shape.lineTo(w,h*.90f);
+                shape.lineTo(w*.83f,h*.85f); shape.lineTo(w*.77f,h*.98f);
+                shape.lineTo(w*.79f,h*.85f); shape.quadTo(w*.4f,h*.8f,0,h*.91f); shape.close();
+            }
+            canvas.save();
+            canvas.clipPath(shape);
+            float scale = Math.max(w * 1.72f / cover.getWidth(), h / (float)cover.getHeight());
+            float left = (w - cover.getWidth()*scale) * (.23f + phase*.54f);
+            float top = (h - cover.getHeight()*scale) * (.235f + shot*.19f);
+            box.set(left, top, left + scale*cover.getWidth(), top + scale*cover.getHeight());
+            canvas.drawBitmap(cover, null, box, paint);
+            if (style != 1) {
+                float cut = w*(.52f + .25f*phase);
+                shape.rewind();
+                shape.moveTo(cut, h); shape.lineTo(cut+h*.54f, 0);
+                shape.lineTo(cut+h*.79f, 0); shape.lineTo(cut+h*.25f,h);
+                shape.close();
+                canvas.clipPath(shape);
+                box.offset(-w*.1f, h*.06f);
+                canvas.drawBitmap(cover, null, box, paint);
+            }
+            canvas.restore();
+            if (style != 1) {
+                shape.rewind();
+                shape.moveTo(.6f*w,.48f*h); shape.lineTo(.81f*w,.04f*h);
+                shape.lineTo(.75f*w,.43f*h); shape.lineTo(.89f*w,.29f*h);
+                shape.lineTo(.74f*w,.94f*h);
+                canvas.drawPath(shape, edge);
+            }
+            canvas.restore();
+            if (motion && isShown() && getWindowVisibility() == VISIBLE) postInvalidateDelayed(33);
+        }
+    }
+}

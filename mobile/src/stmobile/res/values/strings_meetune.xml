@@ -53,7 +53,7 @@
     <string name="meetune_filter_albums">Albums</string>
     <string name="meetune_filter_artists">Artists</string>
     <string name="meetune_filter_playlists">Playlists</string>
-    <string name="meetune_set_customize">Customization</string>
+    <string name="meetune_set_customize">Customizations</string>
     <string name="meetune_set_brand_name">MeeTune name beside the logo</string>
     <string name="meetune_set_brand_name_summary">Off, Home\'s corner shows the heart alone</string>
     <string name="meetune_link_meetube">MeeTube →</string>

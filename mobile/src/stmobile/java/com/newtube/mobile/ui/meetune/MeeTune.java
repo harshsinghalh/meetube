@@ -1849,7 +1849,7 @@ public final class MeeTune {
         if (style == STYLE_MINIMAL) {
             for (String option : new String[] {MIN_THEME, MIN_SEEK, MIN_TALL, MIN_HIDE_HANDLE}) look.append(minimal(context, option));
         }
-        return look.toString();
+        return look.append(Joi.look(context)).toString();
     }
 
     public static int playerStyle(Context context) {

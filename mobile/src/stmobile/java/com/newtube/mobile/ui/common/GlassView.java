@@ -271,8 +271,27 @@ public class GlassView extends FrameLayout {
     /** The light rim catching the corners, for its {@code w} x {@code h} rounded rect. */
     private static Shader rimShader(int w, int h, float radius) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            return highlight(w, h, radius);
+            try {
+                return highlight(w, h, radius);
+            } catch (IllegalArgumentException unsupportedShader) {
+                // Some Skia implementations cannot compile the specular shader.
+            }
         }
+        return gradientRim(h);
+    }
+
+    private static void drawRim(Canvas canvas, RectF rect, float radius, Paint paint) {
+        // A bitmap canvas cannot draw an AGSL shader, even on a device with hardware acceleration.
+        if (!canvas.isHardwareAccelerated() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && paint.getShader() instanceof RuntimeShader) {
+            Paint fallback = new Paint(paint);
+            fallback.setShader(gradientRim(Math.round(rect.height())));
+            paint = fallback;
+        }
+        canvas.drawRoundRect(rect, radius, radius, paint);
+    }
+
+    private static Shader gradientRim(int h) {
         // No runtime shaders: light from above, a faint bounce at the bottom.
         return new LinearGradient(0, 0, 0, h,
                 new int[] {0x66FFFFFF, 0x14FFFFFF, 0x0AFFFFFF, 0x2EFFFFFF},
@@ -298,7 +317,7 @@ public class GlassView extends FrameLayout {
             @Override
             public void draw(@NonNull Canvas canvas) {
                 if (paint.getShader() != null) {
-                    canvas.drawRoundRect(rect, cornerPx, cornerPx, paint);
+                    drawRim(canvas, rect, cornerPx, paint);
                 }
             }
 
@@ -493,8 +512,9 @@ public class GlassView extends FrameLayout {
         // MEETUNE(fold): the mini pill and its two circles resize every frame while the bar folds;
         // compiling a fresh AGSL shader per frame (rim and lens) stuttered. One each, new uniforms.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (mHighlight == null) mHighlight = highlight(w, h, radius(w, h));
-            else setHighlight((RuntimeShader) mHighlight, w, h, radius(w, h));
+            if (mHighlight == null) mHighlight = rimShader(w, h, radius(w, h));
+            else if (mHighlight instanceof RuntimeShader) setHighlight((RuntimeShader) mHighlight, w, h, radius(w, h));
+            else mHighlight = gradientRim(h);
             mRimPaint.setShader((Shader) mHighlight);
         } else {
             mRimPaint.setShader(rimShader(w, h, radius(w, h)));
@@ -513,6 +533,14 @@ public class GlassView extends FrameLayout {
         if (!mGlassShown || frostAlpha == 0) {
             super.onDraw(canvas);
             return;
+        }
+        int clip = -1;
+        if (!canvas.isHardwareAccelerated() && mLiquid) {
+            clip = canvas.save();
+            float r = radius(getWidth(), getHeight());
+            android.graphics.Path path = new android.graphics.Path();
+            path.addRoundRect(mRimRect, r, r, android.graphics.Path.Direction.CW);
+            canvas.clipPath(path);
         }
         int veiled = frostAlpha < 255 ? canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), frostAlpha) : -1;
         boolean live = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && mNode != null && mSource != null
@@ -534,7 +562,7 @@ public class GlassView extends FrameLayout {
             canvas.drawRect(0, 0, getWidth(), getHeight(), mNoisePaint);
             if (mRimOn) {
                 float r = radius(getWidth(), getHeight());
-                canvas.drawRoundRect(mRimRect, r, r, mRimPaint);
+                drawRim(canvas, mRimRect, r, mRimPaint);
             }
         }
         if (faded >= 0) {

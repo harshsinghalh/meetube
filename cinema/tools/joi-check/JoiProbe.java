@@ -1,0 +1,150 @@
+package check;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.provider.MediaStore;
+import android.util.Log;
+import android.view.View;
+import android.view.ViewGroup;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.InputStream;
+import java.io.OutputStream;
+
+/** A disposable emulator, no account or remote music required. Uses the installed release. */
+public final class JoiProbe extends Instrumentation {
+    private static final String APP = "io.github.harshsinghalh.meetube.lighting";
+    private static final String PACKAGE = "com.newtube.mobile.ui.";
+    private static final String TAG = "JoiCheck";
+
+    @Override public void onCreate(Bundle args) {
+        super.onCreate(args);
+        start();
+    }
+
+    private Uri sample(boolean audio) throws Exception {
+        ContentValues v = new ContentValues();
+        String name = audio ? "Chime.wav" : "Dusk.png";
+        v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+        v.put(MediaStore.MediaColumns.MIME_TYPE, audio ? "audio/wav" : "image/png");
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH, audio ? "Music/Joi" : "Pictures/Joi");
+        var resolver = getTargetContext().getContentResolver();
+        Uri uri = resolver.insert(audio ? MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                : MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+        try (InputStream in = getContext().getAssets().open(name);
+             OutputStream out = resolver.openOutputStream(uri)) {
+            byte[] buffer = new byte[16384];
+            for (int n; (n = in.read(buffer)) > 0;) out.write(buffer,0,n);
+        }
+        return uri;
+    }
+
+    private void prepare(Context c) throws Exception {
+        String local = "local:" + sample(true).getLastPathSegment();
+        String image = sample(false).toString();
+        JSONObject song = new JSONObject().put("v",local).put("t","Chime").put("a","Studio").put("art",image);
+        JSONObject playlist = new JSONObject().put("id","joi").put("name","Night drive")
+                .put("songs",new JSONArray().put(song));
+        JSONObject library = new JSONObject().put("playlists",new JSONArray().put(playlist));
+        var prefs = c.getSharedPreferences("meetune",0);
+        if (prefs.contains("local_library")) throw new AssertionError("Use a fresh emulator");
+        prefs.edit().putString("local_library",library.toString()).commit();
+        var open = c.getClassLoader().loadClass(PACKAGE+"meetune.MeeTune")
+                .getDeclaredMethod("openOnReturn",String.class);
+        open.setAccessible(true);
+        open.invoke(null,"meetune:local:joi");
+    }
+
+    private static View find(View v, String description) {
+        if (!v.isShown()) return null;
+        if (description.equals(v.getContentDescription()) && v.isClickable()) return v;
+        if (v instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) v;
+            for (int i = group.getChildCount()-1; i>=0; i--) {
+                View found = find(group.getChildAt(i),description);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private void tap(Activity a, String description) {
+        long end = SystemClock.elapsedRealtime() + 19000;
+        boolean[] result = {false};
+        while (SystemClock.elapsedRealtime() < end) {
+            runOnMainSync(() -> {
+                View target = find(a.getWindow().getDecorView(),description);
+                if (target != null && target.getWidth() > 0) result[0] = target.performClick();
+            });
+            if (result[0]) return;
+            SystemClock.sleep(250);
+        }
+        throw new AssertionError("Control unavailable: "+description);
+    }
+
+    private void capture(String name) throws Exception {
+        SystemClock.sleep(850);
+        Bitmap frame = getUiAutomation().takeScreenshot();
+        if (frame == null) throw new AssertionError("No frame");
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.Images.Media.DISPLAY_NAME, name + ".png");
+        v.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+        v.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Check");
+        var resolver = getTargetContext().getContentResolver();
+        Uri uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+        try (OutputStream out = resolver.openOutputStream(uri)) {
+            if (!frame.compress(Bitmap.CompressFormat.PNG, 100, out)) throw new AssertionError("Capture failed");
+        } finally { frame.recycle(); }
+    }
+
+    @Override public void onStart() {
+        Bundle result = new Bundle();
+        try {
+            if (!Build.HARDWARE.contains("ranchu") && !Build.HARDWARE.contains("goldfish"))
+                throw new AssertionError("Emulator only");
+            Context c = getTargetContext();
+            prepare(c);
+            ActivityMonitor monitor = addMonitor(PACKAGE+"playback.MobilePlaybackActivity",null,false);
+            Activity music = startActivitySync(new Intent().setClassName(APP,PACKAGE+"meetune.MeeTuneActivity")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            SystemClock.sleep(2700);
+            capture("album");
+            tap(music,"Play");
+            Activity player = waitForMonitorWithTimeout(monitor,24000);
+            if (player == null) throw new AssertionError("Player did not open");
+            SystemClock.sleep(3000);
+            capture("player");
+            long[] pos = {0};
+            var get = player.getClass().getMethod("getPositionMs");
+            runOnMainSync(() -> {
+                try { pos[0] = (long)get.invoke(player); }
+                catch (Exception e) { throw new AssertionError(e); }
+            });
+            if (pos[0] <= 0) throw new AssertionError("Local audio did not advance");
+            for (int i=0; i<5; i++) { tap(player,"Pause"); tap(player,"Play"); }
+            for (int i=0; i<5; i++) {
+                tap(player,"Lyrics");
+                if (i==0) capture("lyrics");
+                SystemClock.sleep(300);
+                tap(player,"Lyrics");
+                SystemClock.sleep(300);
+            }
+            tap(player,"Minimize player");
+            capture("mini");
+            result.putString("outcome","PASS Joi playback " + pos[0]);
+        } catch (Throwable t) {
+            Log.e(TAG,"Joi instrumentation failed",t);
+            result.putString("outcome","FAIL " + t);
+        }
+        finish(Activity.RESULT_OK, result);
+    }
+}

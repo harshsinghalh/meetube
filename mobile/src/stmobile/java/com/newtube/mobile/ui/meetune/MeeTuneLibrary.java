@@ -254,6 +254,12 @@ public final class MeeTuneLibrary {
         return shelf;
     }
 
+    static String playlistTitle(Context c, String browseId, String fallback) {
+        JSONObject p = playlist(load(c), browseId);
+        String name = fallback == null ? "Playlist" : fallback;
+        return p == null ? name : p.optString("name", name);
+    }
+
     /** A phone playlist's songs, as a page. */
     static List<MusicApi.Shelf> songs(Context c, String browseId) {
         MusicApi.Shelf shelf = new MusicApi.Shelf();

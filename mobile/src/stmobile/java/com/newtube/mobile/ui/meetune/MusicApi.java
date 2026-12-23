@@ -81,6 +81,8 @@ final class MusicApi {
         /** The album and the first artist its line links to: the song menu's Open album and Open artist. */
         String album;
         String albumId;
+        // Only in this playback queue. A local artwork URI must never enter library data or a sync request.
+        transient String artworkPage;
         String artistId;
         /** A download still coming (MeeTune's Downloads): how far, 0..100, and how fast; -1 for none. */
         int downloadPercent = -1;
