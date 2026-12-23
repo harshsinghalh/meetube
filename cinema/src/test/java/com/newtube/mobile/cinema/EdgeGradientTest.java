@@ -68,8 +68,9 @@ public class EdgeGradientTest {
         float[] mirrored = new float[output.length];
         for (int frame=0; frame<10000; frame++) {
             for (int i=0; i<3*N; i++) input[i] = input[6*N-3-(i/3)*3+i%3] = random.nextFloat();
-            EdgeGradient.fill(input,0,output);
-            EdgeGradient.fill(input,1,mirrored);
+            boolean diffuse = (frame & 1) == 1;
+            EdgeGradient.fill(input,0,output,diffuse);
+            EdgeGradient.fill(input,1,mirrored,diffuse);
             for (int i=0; i<output.length; i++) {
                 assertTrue(output[i]>=0 && output[i]<=1);
                 assertEquals(output[i],mirrored[output.length-3-(i/3)*3+i%3],.000001);

@@ -1,5 +1,50 @@
 # Testing MeeTube Cinema
 
+## Standalone Lighting 1.0.5
+
+[Download the verified APK](https://github.com/harshsinghalh/meetube/raw/refs/tags/lighting-apk-1.0.5-1/MeeTube-Lighting-1.0.5.apk) · [SHA-256 checksum](https://github.com/harshsinghalh/meetube/blob/lighting-apk-1.0.5-1/SHA256SUMS)
+
+The downloaded APK matched the locally signed file byte for byte. It uses the 1.0.4 Lighting signing certificate. All 31 focused host tests passed, including the pattern and motion checks below. The regular player and the preview both call `LightStrip.attach` in the downloaded APK.
+
+Build the upgrade with `./gradlew -Plighting -PemulatorAbi :mobile:assembleStmobileRelease`. Sign the universal APK with the original standalone Lighting certificate. Keep the key out of the checkout. This package is separate from Cinema and has automatic updates disabled.
+
+### Fixed-frame comparison
+
+Run `bash cinema/tools/watch-check/compare.sh` from a checkout containing the [1.0.4 Lighting source](https://github.com/harshsinghalh/meetube/tree/lighting-1.0.4-1) in its Git history. This uses the build tools listed below and Robolectric with native Android graphics. It feeds the same decoded high-contrast test pattern into both versions of the watch page's lighting view, with both saved LED switches on. The pattern includes narrow stripes near the corners and a sharp red-to-blue boundary.
+
+Each number is the largest single-channel change between neighbouring rows on a 0–255 scale, measured at 20%, 50% and 90% of the distance from the outside edge towards the picture. The test measures the middle 80% of the display height and checks that neither light draws over the picture.
+
+| Height in pixels | Left 1.0.4 | Left 1.0.5 | Right 1.0.4 | Right 1.0.5 |
+| ---: | ---: | ---: | ---: | ---: |
+| 360 | 231 | 7 | 243 | 7 |
+| 540 | 230 | 5 | 243 | 6 |
+| 720 | 230 | 5 | 243 | 5 |
+| 1080 | 230 | 5 | 242 | 4 |
+| 1280 | 230 | 4 | 242 | 4 |
+| 1440 | 230 | 4 | 242 | 4 |
+
+These are host measurements for this pattern with the older segmented mode enabled. They do not measure playback performance or perceived brightness on a phone. A separate stress test exercised one million synthetic updates through the sampler, transitions and inner and outer gradients.
+
+### Motion and preview consistency
+
+Pass `LIGHTING_APK=/path/to/MeeTube-Lighting-1.0.5.apk` to the comparison script to extract the packaged clip and verify it against the original before decoding. The motion test draws 360 frames on the host with native Android 11 and 14 graphics. It compares the preview and watch lighting views given the same input and timing, with legacy LED preferences enabled only for the watch view. It also checks that the sides change places with the moving colours and stay outside the picture.
+
+The bitmaps matched on every frame in both Android versions, both with successful copies and with simulated texture fallback. The largest measured adjacent-row change in this clip was 4 on the left and 3 on the right at 800 × 360. The fallback run uses battery mode with 72 texture reads over 360 draws. These checks substitute decoded frames for hardware video capture. They do not exercise a device decoder or the full player.
+
+### Colour processing in the APK
+
+After building the release, run `bash cinema/tools/watch-check/apk-colours.sh /path/to/MeeTube-Lighting-1.0.5.apk` with a disposable Android 11 emulator. The test driver loads the colour sampler and both gradients from the signed APK in Android Runtime. It moves thin stripes across the corners while reversing the side colours 31 times. This check has no UI and requires no installation.
+
+The downloaded build passed all 31 reversals on Android 11. The largest change between consecutive colour stops on a 0–1 scale was 0.0991 near the video and 0.0572 towards the outside. These measurements cover the gradient inputs, before drawing pixels.
+
+### Signed APK playback procedure
+
+Full player verification remains open for 1.0.5. The local Android 11 emulator could run the colour code, but its package manager failed to start during testing. GitHub returned HTTP 422 when asked to run the emulator workflow. The historical recordings below show older Cinema versions.
+
+[WatchProbe](tools/watch-check/WatchProbe.java) plays a local contrast pattern through the watch activity on a disposable emulator. It enables both legacy LED keys on the previous APK, checks for horizontal steps, then repeats the check after an in-place install and after 64 pause, seek and resume cycles. A separate playback checks that the two lights reverse with the video. The test does not invoke the preview renderer.
+
+Build the instrumentation package with `bash cinema/tools/watch-check/build.sh /path/to/empty/output` using JDK 21, Android SDK 37.0, FFmpeg and zip. Sign `tests-unsigned.apk` with the same certificate. Put `old.apk`, `new.apk` and `tests.apk` in an empty directory, start a fresh Google APIs emulator on port 5554, then run [run.sh](tools/watch-check/run.sh) from that directory. This changes the emulator's display settings. Use only a disposable emulator.
+
 ## Continuous side lighting in 1.0.4
 
 [Compare the two versions](https://github.com/harshsinghalh/meetube/releases/download/cinema-v1.0.4/comparison.mp4) on the same 12-second clip. Version 1.0.3 plays above 1.0.4. Look at the edges of the mountains and their reflections. The clip contains a **brief flash at 9.3 seconds**.
@@ -186,9 +231,9 @@ On a disposable x86_64 Android emulator, run `cinema/tools/device.sh emulator-55
 
 ## The colour path
 
-A worker requests a 32 × 64 copy of the video surface. Only the four outer columns on each side contribute to the result. Each pair of rows makes one of 32 zones. Colourful pixels near the edge carry more weight than neutral pixels farther in. A cubic B-spline blends the samples on each side independently. The first and last samples extend to the endpoints, so the two sides never mix. LED segments draw individual rectangles instead. Solid mode averages each side separately. The colour code reuses its arrays and draws transitions on Android animation callbacks. A failed capture retries at a lower rate. Protected video may leave black margins.
+A worker requests a 32 × 64 copy of the video surface. Only the four outer columns on each side contribute to the result. Each pair of rows makes one of 32 zones. Colourful pixels near the edge carry more weight than neutral pixels farther in. Two Gaussian kernels blend samples from the same edge. On Android 9 and newer, the fade modes mix in a broader gradient with increasing distance from the video. Uniform mode and older devices use the inner gradient throughout. The first and last samples extend to the endpoints, so the two sides never mix. Legacy LED preferences are ignored. Solid mode averages each side separately. The colour code reuses its arrays and draws transitions on Android animation callbacks. A failed capture retries at a lower rate. Protected video may leave black margins.
 
-The two sides share the same falloff curve. On each side, the pixel touching the video has distance `d = 0` and the one at the outside of the display has `d = 1`. Light opacity is `1 / (1 + (k × d)²)`. Gentle, Natural and Steep use `k` values of 0.9, 1.5 and 2.5. Uniform keeps the original 1.0.1 treatment. The view caches a horizontal gradient for each margin and darkens the colour over the black player background. It applies this after drawing any sparkles. Corner glow reduces the shading at the top and bottom in multicolour mode. The picture itself stays outside the draw area.
+The two sides share the same falloff curve. On each side, the pixel touching the video has distance `d = 0` and the one at the outside of the display has `d = 1`. Light opacity is `1 / (1 + (k × d)²)`. Gentle, Natural and Steep use `k` values of 0.9, 1.2 and 2.5. Uniform has no horizontal fade. The view caches a horizontal gradient for each margin and darkens the colour over the black player background. It applies this after drawing any sparkles. Corner glow reduces the shading at the top and bottom in multicolour mode. The picture itself stays outside the draw area.
 
 | Sampling mode | Delay after the last copy |
 | --- | --- |

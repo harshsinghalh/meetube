@@ -141,6 +141,7 @@ public class EdgeColoursTest {
         long[] times = new long[cases * 1000];
         float[] left = new float[3 * EdgeGradient.STOPS];
         float[] right = new float[left.length];
+        float[] outerLeft = new float[left.length], outerRight = new float[left.length];
         for (int n=0; n<cases; n++) {
             EdgeColours e = new EdgeColours(r.nextBoolean(),r.nextBoolean(),r.nextBoolean(),
                     r.nextInt(4),r.nextInt(4),r.nextInt(3));
@@ -154,9 +155,13 @@ public class EdgeColoursTest {
                 e.tick(8.33f);
                 EdgeGradient.fill(e.visible,0,left);
                 EdgeGradient.fill(e.visible,1,right);
+                EdgeGradient.fill(e.visible,0,outerLeft,true);
+                EdgeGradient.fill(e.visible,1,outerRight,true);
                 times[n*1000+frame] = System.nanoTime()-start;
                 for (float v:left) assertTrue(Float.isFinite(v) && v >= -.001f && v <= 1.001f);
                 for (float v:right) assertTrue(Float.isFinite(v) && v >= -.001f && v <= 1.001f);
+                for (float v:outerLeft) assertTrue(Float.isFinite(v) && v >= -.001f && v <= 1.001f);
+                for (float v:outerRight) assertTrue(Float.isFinite(v) && v >= -.001f && v <= 1.001f);
                 for (float v:e.visible) assertTrue(Float.isFinite(v) && v >= -.001f && v <= 1.001f);
             }
         }

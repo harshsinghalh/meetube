@@ -21,7 +21,7 @@ public final class LightingDeviceTest {
         Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertEquals(CinemaUpdate.PACKAGE + ".debug", app.getPackageName());
         SharedPreferences prefs = Cinema.prefs(app);
-        for (String key : new String[]{"edges","left","right","gradient",Cinema.LED_SEGMENTS,"falloff","safe","sparkle"}) {
+        for (String key : new String[]{"edges","left","right","gradient","individual_leds","falloff","safe","sparkle"}) {
             assertFalse("Requires clean test lighting preferences", prefs.contains(key));
         }
         try {
@@ -31,13 +31,13 @@ public final class LightingDeviceTest {
             prefs.edit().putInt("falloff",0).commit();
             check(prefs, true, true, true, false);
         } finally {
-            prefs.edit().remove("gradient").remove(Cinema.LED_SEGMENTS).remove("falloff").remove("left").remove("right").commit();
+            prefs.edit().remove("gradient").remove("individual_leds").remove("falloff").remove("left").remove("right").commit();
         }
     }
 
-    private static void check(SharedPreferences p, boolean left, boolean right, boolean gradient, boolean segments) {
+    private static void check(SharedPreferences p, boolean left, boolean right, boolean gradient, boolean oldLeds) {
         p.edit().putBoolean("left",left).putBoolean("right",right)
-                .putBoolean("gradient",gradient).putBoolean(Cinema.LED_SEGMENTS,segments).commit();
+                .putBoolean("gradient",gradient).putBoolean("individual_leds",oldLeds).commit();
         boolean fade = p.getInt("falloff",2) != 0;
         try (ActivityScenario<CinemaPreview> ignored = ActivityScenario.launch(CinemaPreview.class)) {
             for (int attempt = 0; attempt < 24; attempt++) {
@@ -49,7 +49,7 @@ public final class LightingDeviceTest {
                     if (margin < 12) continue;
                     if (matches(b,margin,false,left,gradient,fade) && matches(b,margin,true,right,gradient,fade)) {
                         android.util.Log.i("CinemaLighting","Matched left=" + left + " right=" + right
-                                + " gradient=" + gradient + " segments=" + segments + " falloff=" + fade);
+                                + " gradient=" + gradient + " segments=" + oldLeds + " falloff=" + fade);
                         return;
                     }
                 } finally {
@@ -57,7 +57,7 @@ public final class LightingDeviceTest {
                 }
             }
             fail("Unexpected light level, direction or side. left=" + left
-                    + " right=" + right + " gradient=" + gradient + " segments=" + segments + " falloff=" + fade);
+                    + " right=" + right + " gradient=" + gradient + " segments=" + oldLeds + " falloff=" + fade);
         }
     }
 

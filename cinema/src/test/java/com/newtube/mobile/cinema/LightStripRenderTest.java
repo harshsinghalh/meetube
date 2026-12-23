@@ -30,14 +30,14 @@ public class LightStripRenderTest {
     private static final int WIDTH = 1600, HEIGHT = 720, MARGIN = 160;
 
     // Supply a known capture to the real view. The right side is always blue.
-    private Bitmap render(boolean gradient, boolean segments, boolean right, int falloff) {
-        return render(gradient,segments,right,falloff,(strip,video) -> {});
+    private Bitmap render(boolean gradient, boolean alternating, boolean right, int falloff) {
+        return render(gradient,alternating,right,falloff,(strip,video) -> {});
     }
 
-    private Bitmap render(boolean gradient, boolean segments, boolean right, int falloff,
+    private Bitmap render(boolean gradient, boolean alternating, boolean right, int falloff,
                           BiConsumer<LightStrip, View> check) {
         Cinema.prefs(RuntimeEnvironment.getApplication()).edit()
-                .putBoolean("gradient",gradient).putBoolean(Cinema.LED_SEGMENTS,segments)
+                .putBoolean("gradient",gradient).putBoolean("individual_leds",alternating)
                 .putBoolean("right",right).putBoolean("brightness",false)
                 .putBoolean("corners",false).putInt("falloff",falloff).commit();
         try (var host = Robolectric.buildActivity(CinemaPreview.class).create().start().visible()) {
@@ -53,7 +53,7 @@ public class LightStripRenderTest {
             Bitmap capture = ReflectionHelpers.getField(strip,"capture");
             capture.eraseColor(Color.BLUE);
             for (int y=0; y<capture.getHeight(); y++) {
-                boolean red = segments ? (y/2)%2 == 0 : y < capture.getHeight()/2;
+                boolean red = alternating ? (y/2)%2 == 0 : y < capture.getHeight()/2;
                 for (int x=0; x<capture.getWidth()/2; x++) {
                     capture.setPixel(x,y,red ? Color.RED : Color.GREEN);
                 }
@@ -92,29 +92,74 @@ public class LightStripRenderTest {
         }
     }
 
-    @Test public void anUpgradedPlayerWithOldSegmentsOnGetsTheContinuousGradient() {
+    @Test public void bothLegacySwitchesCannotBringBackBlocks() {
         var prefs = Cinema.prefs(RuntimeEnvironment.getApplication());
         prefs.edit().putBoolean("segments",true).putInt("strength",3).commit();
-        try (var host = Robolectric.buildActivity(CinemaPreview.class).create().start().visible()) {
-            FrameLayout root = ReflectionHelpers.getField(host.get(),"root");
-            View video = ReflectionHelpers.getField(host.get(),"video");
-            for (boolean explicit : new boolean[]{false,true}) {
-                if (explicit) prefs.edit().putBoolean(Cinema.LED_SEGMENTS,true).commit();
-                LightStrip strip = LightStrip.attach(root,video,() -> null, () -> false);
-                assertEquals(explicit,(boolean) ReflectionHelpers.getField(strip,"segmented"));
-                strip.close();
-            }
-            assertEquals(3,prefs.getInt("strength",0));
+        Bitmap b = render(true,true,false,2);
+        int largest = 0;
+        for (int y=1; y<HEIGHT; y++) {
+            int now = b.getPixel(MARGIN-1,y);
+            int previous = b.getPixel(MARGIN-1,y-1);
+            largest = Math.max(largest, Math.abs(Color.red(now)-Color.red(previous)));
+            assertEquals(255, Color.red(now)+Color.green(now), 2);
+            assertEquals(Color.BLACK,b.getPixel(WIDTH-1,y));
         }
+        assertTrue("Alternating red/green jump " + largest, largest <= 4);
+        assertTrue(prefs.getBoolean("individual_leds",false));
+        assertEquals(3,prefs.getInt("strength",0));
     }
 
-    @Test public void everySegmentHasOneExactColourAndTheDisabledSideStaysBlack() {
-        Bitmap b = render(true,true,false,2);
-        for (int z=0; z<EdgeColours.ZONES; z++) {
-            for (int y=HEIGHT*z/EdgeColours.ZONES; y<HEIGHT*(z+1)/EdgeColours.ZONES; y++) {
-                assertEquals(z%2 == 0 ? Color.RED : Color.GREEN,b.getPixel(MARGIN-1,y));
-                assertEquals(Color.BLACK,b.getPixel(WIDTH-1,y));
-            }
+    @Test public void coloursSpreadFartherAwayFromThePicture() {
+        Bitmap b = render(true,false,true,2);
+        int y = HEIGHT/2 - HEIGHT/10;
+        int near = b.getPixel(MARGIN-1,y), far = b.getPixel(0,y);
+        assertTrue(Color.red(near) > 220);
+        assertTrue(Color.green(far) > 14);
+        assertTrue(Color.green(far) * Color.red(near) > 2 * Color.green(near) * Color.red(far));
+        assertEquals(0, Color.blue(near) | Color.blue(far));
+        assertEquals(Color.BLUE, b.getPixel(WIDTH-MARGIN,y));
+    }
+
+    @Test public void logoStripesStaySmoothOnBothSidesAtEveryFalloff() {
+        // Contrasting stripes near the corners like a pair of channel logos.
+        for (int mode = 0; mode <= 3; mode++) {
+            final float rate = new float[]{0f,.9f,1.2f,2.5f}[mode];
+            render(true, true, true, mode, (strip, video) -> {
+                Bitmap frame = ReflectionHelpers.getField(strip, "capture");
+                int[] left = {0xff664636,0xffffcc00,0xff6481a5,0xffffcc00,0xff684939};
+                int[] right = {0xff602010,0xffffcd00,0xffee9900,0xff365589,0xff57210b};
+                for (int y=0; y<frame.getHeight(); y++) {
+                    int z = Math.min(y/2,4);
+                    for (int x=0; x<frame.getWidth(); x++) {
+                        int colour = x < frame.getWidth()/2 ? left[z] : right[z];
+                        frame.setPixel(x,y,y >= 54 ? (x < frame.getWidth()/2 ? Color.BLUE : Color.RED) : colour);
+                    }
+                }
+                strip.onPixelCopyFinished(PixelCopy.SUCCESS);
+                EdgeColours colours = ReflectionHelpers.getField(strip,"colours");
+                colours.tick(1000);
+                // Supply the settled frame to a fresh view size to reset the cached shaders.
+                strip.layout(0,0,WIDTH,HEIGHT*2);
+                Bitmap b = Bitmap.createBitmap(WIDTH,HEIGHT*2,Bitmap.Config.ARGB_8888);
+                strip.draw(new Canvas(b));
+                for (int x : new int[]{0,MARGIN/2,MARGIN-1,WIDTH-MARGIN,WIDTH-MARGIN/2,WIDTH-1}) {
+                    int maxStep = 0;
+                    for (int y=1; y<b.getHeight(); y++) {
+                        int a = b.getPixel(x,y-1), c = b.getPixel(x,y);
+                        for (int shift=0; shift<=16; shift+=8) {
+                            maxStep = Math.max(maxStep,Math.abs(((a>>shift)&255)-((c>>shift)&255)));
+                        }
+                    }
+                    assertTrue("Column "+x+" jump "+maxStep,maxStep<=4);
+                    // At Steep's far edge even a full red channel can only reach 35.
+                    float d = rate * (1 - Math.min(x, WIDTH-1-x)/(MARGIN-1f));
+                    int red = Color.red(b.getPixel(x,120));
+                    assertTrue("Red at x="+x+" was "+red, red >= 135/(1+d*d)-1);
+                    assertTrue(red <= 255/(1+d*d)+2);
+                }
+                assertEquals(Color.TRANSPARENT,b.getPixel(MARGIN,120));
+                assertEquals(Color.TRANSPARENT,b.getPixel(WIDTH-MARGIN-1,120));
+            });
         }
     }
 
@@ -136,8 +181,10 @@ public class LightStripRenderTest {
             for (int distance=0; distance<MARGIN; distance++) {
                 int l = MARGIN-1-distance;
                 int r = WIDTH-1-l;
-                int top = b.getPixel(l,HEIGHT/4);
-                int bottom = b.getPixel(l,3*HEIGHT/4);
+                // The wider outer ramp extends eight zones either side of the cut.
+                // Sample beyond it, so only horizontal falloff affects this check.
+                int top = b.getPixel(l,HEIGHT/5);
+                int bottom = b.getPixel(l,4*HEIGHT/5);
                 int other = b.getPixel(r,HEIGHT/2);
                 int value = Color.red(top);
                 // Dithering can move a channel by one code value.

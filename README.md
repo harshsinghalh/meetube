@@ -19,7 +19,11 @@ Cinema fills the space beside a landscape video with colours from the picture. T
 **[Cinema 1.0.4](https://github.com/harshsinghalh/meetube/releases/tag/cinema-v1.0.4)** · Both sides now blend continuously from top to bottom, with the same fade away from the picture.
 <!-- /cinema-release -->
 
-For the smooth look, keep **Gradient** on and **LED segments** off in **Settings → Cinema**. Upgrading to 1.0.4 switches off the old segmented look. You can turn it back on at any time. Your brightness, colour and falloff choices carry over.
+### Standalone MeeTube Lighting 1.0.5
+
+[Download MeeTube Lighting 1.0.5 for Android](https://github.com/harshsinghalh/meetube/raw/refs/tags/lighting-apk-1.0.5-1/MeeTube-Lighting-1.0.5.apk) · [Lighting test results](cinema/TESTING.md#standalone-lighting-105)
+
+This build updates **MeeTube Lighting** in place and installs separately from Cinema. It ignores both generations of the LED switch. Leave **Settings → Cinema → Gradient** on for continuous colours, or switch it off for a single hue on each side. Other lighting preferences carry over.
 
 ## Try it on your phone
 
@@ -32,7 +36,6 @@ Open **Settings → Cinema → Play lighting test**. Watch the sky change from p
 | How far the light reaches | **Light falloff** starts at **Natural**. Try **Gentle** for a wider wash or **Steep** for a narrow band close to the video. |
 | The even lighting from 1.0.1 | Set **Light falloff** to **Uniform**. |
 | Stronger colour | Set **Intensity** to **100%** and **Saturation** to **Vivid** or **Rich**. Leave **Adaptive brightness** on to tame white scenes. |
-| Separate bands of colour | Turn on **Gradient** and **LED segments** for 32 distinct bands on each side. |
 | Light on just one side | Turn off **Left edge** or **Right edge**. |
 | A single colour per side | Turn off **Gradient**. Each side still follows its own edge of the picture. |
 | Slower transitions | Set **Transition** to **Slow** and reduce **Intensity**. |
@@ -40,7 +43,7 @@ Open **Settings → Cinema → Play lighting test**. Watch the sky change from p
 | Comic lettering and particles | Switch them on separately. **Animate controls** also respects Android’s reduced motion setting. |
 | All Cinema effects | Turn on **Use original player**. Your individual choices stay saved. |
 
-[See the colours trade places during playback](cinema/docs/watch-fallback.png). Compare [a smooth gradient](cinema/docs/colour.png), [LED segments](cinema/docs/segments.png) and [a single colour per side](cinema/docs/solid.png) on the same frame. The [rendered demo](cinema/docs/demo.mp4) switches from Liquid Glass to Colour Glass halfway through. The videos include a brief flash.
+The recordings at the top of this page are historical Cinema builds. To check the installed version, play the offline clip and then check a landscape video on the watch page.
 
 In the test player, the arrows skip two seconds. On the watch page they still play the previous or next video.
 
@@ -50,7 +53,7 @@ Play a video in landscape. If zoom fills the screen, pinch in to fit the picture
 
 If the sides stay dark, open **MeeTube Cinema** and check **Settings → Cinema**. Turn on **Match video colours**, **Left edge** and **Right edge**, and leave **Use original player** off. Reopen the video. The strips work independently of **Playback → Ambient mode**, which controls the background below the video. Protected video can prevent Android from sharing the colours.
 
-Cinema reads a small copy of the video locally. It samples 32 zones on each side and draws transitions at the screen’s pace. The fade changes the strength of each colour with distance. There is no blur filter. Battery saver and heat slow the sampling. Wide-gamut devices can use a higher precision buffer. Actual output depends on the video, Android and the display. See [how the renderer works](cinema/TESTING.md#the-colour-path).
+Cinema reads a small copy of the video locally. It samples 32 zones on each side and draws transitions at the screen’s pace. The light fades with distance and can spread vertically across neighbouring colours. The picture itself stays sharp. Battery saver and heat slow the sampling. Wide-gamut devices can use a higher precision buffer. Actual output depends on the video, Android and the display. See [how the renderer works](cinema/TESTING.md#the-colour-path).
 
 ## Updates
 

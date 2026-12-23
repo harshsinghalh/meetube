@@ -37,12 +37,13 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
     private final int[] position = new int[2], origin = new int[2];
     private final Rect destination = new Rect();
     private final Paint flat = new Paint(0);
-    private final boolean multicolour, segmented;
+    private final boolean multicolour;
     private final int[] stops = new int[EdgeGradient.STOPS];
     private final long[] wideStops = new long[EdgeGradient.STOPS];
     private final float[] gradient = new float[3 * EdgeGradient.STOPS];
     private final Shader[] ramps = new Shader[2];
-    private final Paint trim = new Paint(0);
+    private final Shader[] diffusion = new Shader[2];
+    private final int[] rampWidth = new int[2];
     private final int falloff;
     private final Paint[] shade = {new Paint(Paint.DITHER_FLAG), new Paint(Paint.DITHER_FLAG)};
     private final int[] shadeWidth = new int[2];
@@ -83,10 +84,8 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
         animate = Cinema.animations(c);
         sparkle = prefs.getBoolean("sparkle", false) && animate;
         multicolour = prefs.getBoolean("gradient", true);
-        segmented = prefs.getBoolean(Cinema.LED_SEGMENTS, false);
-        flat.setDither(multicolour && !segmented);
+        flat.setDither(multicolour);
         falloff = Math.max(0, Math.min(3, prefs.getInt("falloff", 2)));
-        trim.setColor(0x16000000);
         colours = new EdgeColours(multicolour, prefs.getBoolean("cuts", true),
                 prefs.getBoolean("brightness", true), prefs.getInt("colour", 2),
                 prefs.getInt("strength", 3), prefs.getInt("smooth", 1));
@@ -298,9 +297,8 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
     }
 
     // LinearGradient copies the stops, so both sides can reuse the same scratch space.
-    private Shader ramp(int side, int h) {
-        if (ramps[side] != null) return ramps[side];
-        EdgeGradient.fill(colours.visible, side, gradient);
+    private Shader ramp(int side, int h, boolean diffuse) {
+        EdgeGradient.fill(colours.visible, side, gradient, diffuse);
         boolean extended = wide && Build.VERSION.SDK_INT >= 29;
         for (int i = 0; i < EdgeGradient.STOPS; i++) {
             int j = i * 3;
@@ -312,11 +310,33 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
             }
         }
         if (extended) {
-            ramps[side] = new LinearGradient(0, 0, 0, h, wideStops, null, Shader.TileMode.CLAMP);
+            return new LinearGradient(0, 0, 0, h, wideStops, null, Shader.TileMode.CLAMP);
         } else {
-            ramps[side] = new LinearGradient(0, 0, 0, h, stops, null, Shader.TileMode.CLAMP);
+            return new LinearGradient(0, 0, 0, h, stops, null, Shader.TileMode.CLAMP);
         }
-        return ramps[side];
+    }
+
+    private void drawGradient(Canvas canvas, int side, int width, int height) {
+        if (ramps[side] == null || rampWidth[side] != width) {
+            rampWidth[side] = width;
+            ramps[side] = ramp(side, height, false);
+            diffusion[side] = null;
+            // The two ramps converge to the same colour on a uniform scene.
+            // On API 24–27 hardware canvases cannot compose two linear gradients.
+            if (falloff != 0 && width > 1 && Build.VERSION.SDK_INT >= 28) {
+                Shader spread = new LinearGradient(width - .5f, 0, .5f, 0,
+                        Color.TRANSPARENT, Color.BLACK, Shader.TileMode.CLAMP);
+                diffusion[side] = new ComposeShader(ramp(side, height, true), spread,
+                        PorterDuff.Mode.DST_IN);
+            }
+        }
+        flat.setShader(ramps[side]);
+        canvas.drawRect(destination, flat);
+        if (diffusion[side] != null) {
+            flat.setShader(diffusion[side]);
+            canvas.drawRect(destination, flat);
+        }
+        flat.setShader(null);
     }
 
     // Local x increases towards the picture on both sides. The outermost pixel has
@@ -358,23 +378,15 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
             return;
         }
         destination.set(0, 0, width, height);
-        if (multicolour && !segmented) {
-            flat.setShader(ramp(side, height));
-            canvas.drawRect(destination, flat);
-            flat.setShader(null);
+        // Never draw individual rows, including when an older installation
+        // saved a preference for segmented LEDs.
+        if (multicolour) {
+            drawGradient(canvas, side, width, height);
         } else {
-            int count = multicolour ? EdgeColours.ZONES : 1;
             float[] v = colours.visible;
-            for (int z = 0; z < count; z++) {
-                int j = (side * EdgeColours.ZONES + z) * 3;
-                ink(v[j], v[j+1], v[j+2]);
-                canvas.drawRect(0, height * z / count, width, height * (z + 1) / count, flat);
-            }
-        }
-        if (multicolour && width >= 4 && falloff == 0) {
-            // Keep the narrow rail in Uniform mode without square caps.
-            int rail = Math.max(1, width / 12);
-            canvas.drawRect(0, 0, width - rail, height, trim);
+            int j = side * EdgeColours.ZONES * 3;
+            ink(v[j], v[j+1], v[j+2]);
+            canvas.drawRect(destination, flat);
         }
         if (glints) {
             canvas.save();

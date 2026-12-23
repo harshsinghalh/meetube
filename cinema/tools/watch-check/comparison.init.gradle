@@ -1,0 +1,9 @@
+gradle.beforeProject { p ->
+    if (p.path == ':mobile') {
+        p.pluginManager.withPlugin('com.android.application') {
+            p.androidComponents.finalizeDsl { dsl ->
+                dsl.sourceSets.getByName('test').java.srcDir(new File(System.getenv('LIGHTING_COMPARISON'), 'comparison'))
+            }
+        }
+    }
+}

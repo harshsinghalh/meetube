@@ -12,10 +12,6 @@ import android.view.WindowManager;
 
 /** Persistent, fork-owned preferences. Never rewrite the upstream player's settings. */
 public final class Cinema {
-    // Give upgrades the continuous strip, even if the old "segments" switch was on.
-    // The old choice stays stored. Only a new, explicit opt-in draws blocks.
-    public static final String LED_SEGMENTS = "individual_leds";
-
     private Cinema() {}
 
     public static SharedPreferences prefs(Context context) {
