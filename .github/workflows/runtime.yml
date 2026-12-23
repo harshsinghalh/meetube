@@ -1,7 +1,6 @@
 name: Signed Lighting watch player checks
 on:
-  push:
-    branches: ['check/lighting-105']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
