@@ -326,7 +326,8 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
         if (shadeWidth[side] == width) return paint;
         // On the black player background, drawing black at 1 - opacity gives exactly
         // the same result as fading the light to opacity. No extra layer or blur pass.
-        float rate = falloff == 1 ? .9f : falloff == 2 ? 1.5f : 2.5f;
+        // Natural retains 74% halfway across and 41% at the outside edge.
+        float rate = falloff == 1 ? .9f : falloff == 2 ? 1.2f : 2.5f;
         int[] alpha = new int[33];
         for (int i = 0; i < alpha.length; i++) {
             float distance = rate * i / (alpha.length - 1);

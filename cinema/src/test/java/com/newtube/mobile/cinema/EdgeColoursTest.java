@@ -91,6 +91,24 @@ public class EdgeColoursTest {
         }
     }
 
+    @Test public void dimColouredScenesGetALiftWithoutLightingBlackBars() {
+        for (int y = 0; y < EdgeColours.HEIGHT / 2; y++) {
+            for (int x = 0; x < 4; x++) {
+                int row = 3 * y * EdgeColours.WIDTH;
+                rgb[row+3*x] = .2f;
+                rgb[row+3*(EdgeColours.WIDTH-1-x)+2] = .2f;
+            }
+        }
+        float[] light = render(true,2,3);
+        for (int z = 0; z < EdgeColours.ZONES; z++) {
+            int left = 3*z, right = left + 3*EdgeColours.ZONES;
+            assertEquals(light[left],light[right+2],.00001);
+            assertEquals(0,light[left+1]+light[left+2]+light[right]+light[right+1],0);
+            if (z < EdgeColours.ZONES/2) assertTrue(light[left] > .58f && light[left] < .65f);
+            else assertEquals(0,light[left],0);
+        }
+    }
+
     @Test public void oneColourfulPixelSurvivesWhiteTextOnBothEdges() {
         Arrays.fill(rgb,1);
         for (int x : new int[]{0,EdgeColours.WIDTH-1}) rgb[x*3+1] = rgb[x*3+2] = 0;

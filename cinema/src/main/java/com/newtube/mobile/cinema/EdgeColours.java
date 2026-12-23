@@ -101,7 +101,8 @@ final class EdgeColours {
         float colour = Math.min(1, chroma * 12) * gate;
         float scale = saturation < 0 ? 1 + saturation :
                 Math.min(1 / Math.max(.0001f, sat), 1 + saturation * (1 - sat) * colour);
-        float lift = peak / (.24f + .76f * peak);
+        // Raise a 20% primary to 61% while keeping black and full scale fixed.
+        float lift = peak / (.16f + .84f * peak);
         float value = peak + (lift - peak) * colour;
         // Whites, subtitles and bright low-chroma skies need less light in the periphery.
         if (auto) {

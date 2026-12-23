@@ -77,7 +77,7 @@ public class LightStripRenderTest {
             assertEquals(0,Color.blue(colour));
             if (y > 0) {
                 int step = Color.green(colour) - Color.green(b.getPixel(MARGIN-1,y-1));
-                assertTrue("Visible step at row "+y,step>=-1 && step<=7);
+                assertTrue("Visible step at row "+y,step>=-1 && step<=4);
             }
             assertEquals(Color.BLUE,b.getPixel(WIDTH-MARGIN,y));
             // A dithered gradient can round neighbouring pixels up or down by one.
@@ -128,8 +128,8 @@ public class LightStripRenderTest {
     }
 
     @Test public void allFalloffModesKeepTheirStrengthOutsideTheTransition() {
-        int[] outside = {0,141,78,35};
-        int[] middle = {0,212,163,100};
+        int[] outside = {0,141,105,35};
+        int[] middle = {0,212,187,100};
         for (int mode=1; mode<=3; mode++) {
             Bitmap b = render(true,false,true,mode);
             int previous = 255;
@@ -162,10 +162,10 @@ public class LightStripRenderTest {
             assertEquals(Color.rgb(128,128,0),b.getPixel(MARGIN-1,y));
             assertEquals(Color.BLUE,b.getPixel(WIDTH-MARGIN,y));
             int outer = b.getPixel(0,y);
-            assertEquals(39,Color.red(outer),1);
+            assertEquals(52,Color.red(outer),1);
             assertEquals(Color.red(outer),Color.green(outer));
             assertEquals(0,Color.blue(outer));
-            assertEquals(78,Color.blue(b.getPixel(WIDTH-1,y)),1);
+            assertEquals(105,Color.blue(b.getPixel(WIDTH-1,y)),1);
         }
     }
 
@@ -184,8 +184,8 @@ public class LightStripRenderTest {
                 assertEquals(Color.TRANSPARENT,output.getPixel(WIDTH-right-1,y));
                 if (left > 0) assertEquals(Color.RED,output.getPixel(left-1,y));
                 if (right > 0) assertEquals(Color.BLUE,output.getPixel(WIDTH-right,y));
-                if (left > 1) assertEquals(78,Color.red(output.getPixel(0,y)),1);
-                if (right > 1) assertEquals(78,Color.blue(output.getPixel(WIDTH-1,y)),1);
+                if (left > 1) assertEquals(105,Color.red(output.getPixel(0,y)),1);
+                if (right > 1) assertEquals(105,Color.blue(output.getPixel(WIDTH-1,y)),1);
             }
         });
     }
