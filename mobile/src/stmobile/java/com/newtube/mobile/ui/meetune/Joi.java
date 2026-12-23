@@ -31,13 +31,24 @@ public final class Joi {
         CREDITS("Artist and details", "Show the artist, date and track information.", true),
         SOURCE("Music and Library", "Jump to the track list or your library.", true),
         DOCK("Floating navigation", "Place the glass controls above the mini-player.", true),
+        BROWSE("Glass navigation across MeeTune", "Use the artwork dock on Home, Explore, Library and Search.", true),
         SCROLL("Scrolling titles", "Move long text across the mini-player and the new player.", true),
-        PLAYER("Now Playing", "Use the Joi transport and lyrics layout in portrait.", true),
+        PLAYER("Now Playing", "Use Joi when playing songs from anywhere in MeeTune.", true),
+        START("Open songs in", 0, "Artwork and mini-player", "Full controls"),
+        MINI_PROGRESS("Mini-player progress", "Show a slim playback line beneath the song.", true),
+        MINI_SWIPE("Swipe between tracks", "Swipe left or right on the mini-player to change tracks.", true),
+        ART_TAP("Tap artwork", 0, "Open full controls", "Show lyrics", "Show queue", "Do nothing"),
+        ART_STYLE("Player artwork", 0, "Match album setting", "Edge to edge", "Rounded card"),
+        AVATAR("Artist initials", "Show a monogram beside the artist credit.", true),
+        WASH("Colour fade", 0, "Soft", "Deep", "Short"),
+        TRANSPORT("Transport size", 1, "Compact", "Original", "Large"),
         SHARED("Use album artwork", "Carry your chosen photo or video into Now Playing and the mini-player.", true),
         FORMAT("Audio details", "Show the actual sample rate and codec when available.", true),
         OUTPUT("Audio output", "Show the output or Cast control in the bottom bar.", true),
         HEART("Favourite and add", "Show a star and playlist button next to the song.", true),
         MODES("Shuffle and repeat", "Show playback modes alongside the transport.", true),
+        LETTERS("Lyrics typeface", 0, "Pixel", "MeeTune lyrics font", "Rounded", "Monospace"),
+        VERSE("Space between lines", 1, "Close", "Original", "Wide"),
         LYRICS("Lyrics size", 1, "Compact", "Original", "Large"),
         TYPE("Typeface", 0, "Rounded", "System", "Monospace", "Serif"),
         COLOUR("Colour palette", 0, "Match cover", "Ocean", "Scarlet", "Lemon", "Midnight", "Orchid"),
@@ -73,6 +84,34 @@ public final class Joi {
         return Option.ENABLE.on(c) && feature.on(c);
     }
 
+    /** Selecting a player explicitly takes precedence over a previously disabled master switch. */
+    static void player(Context c, int layout) {
+        SharedPreferences.Editor edit = MeeTune.prefs(c).edit().putInt(Option.PLAYER.key(), layout == 2 ? 0 : 1);
+        if (layout != 2) edit.putInt(Option.ENABLE.key(), 1).putInt(Option.START.key(), layout);
+        edit.apply();
+    }
+
+    public static boolean card(Context c) {
+        int style = Option.ART_STYLE.value(c);
+        return style == 0 ? Option.COVER.value(c) == 1 : style == 2;
+    }
+
+    /** The five cover looks. Preserve motion, contrast, text size and custom documents. */
+    static void preset(Context c, int index) {
+        int[] tones = {1, 3, 2, 1, 2};
+        int[] strips = {0, 1, 2, 0, 2};
+        if (index < 0 || index >= tones.length) return;
+        SharedPreferences.Editor edit = MeeTune.prefs(c).edit();
+        for (Option o : new Option[]{Option.ENABLE, Option.PLAYER, Option.ALBUM, Option.DOCK,
+                Option.SOURCE, Option.CREDITS, Option.BADGES, Option.HEART, Option.MODES}) {
+            edit.putInt(o.key(), 1);
+        }
+        edit.putInt(Option.START.key(), 0).putInt(Option.COVER.key(), index >= 3 ? 1 : 0)
+                .putInt(Option.ART_STYLE.key(), 0).putInt(Option.RIBBON.key(), strips[index])
+                .putInt(Option.COLOUR.key(), tones[index]).putInt(Option.SIZE.key(), index >= 3 ? 0 : 1)
+                .apply();
+    }
+
     static void reset(Context c) {
         SharedPreferences.Editor editor = MeeTune.prefs(c).edit();
         for (Option o : Option.values()) editor.remove(o.key());
@@ -85,7 +124,7 @@ public final class Joi {
         return key.append('/').append(MeeTune.prefs(c).getLong("joi_revision", 0)).toString();
     }
 
-    private static String page(Context c, String videoId) {
+    static String page(Context c, String videoId) {
         if (!enabled(c, Option.PLAYER) || !Option.SHARED.on(c) || videoId == null) return null;
         MusicApi.Item item = MeeTune.known(videoId);
         return item == null ? null : item.artworkPage != null ? item.artworkPage : item.albumId;
@@ -119,6 +158,9 @@ public final class Joi {
     public static final class Palette {
         public final int base, ink, detail, accent, glass, line, selected;
         public Palette(Context c, int sample) {
+            this(c, sample, Option.COVER.value(c) == 1);
+        }
+        public Palette(Context c, int sample, boolean card) {
             int[] fixed = {0, 0xff0b55b8, 0xffa3020b, 0xfff8fa48, 0xff10152a, 0xff532a91};
             int theme = Option.COLOUR.value(c);
             float[] hue = new float[3];
@@ -131,7 +173,7 @@ public final class Joi {
             int tone = theme == 0 ? auto : fixed[theme];
             boolean contrast = Option.CONTRAST.on(c);
             if (contrast) tone = ColorUtils.blendARGB(tone, Color.BLACK, .58f);
-            else if (Option.COVER.value(c) == 1) tone = ColorUtils.blendARGB(tone, 0xff090d19, .57f);
+            else if (card) tone = ColorUtils.blendARGB(tone, 0xff090d19, .57f);
             base = tone;
             boolean bright = ColorUtils.calculateContrast(Color.WHITE, base) < 4.5;
             ink = !bright ? Color.WHITE :

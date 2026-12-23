@@ -7,6 +7,12 @@
 
 ---
 
+### MeeTube Lighting 1.0.7 with Joi for MeeTune
+
+[Download the signed Android APK](https://github.com/harshsinghalh/meetube/raw/refs/tags/lighting-apk-1.0.7-1/MeeTube-Lighting-1.0.7.apk) · [Player settings and verification](cinema/JOI.md) · [SHA-256](https://github.com/harshsinghalh/meetube/blob/lighting-apk-1.0.7-1/SHA256SUMS)
+
+Open **MeeTube Lighting**, tap the MeeTube logo and play any MeeTune song in portrait. Tap the bottom song title for full controls and lyrics. Use **MeeTune → Settings → Customizations → Joi** for the five presets, glass navigation and 38 settings. If you previously switched Joi off, choose **Player appearance → Open songs in → Joi artwork** in the player's menu. Lighting installs separately from Cinema and keeps the continuous side lights.
+
 ## MeeTube Cinema (Android)
 
 Cinema fills the space beside a landscape video with colours from the picture. The left and right sides change independently. Light starts at the video edge and fades towards the outside of the screen.
@@ -18,12 +24,6 @@ Cinema fills the space beside a landscape video with colours from the picture. T
 <!-- cinema-release -->
 **[Cinema 1.0.4](https://github.com/harshsinghalh/meetube/releases/tag/cinema-v1.0.4)** · Both sides now blend continuously from top to bottom, with the same fade away from the picture.
 <!-- /cinema-release -->
-
-### MeeTube Lighting 1.0.6 with Joi for MeeTune
-
-[Download the signed Android APK](https://github.com/harshsinghalh/meetube/raw/refs/tags/lighting-apk-1.0.6-1/MeeTube-Lighting-1.0.6.apk) · [Player settings and verification](cinema/JOI.md) · [SHA-256](https://github.com/harshsinghalh/meetube/blob/lighting-apk-1.0.6-1/SHA256SUMS)
-
-Tap the MeeTube logo to enter MeeTune. Open an album or a playlist, then hold the cover to choose a photo or a silent video. **MeeTune → Settings → Customizations → Joi** controls the album layout, portrait player, lyrics, colours and motion. This update keeps the continuous side lights from 1.0.5.
 
 ### Standalone MeeTube Lighting 1.0.5
 

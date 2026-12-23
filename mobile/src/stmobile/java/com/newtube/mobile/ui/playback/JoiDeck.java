@@ -22,20 +22,23 @@ import java.util.Locale;
 import static com.newtube.mobile.ui.meetune.Joi.Option;
 import static com.newtube.mobile.ui.meetune.JoiButton.Icon;
 
-/** Portrait controls for the existing MeeTune session. The source artwork, gestures, lyrics,
+/** Artwork, lyrics and queue controls for the existing MeeTune session. The source artwork, gestures, lyrics,
  * player callbacks and clock remain owned by MeeTunePlayerSkin. */
 final class JoiDeck extends FrameLayout {
     private final MeeTunePlayerSkin.Controls controls;
     private final TextView title, artist, elapsed, format, remaining, output;
     private final JoiButton star, add, shuffle, previous, play, next, repeat, cast, lyrics, queue, more, down;
     private final Timeline bar;
-    private final Paint wash = new Paint();
+    private final Paint wash = new Paint(Paint.DITHER_FLAG);
+    private boolean beside;
     private final boolean actions, modes, outputEnabled;
     private Joi.Palette palette;
-    private boolean words, scrubbing, total;
+    private boolean words, queueOpen, simpleClose, scrubbing, total;
+    private final int washStyle;
     private int bottom, top, lastMode = -1, fadeFrom, fadeTo;
     private int oldStart = -1, oldEnd = -1;
     private Boolean wasLiked;
+    private boolean saved;
     private long duration;
 
     JoiDeck(Context c, MeeTunePlayerSkin.Controls controls, Runnable back, Runnable forward,
@@ -58,12 +61,14 @@ final class JoiDeck extends FrameLayout {
             MeeTune.setShuffle(c, !MeeTune.shuffle(c));
             modes();
         });
-        previous = key(Icon.PREV, 48, back);
-        play = key(Icon.PLAY, 46, () -> {
+        washStyle = Option.WASH.value(c);
+        int transport = new int[]{38,48,56}[Option.TRANSPORT.value(c)];
+        previous = key(Icon.PREV, transport, back);
+        play = key(Icon.PLAY, transport-2, () -> {
             controls.playPause();
             playState();
         });
-        next = key(Icon.NEXT, 48, forward);
+        next = key(Icon.NEXT, transport, forward);
         repeat = key(Icon.REPEAT, 24, () -> { Joi.repeat(c); modes(); });
         elapsed = text(11, false);
         format = text(10, false);
@@ -129,10 +134,11 @@ final class JoiDeck extends FrameLayout {
     }
 
     void colour(int colour) {
-        palette = new Joi.Palette(getContext(), colour);
+        palette = new Joi.Palette(getContext(), colour, Joi.card(getContext()));
         for (JoiButton b : new JoiButton[]{previous, next, play, queue, more, cast}) b.style(palette, false, false);
         lyrics.style(palette, words, false);
-        add.style(palette, false, true);
+        queue.style(palette, queueOpen, false);
+        add.style(palette, saved, true);
         star.style(palette, Boolean.TRUE.equals(wasLiked), true);
         down.tint(Color.WHITE);
         android.graphics.drawable.GradientDrawable shade = new android.graphics.drawable.GradientDrawable();
@@ -155,13 +161,27 @@ final class JoiDeck extends FrameLayout {
                 ? palette.base : androidx.core.graphics.ColorUtils.blendARGB(palette.base, Color.BLACK, .61f);
     }
 
-    void lyrics(boolean showing) {
-        if (showing == words) return;
+    void collapse(Runnable run) {
+        down.setContentDescription("Show artwork");
+        down.setOnClickListener(v -> run.run());
+        down.setOnLongClickListener(v -> { controls.minimize(); return true; });
+    }
+
+    void lyrics(boolean showing) { page(showing,false,true); }
+
+    void page(boolean showing, boolean upcoming, boolean minimize) {
+        if (showing == words && upcoming == queueOpen && minimize == simpleClose) return;
         words = showing;
+        queueOpen = upcoming;
+        simpleClose = minimize;
+        boolean compact = words || upcoming;
         lyrics.style(palette, words, false);
-        for (View v : new View[]{title, artist}) v.setVisibility(words ? GONE : VISIBLE);
-        star.setVisibility(!words && actions ? VISIBLE : GONE);
-        add.setVisibility(!words && actions ? VISIBLE : GONE);
+        queue.style(palette, upcoming, false);
+        down.setVisibility(upcoming ? GONE : VISIBLE);
+        down.setContentDescription(minimize ? "Minimize player" : words ? "Close lyrics" : "Show artwork");
+        for (View v : new View[]{title, artist}) v.setVisibility(compact ? GONE : VISIBLE);
+        star.setVisibility(!compact && actions ? VISIBLE : GONE);
+        add.setVisibility(!compact && actions ? VISIBLE : GONE);
         requestLayout();
         invalidate();
     }
@@ -175,6 +195,13 @@ final class JoiDeck extends FrameLayout {
         boolean one = mode == MeeTune.PLAY_MODES[2], stop = mode == MeeTune.PLAY_MODES[3];
         repeat.icon(one ? Icon.ONE : stop ? Icon.STOP : Icon.REPEAT);
         repeat.style(palette, one || stop, false);
+    }
+
+    void saved(boolean found) {
+        if (found == saved) return;
+        saved = found;
+        add.icon(found ? Icon.CHECK : Icon.ADD);
+        add.style(palette,found,true);
     }
 
     private void playState() { play.icon(controls.playing() ? Icon.PAUSE : Icon.PLAY); }
@@ -229,14 +256,30 @@ final class JoiDeck extends FrameLayout {
         lp.height = Math.max(1, height);
     }
 
+    void beside(boolean value) {
+        if (value == beside) return;
+        beside = value;
+        requestLayout();
+        invalidate();
+    }
+
+    int coverFoot() { return fadeTo; }
+
     int lyricsFoot() { return Math.max(0, fadeTo - dp(6)); }
 
     @Override protected void onMeasure(int ws, int hs) {
         int w = MeasureSpec.getSize(ws), h = MeasureSpec.getSize(hs);
+        if (beside) {
+            int inset = ((LayoutParams)getLayoutParams()).rightMargin;
+            w = Math.max(1,(w-inset)/2);
+        }
+        ws = MeasureSpec.makeMeasureSpec(w,MeasureSpec.EXACTLY);
         int usable = h - bottom;
+        boolean compact = words || queueOpen;
+        boolean shortScreen = usable-top < dp(480);
         int edge = Math.min(dp(21), w / 17);
         int right = w - edge;
-        int foot = usable - Math.min(dp(60), usable / 13);
+        int foot = usable - Math.max(dp(25),Math.min(dp(60), usable / 13));
         int side = Math.min(dp(44), w / 7);
         int gap = Math.min(dp(57), w / 7);
         at(more, right-side, foot-side/2, side, side);
@@ -244,22 +287,22 @@ final class JoiDeck extends FrameLayout {
         at(lyrics, right-side-2*gap, foot-side/2, side, side);
         at(cast, edge-dp(10), foot-side/2, side, side);
         at(output, edge+side-dp(8), foot-side/2, right-edge-side*2-2*gap, side);
-        int progress = foot - Math.min(dp(54), usable / 15);
+        int progress = foot - Math.max(dp(39),Math.min(dp(54), usable / 15));
         at(bar, edge, progress-dp(18), w-2*edge, dp(36));
         int labels = progress - dp(24);
         at(elapsed, edge, labels-dp(12), dp(65), dp(24));
         at(remaining, right-dp(65), labels-dp(12), dp(65), dp(24));
         at(format, edge+dp(66), labels-dp(12), w-2*edge-dp(132), dp(24));
-        int center = words ? labels - dp(47) : labels - Math.min(dp(101), usable/9);
+        int center = compact || shortScreen ? labels - dp(47) : labels - Math.min(dp(101), usable/9);
         int pad = Math.min(dp(44), w / 8);
         int stride = (w - edge*2 - pad) / 4;
-        int size = Math.min(words ? dp(42) : dp(60), stride);
+        int size = Math.min(compact || shortScreen ? dp(42) : dp(60), stride);
         at(shuffle, edge, center-pad/2, pad, pad);
         at(repeat, right-pad, center-pad/2, pad, pad);
         at(previous, w/2-stride-size/2, center-size/2, size, size);
         at(play, (w-size)/2, center-size/2, size, size);
         at(next, w/2+stride-size/2, center-size/2, size, size);
-        int mid = center - Math.min(dp(110), usable/8);
+        int mid = center - Math.max(dp(56),Math.min(dp(110), usable/8));
         int badge = Math.min(dp(36), w/10);
         int labelW = w-2*edge-(actions ? 2*badge+dp(18) : 0);
         at(title, edge, mid-dp(28), labelW, dp(31));
@@ -267,8 +310,9 @@ final class JoiDeck extends FrameLayout {
         at(add, right-badge, mid-badge/2, badge, badge);
         at(star, right-2*badge-dp(8), mid-badge/2, badge, badge);
         at(down, (w-dp(40))/2, top+dp(3), dp(40), dp(32));
-        fadeFrom = words ? center - dp(56) : mid - Math.min(dp(107), usable/8);
-        fadeTo = words ? center - dp(24) : mid + dp(42);
+        int fade = washStyle == 2 ? dp(66) : washStyle == 1 ? dp(145) : dp(107);
+        fadeFrom = compact ? center - dp(56) : mid - Math.min(fade, usable/6);
+        fadeTo = compact ? center - dp(24) : mid + dp(42);
         if (oldStart != fadeFrom || oldEnd != fadeTo) {
             oldStart = fadeFrom;
             oldEnd = fadeTo;
@@ -280,12 +324,14 @@ final class JoiDeck extends FrameLayout {
     }
 
     @Override protected void onDraw(Canvas canvas) {
-        canvas.drawRect(0, fadeFrom, getWidth(), getHeight(), wash);
+        if (beside) {
+            canvas.drawColor(palette.base);
+        } else canvas.drawRect(0, fadeFrom, getWidth(), getHeight(), wash);
     }
 
     @Override public boolean onTouchEvent(android.view.MotionEvent event) {
         // The lyrics scroll underneath this gradient. Only the visible lines should accept taps.
-        return (words && event.getY() >= fadeTo) || super.onTouchEvent(event);
+        return ((words || queueOpen) && event.getY() >= fadeTo) || super.onTouchEvent(event);
     }
 
     private static final class Timeline extends SeekBar {

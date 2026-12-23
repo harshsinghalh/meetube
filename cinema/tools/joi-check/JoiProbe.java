@@ -122,7 +122,7 @@ public final class JoiProbe extends Instrumentation {
             Activity player = waitForMonitorWithTimeout(monitor,24000);
             if (player == null) throw new AssertionError("Player did not open");
             SystemClock.sleep(3000);
-            capture("player");
+            capture("artwork");
             long[] pos = {0};
             var get = player.getClass().getMethod("getPositionMs");
             runOnMainSync(() -> {
@@ -131,6 +131,8 @@ public final class JoiProbe extends Instrumentation {
             });
             if (pos[0] <= 0) throw new AssertionError("Local audio did not advance");
             for (int i=0; i<5; i++) { tap(player,"Pause"); tap(player,"Play"); }
+            tap(player,"Open Now Playing");
+            capture("player");
             for (int i=0; i<5; i++) {
                 tap(player,"Lyrics");
                 if (i==0) capture("lyrics");
@@ -138,7 +140,12 @@ public final class JoiProbe extends Instrumentation {
                 tap(player,"Lyrics");
                 SystemClock.sleep(300);
             }
-            tap(player,"Minimize player");
+            tap(player,"Up next");
+            capture("queue");
+            tap(player,"Up next");
+            tap(player,"Show artwork");
+            capture("restored");
+            tap(player,"Back");
             capture("mini");
             result.putString("outcome","PASS Joi playback " + pos[0]);
         } catch (Throwable t) {

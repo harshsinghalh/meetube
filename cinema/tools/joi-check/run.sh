@@ -13,7 +13,7 @@ adb shell input keyevent 82
 adb install old.apk
 adb install -r new.apk
 adb install -t tests.apk
-adb shell dumpsys package "$app" | grep 'versionCode=10006'
+adb shell dumpsys package "$app" | grep 'versionCode=10007'
 adb logcat -c
 timeout 125 adb shell am instrument -w -r "$app.joitest/check.JoiProbe" > results/test.txt 2>&1 || true
 cat results/test.txt

@@ -14,6 +14,7 @@ import static com.newtube.mobile.ui.meetune.JoiButton.Icon;
 final class JoiDock extends LinearLayout {
     private final GlassView back, more, tabs;
     private final JoiButton left, menu, home, library, search;
+    private JoiButton active;
 
     JoiDock(Context c, View source, Runnable close, View.OnClickListener options, Runnable goHome,
             Runnable goLibrary, Runnable goSearch, Runnable explore) {
@@ -44,6 +45,7 @@ final class JoiDock extends LinearLayout {
         library = new JoiButton(c, Icon.LIBRARY, 22, goLibrary);
         search = new JoiButton(c, Icon.SEARCH, 22, goSearch);
         for (JoiButton b : new JoiButton[]{home,library,search}) inside.addView(b, new LayoutParams(0,-1,1));
+        active = library;
         setElevation(Joi.dp(c, 7));
     }
 
@@ -54,12 +56,36 @@ final class JoiDock extends LinearLayout {
         return glass;
     }
 
+    void browse(int tab) {
+        left.icon(Icon.EXPLORE);
+        menu.icon(Icon.TUNE);
+        active = tab == MeeTuneActivity.SEARCH ? search : tab == MeeTuneActivity.HOME ? home
+                : tab == MeeTuneActivity.EXPLORE ? left : library;
+    }
+
+    @Override protected void onMeasure(int ws, int hs) {
+        int w = MeasureSpec.getSize(ws);
+        int h = Math.min(Joi.dp(getContext(),48),MeasureSpec.getSize(hs));
+        back.getLayoutParams().width = back.getLayoutParams().height = h;
+        more.getLayoutParams().width = more.getLayoutParams().height = h;
+        tabs.getLayoutParams().height = h;
+        tabs.getLayoutParams().width = Math.max(1,Math.min(Joi.dp(getContext(),180),
+                w - 2*h - Joi.dp(getContext(),18)));
+        super.onMeasure(ws,hs);
+    }
+
     void colour(Joi.Palette palette) {
         int tint = androidx.core.graphics.ColorUtils.compositeColors(palette.glass, Joi.alpha(palette.base, 150));
         for (GlassView glass : new GlassView[]{back, more, tabs}) glass.setTint(tint);
         for (JoiButton b : new JoiButton[]{left, menu, home, library, search}) b.tint(palette.ink);
-        library.setBackground(palette.pill(getContext(), false));
-        ((android.graphics.drawable.GradientDrawable)library.getBackground()).setColor(palette.selected);
-        library.setSelected(true);
+        for (JoiButton b : new JoiButton[]{left,home,library,search}) {
+            b.setSelected(b == active);
+            if (b != active) b.setBackground(null);
+            else {
+                android.graphics.drawable.GradientDrawable fill = palette.pill(getContext(), false);
+                fill.setColor(palette.selected);
+                b.setBackground(fill);
+            }
+        }
     }
 }

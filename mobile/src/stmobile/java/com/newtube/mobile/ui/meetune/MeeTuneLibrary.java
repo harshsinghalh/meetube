@@ -43,7 +43,7 @@ public final class MeeTuneLibrary {
     static final String PLAYLIST = "meetune:local:";
     /** The Library's New playlist card. */
     static final String NEW = "meetune:new-playlist";
-    private static final String KEY = "local_library";
+    static final String KEY = "local_library";
     private static final ExecutorService IMPORTS = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
@@ -71,6 +71,28 @@ public final class MeeTuneLibrary {
         MeeTune.prefs(c).edit().putString(KEY, library.toString()).apply();
         Runnable changed = sChanged;
         if (changed != null) MAIN.post(changed);
+    }
+
+    /** Check membership once per track or library change, off the UI thread. */
+    static void checkMembership(Context context, String track, java.util.function.Consumer<Boolean> result) {
+        Context app = context.getApplicationContext();
+        IMPORTS.execute(() -> {
+            boolean found = containsTrack(load(app),track);
+            MAIN.post(() -> result.accept(found));
+        });
+    }
+
+    static boolean containsTrack(JSONObject library, String track) {
+        JSONArray lists = library.optJSONArray("playlists");
+        for (int i=0; lists != null && i<lists.length(); i++) {
+            JSONObject entry = lists.optJSONObject(i);
+            JSONArray songs = entry == null ? null : entry.optJSONArray("songs");
+            for (int n=0; songs != null && n<songs.length(); n++) {
+                JSONObject song = songs.optJSONObject(n);
+                if (song != null && track.equals(song.optString("v"))) return true;
+            }
+        }
+        return false;
     }
 
     static boolean isPlaylist(@Nullable String browseId) {

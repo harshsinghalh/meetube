@@ -217,7 +217,41 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
         private final int style, period;
         private final boolean motion;
         private final long started = SystemClock.uptimeMillis();
-        private Bitmap cover;
+        private Bitmap cover, custom;
+        private String customUri;
+        private final com.bumptech.glide.request.target.CustomTarget<Bitmap> target =
+                new com.bumptech.glide.request.target.CustomTarget<Bitmap>(1024,512) {
+                    @Override public void onResourceReady(Bitmap bitmap,
+                            com.bumptech.glide.request.transition.Transition<? super Bitmap> transition) {
+                        custom = bitmap;
+                        invalidate();
+                    }
+                    @Override public void onLoadCleared(android.graphics.drawable.Drawable image) {
+                        custom = null;
+                        invalidate();
+                    }
+                };
+
+        void custom(String id) {
+            String uri = id == null || style == 3 ? null : MeeTune.prefs(getContext()).getString("joi_strip:" + id, null);
+            if (android.text.TextUtils.equals(customUri, uri)) return;
+            if (customUri != null) Glide.with(getContext().getApplicationContext()).clear(target);
+            customUri = uri;
+            loadStrip();
+        }
+
+        private void loadStrip() {
+            if (customUri != null && isAttachedToWindow()) {
+                Glide.with(getContext().getApplicationContext()).asBitmap().load(customUri)
+                        .disallowHardwareConfig().into(target);
+            }
+        }
+
+        @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); loadStrip(); }
+        @Override protected void onDetachedFromWindow() {
+            if (customUri != null) Glide.with(getContext().getApplicationContext()).clear(target);
+            super.onDetachedFromWindow();
+        }
 
         Detail(Context c) {
             super(c);
@@ -234,6 +268,7 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
         void bitmap(Bitmap b) { cover = b; invalidate(); }
 
         @Override protected void onDraw(Canvas canvas) {
+            Bitmap cover = custom == null ? this.cover : custom;
             if (cover == null || cover.isRecycled() || style == 3) return;
             int w = getWidth(), h = getHeight();
             long time = motion ? SystemClock.uptimeMillis() - started : period / 2;
@@ -265,9 +300,9 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
             }
             canvas.save();
             canvas.clipPath(shape);
-            float scale = Math.max(w * 1.72f / cover.getWidth(), h / (float)cover.getHeight());
+            float scale = Math.max(w * (custom == null ? 1.72f : 1.1f) / cover.getWidth(), h / (float)cover.getHeight());
             float left = (w - cover.getWidth()*scale) * (.23f + phase*.54f);
-            float top = (h - cover.getHeight()*scale) * (.235f + shot*.19f);
+            float top = (h - cover.getHeight()*scale) * (custom != null ? .5f : .235f + shot*.19f);
             box.set(left, top, left + scale*cover.getWidth(), top + scale*cover.getHeight());
             canvas.drawBitmap(cover, null, box, paint);
             if (style != 1) {

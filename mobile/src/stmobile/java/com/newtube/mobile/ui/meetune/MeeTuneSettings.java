@@ -1025,6 +1025,11 @@ final class MeeTuneSettings {
      * with what it holds under its name.
      */
     private void joi() {
+        row(card(), R.drawable.ic_meetune_appearance, "Artwork presets",
+                "Start songs on the artwork screen with a matching colour, strip and dock.",
+                null, true, v -> choose("Artwork presets", new String[]{"Ocean · Shards", "Lemon · Panorama",
+                        "Scarlet · Slant", "Ocean · Rounded card", "Scarlet · Rounded card"},
+                        null, -1, selection -> Joi.preset(mActivity, selection)));
         LinearLayout card = null;
         for (Joi.Option option : Joi.Option.values()) {
             String heading = null;
@@ -1032,6 +1037,7 @@ final class MeeTuneSettings {
                 case ENABLE: heading = "Joi"; break;
                 case ALBUM: heading = "Albums and playlists"; break;
                 case PLAYER: heading = "Player and lyrics"; break;
+                case DOCK: heading = "Navigation"; break;
                 case TYPE: heading = "Appearance"; break;
                 default: break;
             }
@@ -1074,6 +1080,18 @@ final class MeeTuneSettings {
 
     /** The player: its style (a picture of each), then what it shows. */
     private void customizePlayer() {
+        boolean joi = Joi.enabled(mActivity, Joi.Option.PLAYER);
+        String[] starts = {getString(R.string.meetune_joi_art), getString(R.string.meetune_joi_controls),
+                getString(R.string.meetune_joi_classic)};
+        int selected = joi ? Joi.Option.START.value(mActivity) : 2;
+        LinearLayout opening = card();
+        row(opening, R.drawable.ic_meetune_appearance, getString(R.string.meetune_joi_start), starts[selected],
+                null, true, v -> choose(getString(R.string.meetune_joi_start), starts, null, selected,
+                        choice -> Joi.player(mActivity, choice)));
+        opening.addView(divider());
+        row(opening, R.drawable.ic_settings_customize, getString(R.string.meetune_joi_custom),
+                "Artwork, glass controls, playback and lyrics", null, true, v -> mHost.open(JOI));
+        if (joi) return;
         header(R.string.meetune_player_style);
         playerStyle();
         header(R.string.meetune_cust_player_shows);

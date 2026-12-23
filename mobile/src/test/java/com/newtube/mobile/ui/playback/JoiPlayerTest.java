@@ -13,6 +13,7 @@ import android.widget.SeekBar;
 import androidx.activity.ComponentActivity;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.newtube.mobile.ui.meetune.Joi;
+import com.newtube.mobile.ui.meetune.JoiStage;
 import com.newtube.mobile.ui.meetune.MeeTune;
 
 import org.junit.Test;
@@ -60,7 +61,7 @@ public class JoiPlayerTest {
         v.layout(0, 0, w, h);
     }
 
-    private static void click(JoiDeck deck, String label) {
+    private static void click(ViewGroup deck, String label) {
         for (int i=0; i<deck.getChildCount(); i++) {
             View v = deck.getChildAt(i);
             if (v.getVisibility() == View.VISIBLE && label.contentEquals(String.valueOf(v.getContentDescription()))) {
@@ -88,6 +89,7 @@ public class JoiPlayerTest {
             a.setTheme(R.style.Theme_NewTube_Player);
             FrameLayout parent = new FrameLayout(a);
             a.setContentView(parent);
+            a.getSharedPreferences("meetune",0).edit().putInt("joi_motion",0).commit();
             MeeTunePlayerSkin skin = new MeeTunePlayerSkin(parent, controls);
             skin.show();
             // Resolve the entrance transition before taking an offscreen frame on the paused looper.
@@ -112,6 +114,22 @@ public class JoiPlayerTest {
             deck.update(false, "Headphones", "AAC", 44100);
             layout(parent,405,876);
             assertEquals(View.INVISIBLE, parent.findViewById(R.id.meetune_player_controls).getVisibility());
+            JoiStage stage = ReflectionHelpers.getField(skin,"mStage");
+            assertEquals(View.VISIBLE,stage.getVisibility());
+            assertEquals(View.GONE,deck.getVisibility());
+            stage.update(false,false,10000,180000,"AAC");
+            layout(parent,405,876);
+            render(parent,"start");
+            click(stage,"Play");
+            assertTrue(playing);
+            click(stage,"Pause");
+            assertFalse(playing);
+            click(stage,"Open Now Playing");
+            layout(parent,405,876);
+            assertEquals(View.GONE,stage.getVisibility());
+            assertEquals(View.VISIBLE,deck.getVisibility());
+            deck.animate().cancel();
+            deck.setTranslationY(0);
             render(parent,"player");
             Lyrics lyrics = new Lyrics("Example","Artist", Arrays.asList("Daybreak", "Rest by the river",
                     "Watch the sky", "On the way home", "Past the tall pine trees"), new long[]{0,1000,2000,3000,4000},"");
@@ -137,15 +155,150 @@ public class JoiPlayerTest {
             render(parent, "lyrics");
             click(deck,"Lyrics");
             click(deck,"Up next");
-            assertEquals(View.GONE, deck.getVisibility());
+            layout(parent,405,876);
+            assertEquals(View.VISIBLE, deck.getVisibility());
+            assertEquals(View.VISIBLE, parent.findViewById(R.id.meetune_player_queue_page).getVisibility());
+            assertEquals(View.INVISIBLE, parent.findViewById(R.id.meetune_player_controls).getVisibility());
+            render(parent,"queue");
             parent.findViewById(R.id.meetune_player_queue_close).performClick();
             assertEquals(View.VISIBLE,deck.getVisibility());
+            click(deck,"Show artwork");
+            assertEquals(View.VISIBLE,stage.getVisibility());
             a.getSharedPreferences("meetune",0).edit().putInt("joi_enable",0).commit();
             assertTrue(skin.stale(a));
             skin.release();
             MeeTunePlayerSkin original = new MeeTunePlayerSkin(parent,controls);
             assertNull(ReflectionHelpers.getField(original,"mJoi"));
             original.release();
+        }
+    }
+
+    @Test @Config(sdk={30,34})
+    public void openingSongsWithoutAnAlbumAndReturningFromLyrics() throws Exception {
+        try (var host = Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a = host.get();
+            a.setTheme(R.style.Theme_NewTube_Player);
+            FrameLayout parent = new FrameLayout(a);
+            a.setContentView(parent);
+            var prefs = a.getSharedPreferences("meetune",0);
+            var video = new com.liskovsoft.smartyoutubetv2.common.app.models.data.Video();
+            video.title = "Home • Search • Library";
+            video.author = "Studio";
+            for (int style=0;style<4;style++) {
+                prefs.edit().putInt("joi_start",style/2).putInt("joi_art_style",1+style%2)
+                        .putInt("joi_album",0).putInt("joi_motion",0).putInt("joi_dock",style%2)
+                        .putInt("joi_ribbon",style).commit();
+                MeeTunePlayerSkin skin = new MeeTunePlayerSkin(parent,controls);
+                skin.bind(video);
+                skin.show();
+                layout(parent,405,876);
+                JoiStage stage = ReflectionHelpers.getField(skin,"mStage");
+                JoiDeck deck = ReflectionHelpers.getField(skin,"mJoi");
+                assertEquals(style<2,stage.getVisibility()==View.VISIBLE);
+                assertEquals(style>=2,deck.getVisibility()==View.VISIBLE);
+                if (style<2) click(stage,"Open Now Playing");
+                click(deck,"Lyrics");
+                skin.bind(video); // same song, late metadata, keep reading
+                assertEquals(View.VISIBLE,parent.findViewById(R.id.meetune_player_lyrics_page).getVisibility());
+                long old = MeeTune.songRequest();
+                try {
+                    ReflectionHelpers.setStaticField(MeeTune.class, "sSongRequest", old+1);
+                    skin.bind(video);
+                    assertEquals(style<2,stage.getVisibility()==View.VISIBLE);
+                    assertEquals(style>=2,deck.getVisibility()==View.VISIBLE);
+                } finally { ReflectionHelpers.setStaticField(MeeTune.class, "sSongRequest", old); }
+                if (style>=2) click(deck,"Show artwork");
+                layout(parent,405,876);
+                if (style==1) {
+                    String path = System.getenv("JOI_CAPTURES");
+                    Bitmap cover = path == null ? Bitmap.createBitmap(100,100,Bitmap.Config.ARGB_8888)
+                            : BitmapFactory.decodeFile(path+"/cover.jpg");
+                    ReflectionHelpers.callInstanceMethod(skin,"showArt",ReflectionHelpers.ClassParameter.from(
+                            android.graphics.drawable.Drawable.class, new BitmapDrawable(a.getResources(),cover)));
+                    parent.findViewById(R.id.meetune_player).animate().cancel();
+                    parent.findViewById(R.id.meetune_player).setAlpha(1);
+                    layout(parent,405,876);
+                    render(parent,"rounded");
+                }
+                for (int i=0;i<125;i++) {
+                    int w=300+i, h=548+i*3;
+                    stage.insets(24,i%48);
+                    stage.update(i%2==1,i%3==1,i*1000,125000,"Opus");
+                    layout(parent,w,h);
+                    for (int j=0;j<stage.getChildCount();j++) {
+                        View child = stage.getChildAt(j);
+                        if (child.getVisibility()!=View.VISIBLE) continue;
+                        assertTrue(child.toString(),child.getLeft()>=0 && child.getRight()<=w);
+                        assertTrue(child.toString(),child.getTop()>=0 && child.getBottom()<=h);
+                    }
+                }
+                skin.release();
+            }
+        }
+    }
+
+    @Test @Config(qualifiers = "w840dp-h388dp-land-mdpi")
+    public void landscapeUsesJoiBesideTheArtwork() throws Exception {
+        try (var host = Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a = host.get();
+            a.setTheme(R.style.Theme_NewTube_Player);
+            FrameLayout parent = new FrameLayout(a);
+            a.setContentView(parent);
+            MeeTunePlayerSkin skin = new MeeTunePlayerSkin(parent,controls);
+            skin.show();
+            layout(parent,840,388);
+            JoiStage stage = ReflectionHelpers.getField(skin,"mStage");
+            JoiDeck deck = ReflectionHelpers.getField(skin,"mJoi");
+            assertEquals(View.GONE,stage.getVisibility());
+            assertEquals(View.VISIBLE,deck.getVisibility());
+            assertEquals(420,deck.getLeft());
+            assertEquals(420,deck.getWidth());
+            click(deck,"Play");
+            click(deck,"Lyrics");
+            layout(parent,840,388);
+            assertEquals(View.VISIBLE, parent.findViewById(R.id.meetune_player_lyrics_page).getVisibility());
+            click(deck,"Lyrics");
+            click(deck,"Pause");
+            assertFalse(playing);
+            click(deck,"Minimize player");
+            assertEquals(Integer.valueOf(1),calls.get("minimize"));
+            skin.release();
+        }
+    }
+
+    @Test @Config(qualifiers="w360dp-h780dp-port-xxhdpi")
+    public void repeatedArtworkLyricsAndQueueTransitionsKeepOneTransport() {
+        try (var host = Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a = host.get();
+            a.setTheme(R.style.Theme_NewTube_Player);
+            a.getSharedPreferences("meetune",0).edit().putInt("joi_motion",0).commit();
+            FrameLayout parent = new FrameLayout(a);
+            a.setContentView(parent);
+            MeeTunePlayerSkin skin = new MeeTunePlayerSkin(parent,controls);
+            skin.show();
+            JoiStage stage = ReflectionHelpers.getField(skin,"mStage");
+            JoiDeck deck = ReflectionHelpers.getField(skin,"mJoi");
+            View original = parent.findViewById(R.id.meetune_player_controls);
+            View page = parent.findViewById(R.id.meetune_player_lyrics_page);
+            for (int i=0;i<100;i++) {
+                layout(parent,1080,2340);
+                assertEquals(View.VISIBLE,stage.getVisibility());
+                assertEquals(View.GONE,deck.getVisibility());
+                click(stage,"Open Now Playing");
+                layout(parent,1080,2340);
+                assertEquals(1080,deck.getWidth());
+                assertEquals(View.GONE,stage.getVisibility());
+                click(deck,i%2==0 ? "Lyrics" : "Up next");
+                layout(parent,1080,2340);
+                assertEquals(View.VISIBLE,deck.getVisibility());
+                assertEquals(View.VISIBLE,page.getVisibility());
+                assertEquals(View.INVISIBLE,original.getVisibility());
+                click(deck,i%2==0 ? "Lyrics" : "Up next");
+                click(deck,"Show artwork");
+                assertEquals(View.INVISIBLE,page.getVisibility());
+                assertEquals(View.INVISIBLE,original.getVisibility());
+            }
+            skin.release();
         }
     }
 

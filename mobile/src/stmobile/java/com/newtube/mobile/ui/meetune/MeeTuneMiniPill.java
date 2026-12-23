@@ -71,6 +71,12 @@ public final class MeeTuneMiniPill {
         padList();
     }
 
+    private int browseAccent = 0xff111931;
+
+    void browseTint() {
+        if (album == null && dock != null) tint(new Joi.Palette(mActivity, browseAccent, false));
+    }
+
     void tint(Joi.Palette p) {
         if (dock == null) return;
         dock.colour(p);
@@ -424,6 +430,8 @@ public final class MeeTuneMiniPill {
         if (cover != null && cover != mRingArt && cover.getIntrinsicWidth() > 0) { // the ring glows in the cover's colour
             mRingArt = cover;
             int accent = com.newtube.mobile.ui.playback.MeeTunePlayerSkin.accent(cover);
+            browseAccent = accent;
+            browseTint();
             mRing.setColor(accent == 0xFFF2F2F2 ? 0 : accent); // a grey cover: the theme's own ink
         }
         mPill.removeCallbacks(mTick);
@@ -729,7 +737,7 @@ public final class MeeTuneMiniPill {
         View parent = (View) mNavGlass.getParent();
         if (mNavGlass.getHeight() == 0 || parent.getWidth() == 0) return;
         float f = mFold;
-        int size = 56 * mDp;
+        int size = dock == null ? 56 * mDp : Joi.dp(mActivity,56);
         int gap = 8 * mDp;
         int left = mNavGlass.getLeft();
         int right = parent.getWidth() - mNavGlass.getRight();
@@ -737,7 +745,7 @@ public final class MeeTuneMiniPill {
         int rowBottom = navBottom + (mNavGlass.getHeight() - size) / 2;
         int openBottom = navBottom + mNavGlass.getHeight() + gap;
         if (dock != null) {
-            left = right = Joi.dp(mActivity, 20);
+            left = right = Math.min(Joi.dp(mActivity, 20),parent.getWidth()/18);
             openBottom = navBottom;
             margins(dock, left, right, albumBottom() - Joi.dp(mActivity, 48));
         }

@@ -20,7 +20,7 @@ public final class JoiButton extends View {
         STAR("Favourite", false, "M12,2 L15,9 L22,9 L16.5,13.7 L18.3,21 L12,16.7 L5.7,21 L7.5,13.7 L2,9 L9,9 Z"),
         STARRED("Remove favourite", true, STAR.path),
         ADD("Add to playlist", false, "M12,5 V19 M5,12 H19"),
-        CHECK("Saved", false, "M5,12 L10,17 L19,6"),
+        CHECK("Saved in phone playlist. Add to another playlist", false, "M5,12 L10,17 L19,6"),
         BACK("Back", false, "M15,5 L8,12 L15,19"),
         DOWN("Minimize player", false, "M5,9 L12,16 L19,9"),
         SHUFFLE("Shuffle", false, "M2,6 H5 C10,6 13,18 18,18 H22 M19,15 L22,18 L19,21 M2,18 H5 Q7,18 10,14 M14,9 Q16,6 18,6 H22 M19,3 L22,6 L19,9"),
@@ -30,6 +30,8 @@ public final class JoiButton extends View {
         QUEUE("Up next", false, "M3,5 H4 M9,5 H21 M3,12 H4 M9,12 H21 M3,19 H4 M9,19 H21"),
         LYRICS("Lyrics", false, "M5,4 H19 Q22,4 22,7 V15 Q22,18 19,18 H10 L6,22 V18 H5 Q2,18 2,15 V7 Q2,4 5,4 Z M8,10 H10 L9,13 M14,10 H16 L15,13"),
         ROUTE("Audio output", false, "M12,18 H3 V4 H21 V9 M7,21 H12 M9.5,18 V21 M16,11 H22 V21 H16 Z M19,18 H19.1"),
+        EXPLORE("Explore", false, "M12,2 A10,10 0,1 0,12,22 A10,10 0,1 0,12,2 M16.5,7.5 L13.5,13.5 L7.5,16.5 L10.5,10.5 Z"),
+        TUNE("Customize Joi", false, "M3,6 H7 M11,6 H21 M3,12 H14 M18,12 H21 M3,18 H6 M10,18 H21 M7,4 V8 H11 V4 Z M14,10 V14 H18 V10 Z M6,16 V20 H10 V16 Z"),
         HOME("Home", true, "M2,11 L12,2 L22,11 V21 H15 V14 H9 V21 H2 Z"),
         LIBRARY("Library", true, "M2,6 H3.5 V18 H2 Z M6,4 H7.5 V20 H6 Z M10,2 L22,5 V19 L10,22 Z"),
         SEARCH("Search", false, "M17,10 a7,7 0,1 0,-14,0 a7,7 0,1 0,14,0 M15,15 L22,22");

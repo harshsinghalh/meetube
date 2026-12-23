@@ -607,6 +607,7 @@ public final class MeeTune {
      */
     static void play(Context context, MusicApi.Item item, long positionMs, @Nullable List<MusicApi.Item> then) {
         if (item.videoId == null) return;
+        sSongRequest++;
         ITEMS.put(item.videoId, item);
         if (item.art != null) ART.put(item.videoId, item.art);
         Video video = video(item);
@@ -1286,7 +1287,12 @@ public final class MeeTune {
         return item;
     }
 
-    /** Not a browse id: the music player's Equalizer row, MeeTune's Equalizer page on return. */
+    // One explicit selection from a list starts on the chosen page. Metadata refreshes and
+    // automatic queue advances must preserve the listener's current page.
+    private static long sSongRequest;
+    public static long songRequest() { return sSongRequest; }
+
+    /** The music player's Equalizer row opens MeeTune's Equalizer page on return. */
     static final String EQUALIZER = "meetune:equalizer";
 
     /** Songs liked from the music player this run (YouTube Music's like, or signed out the phone's Liked music). */

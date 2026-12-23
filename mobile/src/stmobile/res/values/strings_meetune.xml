@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="meetune_joi_start">Open songs in</string>
+    <string name="meetune_joi_art">Joi artwork</string>
+    <string name="meetune_joi_controls">Joi controls</string>
+    <string name="meetune_joi_classic">Classic</string>
+    <string name="meetune_joi_match">Match albums</string>
+    <string name="meetune_joi_motion">Animate artwork</string>
+    <string name="meetune_joi_custom">Customize Joi</string>
     <string name="meetune_name" translatable="false">MeeTune</string>
     <string name="meetune_try">Try MeeTune</string>
     <string name="meetune_home">Home</string>

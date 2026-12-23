@@ -95,7 +95,7 @@ public final class MeeTuneSongMenu {
 
     /** The player's menu alone: MeeTune's Equalizer, opened in MeeTune with the song minimized. */
     private static Row[] withEqualizer(Activity activity, Row[] tail, Runnable minimize) {
-        Row[] rows = new Row[tail.length + 2];
+        Row[] rows = new Row[tail.length + 3];
         rows[0] = new Row(R.drawable.ic_player_equalizer, R.string.meetune_eq, () -> {
             MeeTune.openOnReturn(MeeTune.EQUALIZER);
             minimize.run();
@@ -104,7 +104,12 @@ public final class MeeTuneSongMenu {
         rows[1] = new Row(R.drawable.ic_mobile_tune, R.string.meetune_slowed, () -> activity.getString(
                 MeeTuneSlowed.isActive(activity) ? R.string.mobile_menu_on : R.string.mobile_menu_off),
                 () -> slowedSheet(activity));
-        System.arraycopy(tail, 0, rows, 2, tail.length);
+        rows[2] = new Row(R.drawable.ic_settings_customize, R.string.meetune_joi_custom, () -> {
+            MeeTune.openOnReturn(JoiStage.CUSTOMIZE);
+            minimize.run();
+            showMeeTune(activity);
+        });
+        System.arraycopy(tail, 0, rows, 3, tail.length);
         return rows;
     }
 
@@ -209,6 +214,26 @@ public final class MeeTuneSongMenu {
         title.setTextSize(18);
         title.setContentDescription(a.getString(R.string.meetune_back_to_menu));
         content.addView(divider(a));
+        boolean joi = Joi.enabled(a, Joi.Option.PLAYER);
+        valueRow(content, R.string.meetune_joi_start, new int[]{R.string.meetune_joi_art,
+                R.string.meetune_joi_controls, R.string.meetune_joi_classic},
+                joi ? Joi.Option.START.value(a) : 2, open, show, next -> {
+                    Joi.player(a, next);
+                    changed.run();
+                });
+        if (joi) {
+            valueRow(content, R.string.meetune_cover_style, new int[]{R.string.meetune_joi_match,
+                    R.string.meetune_cover_immersive, R.string.meetune_cover_card},
+                    Joi.Option.ART_STYLE.value(a), open, show, next -> {
+                        Joi.Option.ART_STYLE.set(a, next);
+                        changed.run();
+                    });
+            checkRow(content, R.string.meetune_joi_motion, Joi.Option.MOTION.on(a), () -> {
+                Joi.Option.MOTION.set(a, Joi.Option.MOTION.on(a) ? 0 : 1);
+                changed.run();
+            });
+            return;
+        }
         int style = MeeTune.playerStyle(a);
         boolean minimal = style == MeeTune.STYLE_MINIMAL;
         valueRow(content, R.string.meetune_player_style, STYLES, style, open, show, next -> {
@@ -394,7 +419,7 @@ public final class MeeTuneSongMenu {
      * notification), where the page waited until MeeTune was next opened: bring MeeTune up, its
      * onResume opens it. Over MeeTune this only reorders the instance already there.
      */
-    private static void showMeeTune(Activity activity) {
+    static void showMeeTune(Activity activity) {
         activity.startActivity(new android.content.Intent(activity, MeeTuneActivity.class)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
     }

@@ -200,6 +200,63 @@ public class JoiAlbumTest {
         }
     }
 
+    @Test public void allFivePresetsRestoreArtworkWithoutChangingAccessibilityOrSource() {
+        try (var host = Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a = host.get();
+            Joi.Option.MOTION.set(a,0);
+            Joi.Option.CONTRAST.set(a,1);
+            MeeTune.prefs(a).edit().putString("joi_strip:album","content://example/second").apply();
+            for (int i=0;i<5;i++) {
+                Joi.player(a,2);
+                Joi.Option.ENABLE.set(a,0);
+                Joi.preset(a,i);
+                assertTrue(Joi.enabled(a,Joi.Option.PLAYER));
+                assertTrue(Joi.enabled(a,Joi.Option.DOCK));
+                assertEquals(0,Joi.Option.START.value(a));
+                assertEquals(i>=3,Joi.card(a));
+                assertEquals(new int[]{0,1,2,0,2}[i],Joi.Option.RIBBON.value(a));
+                assertFalse(Joi.Option.MOTION.on(a));
+                assertTrue(Joi.Option.CONTRAST.on(a));
+            }
+            Joi.player(a,1);
+            assertEquals(1,Joi.Option.START.value(a));
+            Joi.player(a,2);
+            assertFalse(Joi.enabled(a,Joi.Option.PLAYER));
+            Joi.player(a,0);
+            assertTrue(Joi.enabled(a,Joi.Option.PLAYER));
+            Joi.reset(a);
+            assertEquals("content://example/second",MeeTune.prefs(a).getString("joi_strip:album",null));
+        }
+    }
+
+    @Test public void browseDockFollowsActiveTabAndRoutesEveryAction() {
+        try (var host = Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a = host.get();
+            a.setTheme(R.style.Theme_NewTube);
+            FrameLayout root = new FrameLayout(a);
+            a.setContentView(root);
+            GlassSource source = new GlassSource(a);
+            root.addView(source);
+            int[] taps = new int[5];
+            JoiDock dock = new JoiDock(a,source,()->taps[1]++,v->taps[4]++,()->taps[0]++,
+                    ()->taps[2]++,()->taps[3]++,()->taps[1]++);
+            root.addView(dock,new FrameLayout.LayoutParams(-1,48));
+            String[] keys = {"home","left","library","search","menu"};
+            for (int i=0;i<48;i++) {
+                dock.browse(i%4);
+                dock.colour(new Joi.Palette(a,0xff10407f));
+                layout(root,258+i*3,560);
+                for (int j=0;j<keys.length;j++) {
+                    View control = ReflectionHelpers.getField(dock,keys[j]);
+                    assertEquals(i%4==j,control.isSelected());
+                    assertTrue(control.getWidth()>=40);
+                    control.performClick();
+                }
+            }
+            for (int count:taps) assertEquals(48,count);
+        }
+    }
+
     @Test public void albumOverridesStayWithinTheirQueueAndRespectSwitches() {
         try (var host = Robolectric.buildActivity(ComponentActivity.class).setup()) {
             ComponentActivity a = host.get();
@@ -242,6 +299,9 @@ public class JoiAlbumTest {
         song.videoId = "local:47";
         song.art = "content://sample/image";
         MeeTuneLibrary.add(a, id, java.util.Collections.singletonList(song));
+        org.json.JSONObject snapshot = new org.json.JSONObject(MeeTune.prefs(a).getString(MeeTuneLibrary.KEY,"{}"));
+        assertTrue(MeeTuneLibrary.containsTrack(snapshot,"local:47"));
+        assertFalse(MeeTuneLibrary.containsTrack(snapshot,"local:48"));
         java.util.List<MeeTuneAdapter.Row> rows = MeeTuneAdapter.rows(MeeTuneLibrary.songs(a,id),true,false);
         assertEquals(1,rows.size());
         MeeTuneAdapter.Row track = rows.get(0);

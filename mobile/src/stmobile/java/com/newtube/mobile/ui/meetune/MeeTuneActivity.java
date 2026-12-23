@@ -46,9 +46,9 @@ import java.util.List;
  */
 public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.MiniHost, MeeTuneAdapter.Host {
     static final int HOME = 0;
-    private static final int EXPLORE = 1;
+    static final int EXPLORE = 1;
     private static final int LIBRARY = 2;
-    private static final int SEARCH = 3;
+    static final int SEARCH = 3;
 
     private static final int SORT_ADDED = 0;
     private static final int SORT_DEFAULT = 1;
@@ -112,7 +112,10 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
     @Override
     protected void onCreate(@Nullable Bundle state) {
         super.onCreate(state);
-        if (state != null) mArtworkId = state.getString("joi_artwork_id");
+        if (state != null) {
+            mArtworkId = state.getString("joi_artwork_id");
+            mChoosingStrip = state.getBoolean("joi_choosing_strip");
+        }
         MeeTuneSongCache.warmUp(this);
         setContentView(R.layout.activity_meetune);
         com.newtube.mobile.ui.common.Motion.frostIn(findViewById(android.R.id.content)); // comes in out of MeeTube's blur
@@ -602,6 +605,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         if (!search) closeSuggestions();
         showBackdrop(pushed ? page.art : null); // up while the page loads too
         syncTopChips();
+        if (!pushed) showBrowseDock();
 
         if (page.settings != 0) { // built fresh each time: a value set on the page above shows here
             List<MeeTuneAdapter.Row> rows = new ArrayList<>();
@@ -1149,13 +1153,33 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
     private Joi.Palette mAlbumPalette;
     private String mArtworkId;
 
+    private void attachDock() {
+        android.widget.FrameLayout.LayoutParams params = new android.widget.FrameLayout.LayoutParams(
+                -1, Joi.dp(this, 48), android.view.Gravity.BOTTOM);
+        ((ViewGroup)findViewById(R.id.meetune_root)).addView(mJoiDock, params);
+    }
+
+    private void showBrowseDock() {
+        if (mJoiDock != null || !Joi.enabled(this, Joi.Option.DOCK) || !Joi.Option.BROWSE.on(this)) return;
+        mJoiDock = new JoiDock(this, findViewById(R.id.meetune_blur),
+                () -> mNav.setSelectedItemId(EXPLORE), v -> push(settingsPage(MeeTuneSettings.JOI)),
+                () -> mNav.setSelectedItemId(HOME), () -> mNav.setSelectedItemId(LIBRARY),
+                () -> mNav.setSelectedItemId(SEARCH), () -> mNav.setSelectedItemId(EXPLORE));
+        mJoiDock.browse(mTab);
+        attachDock();
+        mPill.album(null, mJoiDock);
+        mPill.browseTint();
+    }
+
     private void clearAlbum() {
-        if (mAlbum == null) return;
+        if (mAlbum == null && mJoiDock == null) return;
+        boolean hadAlbum = mAlbum != null;
         if (mJoiDock != null) ((ViewGroup) mJoiDock.getParent()).removeView(mJoiDock);
         mAlbum = null;
         mAlbumPalette = null;
         mJoiDock = null;
         mPill.album(null, null);
+        if (!hadAlbum) return;
         mList.setPadding(mList.getPaddingLeft(), mListBase + mStatusTop, mList.getPaddingRight(), mList.getPaddingBottom());
         findViewById(R.id.meetune_top).setVisibility(View.VISIBLE);
     }
@@ -1169,9 +1193,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
                     v -> pageMenu(v, header.item, header.siblings),
                     () -> mNav.setSelectedItemId(HOME), () -> mNav.setSelectedItemId(LIBRARY),
                     () -> mNav.setSelectedItemId(SEARCH), () -> mNav.setSelectedItemId(EXPLORE));
-            android.widget.FrameLayout.LayoutParams params = new android.widget.FrameLayout.LayoutParams(
-                    -1, Joi.dp(this, 48), android.view.Gravity.BOTTOM);
-            ((ViewGroup)findViewById(R.id.meetune_root)).addView(mJoiDock, params);
+            attachDock();
         }
         mAlbum = new JoiAlbum(this, this, header, id, new JoiAlbum.Actions() {
             @Override public int height() {
@@ -1203,8 +1225,10 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putString("joi_artwork_id", mArtworkId);
+        out.putBoolean("joi_choosing_strip", mChoosingStrip);
     }
 
+    private boolean mChoosingStrip;
     private final ActivityResultLauncher<String[]> mChooseCover = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(), uri -> {
                 String id = mArtworkId;
@@ -1213,19 +1237,20 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
                 try {
                     getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     String type = getContentResolver().getType(uri);
-                    storeArtwork(id, uri.toString(), type != null && type.startsWith("video/"));
+                    storeArtwork(id, uri.toString(), type != null && type.startsWith("video/"), mChoosingStrip);
                 } catch (SecurityException unavailable) {
                     android.widget.Toast.makeText(this, "Choose a file that can be opened again later.",
                             android.widget.Toast.LENGTH_LONG).show();
                 }
             });
 
-    private void storeArtwork(String id, String uri, boolean video) {
+    private void storeArtwork(String id, String uri, boolean video, boolean strip) {
         android.content.SharedPreferences prefs = MeeTune.prefs(this);
-        String key = "joi_cover:" + id;
+        String key = (strip ? "joi_strip:" : "joi_cover:") + id;
         String previous = prefs.getString(key, null);
-        prefs.edit().putString(key, uri).putBoolean("joi_video:" + id, video)
-                .putLong("joi_revision", prefs.getLong("joi_revision", 0) + 1).apply();
+        android.content.SharedPreferences.Editor edit = prefs.edit().putString(key, uri);
+        if (!strip) edit.putBoolean("joi_video:" + id, video);
+        edit.putLong("joi_revision", prefs.getLong("joi_revision", 0) + 1).apply();
         if (previous != null && !prefs.getAll().containsValue(previous)) {
             try {
                 getContentResolver().releasePersistableUriPermission(Uri.parse(previous), Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -1240,11 +1265,12 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
     private void chooseArtwork(String id) {
         new android.app.AlertDialog.Builder(this).setTitle("Album artwork")
                 .setItems(new String[]{"Choose a photo or silent video loop", "Use the original artwork",
-                        "Customize Joi"}, (dialog, which) -> {
-                    if (which == 0) {
+                        "Choose a separate strip image", "Use the cover for the strip", "Customize Joi"}, (dialog, which) -> {
+                    if (which == 0 || which == 2) {
                         mArtworkId = id;
-                        mChooseCover.launch(new String[]{"image/*", "video/*"});
-                    } else if (which == 1) storeArtwork(id, null, false);
+                        mChoosingStrip = which == 2;
+                        mChooseCover.launch(mChoosingStrip ? new String[]{"image/*"} : new String[]{"image/*", "video/*"});
+                    } else if (which == 1 || which == 3) storeArtwork(id, null, false, which == 3);
                     else push(settingsPage(MeeTuneSettings.JOI));
                 }).show();
     }
@@ -1305,7 +1331,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
             }
         }
         mProgress.setVisibility(View.GONE);
-        clearAlbum();
+        if (mAlbum != null || !mStack.isEmpty()) clearAlbum();
         MeeTuneAdapter.Row header = head(page.rows);
         String id = page.browseId;
         if (id != null && header != null && !header.siblings.isEmpty()
@@ -2361,6 +2387,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
             com.newtube.mobile.ui.common.NavStyle.applyGlass(findViewById(id));
         }
         if (mAlbum != null && mAlbumPalette != null) mPill.tint(mAlbumPalette);
+        else if (mJoiDock != null) mPill.browseTint();
         showAvatar(); // signed in or switched on MeeTube's You page meanwhile
         String account = accountKey();
         if (!account.equals(mAccount)) { // switched in MeeTune's settings (or MeeTube's) meanwhile
@@ -2374,6 +2401,11 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         }
         String browse = MeeTune.takeOpenOnReturn(); // the music player's Open album or Open artist
         if (MeeTune.EQUALIZER.equals(browse)) push(settingsPage(MeeTuneSettings.EQUALIZER)); // its Equalizer
+        else if (JoiStage.CUSTOMIZE.equals(browse)) push(settingsPage(MeeTuneSettings.JOI));
+        else if (JoiStage.HOME.equals(browse)) mNav.setSelectedItemId(HOME);
+        else if (JoiStage.EXPLORE.equals(browse)) mNav.setSelectedItemId(EXPLORE);
+        else if (JoiStage.LIBRARY.equals(browse)) mNav.setSelectedItemId(LIBRARY);
+        else if (JoiStage.SEARCH.equals(browse)) mNav.setSelectedItemId(SEARCH);
         else if (browse != null) openBrowse(browse);
     }
 

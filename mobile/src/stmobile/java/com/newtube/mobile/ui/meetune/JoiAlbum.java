@@ -56,6 +56,7 @@ final class JoiAlbum extends FrameLayout {
         card = Option.COVER.value(c) != 0;
         MusicApi.Item item = row.item;
         strip = new JoiArtwork.Detail(c);
+        strip.custom(id);
         art = new JoiArtwork(c, item.title, strip, this::colour);
         addView(art);
         if (card) {
@@ -262,7 +263,7 @@ final class JoiAlbum extends FrameLayout {
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         int w = MeasureSpec.getSize(widthSpec);
-        int h = Math.max(dp(578) + actions.bottom(), actions.height());
+        int h = Math.max(dp(375) + actions.bottom(), actions.height());
         int size = Math.min(dp(48), Math.round(w * .13f));
         int y = h - actions.bottom() - dp(12) - size;
         at(play, w-edge-size, y, size, size);
