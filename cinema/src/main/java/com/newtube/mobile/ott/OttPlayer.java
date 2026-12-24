@@ -27,6 +27,11 @@ import com.newtube.mobile.ui.common.HighRefresh;
 
 /** Local documents and consented streams have separate data sources. No shared player singleton. */
 public class OttPlayer extends Activity {
+    static final String[] LABELS = {"English","Off","Stream default","Hindi","Spanish","French","Tamil",
+            "Telugu","Malayalam","Kannada","Bengali","Marathi","Punjabi","Gujarati","Urdu","German",
+            "Japanese","Korean","Chinese","Portuguese","Italian","Russian","Arabic","Turkish","Indonesian","Thai","Vietnamese"};
+    static final String[] LANGUAGES = {"en","off","auto","hi","es","fr","ta","te","ml","kn","bn","mr",
+            "pa","gu","ur","de","ja","ko","zh","pt","it","ru","ar","tr","id","th","vi"};
     private FrameLayout screen;
     private PlayerView view;
     private ExoPlayer engine;
@@ -63,6 +68,7 @@ public class OttPlayer extends Activity {
         view.setShowNextButton(false);
         view.setShowPreviousButton(false);
         view.setControllerShowTimeoutMs(3000);
+        OttControls.install(view,store.settings);
         screen.addView(view,new FrameLayout.LayoutParams(-1,-1));
         TextView close = new TextView(this);
         close.setText("‹   My OTT");
@@ -110,6 +116,12 @@ public class OttPlayer extends Activity {
             item.setUri(request.uri).setMimeType(request.mime);
         } else item.setUri(document.uri);
         engine = builder.build();
+        int index = store.settings.getInt("captions",0);
+        String preferred = LANGUAGES[index < 0 || index >= LANGUAGES.length ? 0 : index];
+        var tracks = engine.getTrackSelectionParameters().buildUpon();
+        if ("off".equals(preferred)) tracks.setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT,true);
+        else if (!"auto".equals(preferred)) tracks.setPreferredTextLanguage(preferred);
+        engine.setTrackSelectionParameters(tracks.build());
         engine.setAudioAttributes(AudioAttributes.DEFAULT,true);
         engine.setHandleAudioBecomingNoisy(true);
         view.setPlayer(engine);
@@ -129,7 +141,7 @@ public class OttPlayer extends Activity {
             }
             @Override public void onPositionDiscontinuity(Player.PositionInfo old, Player.PositionInfo now, int reason) {
                 if (reason == Player.DISCONTINUITY_REASON_SEEK && store.settings.getBoolean("motion",true)
-                        && store.settings.getBoolean("seek",true)) SakugaMotion.seek(screen,now.positionMs > old.positionMs);
+                        && store.settings.getBoolean("seek",true)) SakugaMotion.seek(screen,now.positionMs > old.positionMs,store.settings);
             }
             @Override public void onPlayerError(PlaybackException error) {
                 if (isFinishing() || isDestroyed() || engine == null || failure != null) return;

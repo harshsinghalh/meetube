@@ -19,14 +19,45 @@ import com.newtube.mobile.ui.common.HighRefresh;
 
 /** Loaded solely in :myott. No host account, player or playlist crosses this boundary. */
 public final class EmbeddedOtt implements View.OnAttachStateChangeListener, Player.Listener {
-    private static final String EFFECTS = "myott_player_options";
+    private static final String EFFECTS = HostHooks.OPTIONS;
+    private android.graphics.SurfaceTexture producer;
+    private android.view.Surface copySource;
+    private android.view.Surface surface(TextureView view) {
+        android.graphics.SurfaceTexture frame = view.getSurfaceTexture();
+        if (frame != producer) {
+            if (copySource != null) copySource.release();
+            producer = frame;
+            copySource = frame == null ? null : new android.view.Surface(frame);
+        }
+        return copySource;
+    }
     private final PlayerView video;
     private final SharedPreferences options;
     private Player player;
     private LightStrip lights;
 
     public static void start(Application app) {
-        HostHooks.video = EmbeddedOtt::new;
+        HostHooks.video = view -> {
+            int id = com.liskovsoft.smartyoutubetv2.tv.R.id.ott_effect_owner;
+            EmbeddedOtt owner = (EmbeddedOtt)view.getTag(id);
+            if (owner == null) view.setTag(id, new EmbeddedOtt(view));
+            else if (view.isAttachedToWindow() && owner.player != view.getPlayer()) {
+                owner.onViewDetachedFromWindow(view);
+                owner.onViewAttachedToWindow(view);
+            }
+        };
+        HostHooks.decor = (context, style) -> {
+            var effect = new com.newtube.mobile.ui.common.HomeEffect(context, null);
+            effect.applyEffect(style);
+            return effect;
+        };
+        HostHooks.refresh = context -> {
+            if (context.getSharedPreferences(EFFECTS,0).getBoolean("sound",true))
+                com.newtube.mobile.ui.common.RefreshFeedback.sound(context,
+                        com.liskovsoft.smartyoutubetv2.tv.R.raw.refresh_pop,.4f);
+        };
+        HostHooks.timeline = () -> new com.newtube.mobile.cinema.SakugaTimeline(
+                app.getSharedPreferences(EFFECTS,0))::draw;
         HostHooks.styles = EmbeddedOtt::apply;
         EuthopiarApp runtime = new EuthopiarApp();
         runtime.startInHost(app);
@@ -62,7 +93,7 @@ public final class EmbeddedOtt implements View.OnAttachStateChangeListener, Play
         View surface = video.getVideoSurfaceView();
         if (surface instanceof TextureView) {
             TextureView texture = (TextureView)surface;
-            lights = LightStrip.attach(video, texture, () -> null, () -> texture,
+            lights = LightStrip.attach(video, texture, () -> surface(texture), () -> texture,
                     () -> video.getPlayer() != null && video.getPlayer().isPlaying(), options);
         }
         if (options.getBoolean("seek", true)) SakugaLayer.open(video, options);
@@ -70,7 +101,7 @@ public final class EmbeddedOtt implements View.OnAttachStateChangeListener, Play
 
     @Override public void onPositionDiscontinuity(Player.PositionInfo from, Player.PositionInfo to, int reason) {
         if (reason == Player.DISCONTINUITY_REASON_SEEK && options.getBoolean("seek", true)) {
-            SakugaMotion.seek(video, to.positionMs > from.positionMs);
+            SakugaMotion.seek(video, to.positionMs > from.positionMs, options);
         }
     }
 
@@ -79,6 +110,9 @@ public final class EmbeddedOtt implements View.OnAttachStateChangeListener, Play
         player = null;
         if (lights != null) lights.close();
         lights = null;
+        if (copySource != null) copySource.release();
+        producer = null;
+        copySource = null;
         SakugaLayer.close(video);
     }
 }

@@ -29,6 +29,8 @@ public final class JoiStage extends FrameLayout {
     static final String HOME = "joi:home", LIBRARY = "joi:library", EXPLORE = "joi:explore",
             SEARCH = "joi:search", CUSTOMIZE = "joi:settings";
 
+    static int lastDestination = MeeTuneActivity.HOME;
+
     public interface Actions {
         void minimize();
         void expand();
@@ -91,6 +93,7 @@ public final class JoiStage extends FrameLayout {
     private String metadata, length;
     private String id;
     private float downX, downY;
+    private boolean miniHeld, scrolling;
 
     public JoiStage(Context c, View glassSource, Actions commands) {
         super(c);
@@ -129,7 +132,7 @@ public final class JoiStage extends FrameLayout {
         if (!Option.CREDITS.on(c)) credits.setVisibility(GONE);
         if (!Option.AVATAR.on(c) || !Option.CREDITS.on(c)) monogram.setVisibility(GONE);
         if (!Option.CREDITS.on(c)) info.setVisibility(GONE);
-        source = new LinearLayout(c);
+        source = new JoiRail(c);
         source.setPadding(dp(2),dp(2),dp(2),dp(2));
         addView(source);
         music = tab("♫ Music", actions::expand);
@@ -156,7 +159,7 @@ public final class JoiStage extends FrameLayout {
         addView(mini);
         mini.setContentDescription("Open Now Playing");
         mini.setOnClickListener(v -> actions.expand());
-        mini.setOnLongClickListener(v -> { actions.queue(); return true; });
+        mini.setOnLongClickListener(v -> { miniHeld = true; actions.queue(); return true; });
         if (Option.MINI_SWIPE.on(c)) mini.setOnTouchListener(this::swipe);
         thumb = new ImageView(c);
         thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -181,10 +184,24 @@ public final class JoiStage extends FrameLayout {
     private boolean swipe(View v, MotionEvent event) {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                miniHeld = scrolling = false;
                 downX = event.getX();
                 downY = event.getY();
                 break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                miniHeld = true;
+                v.cancelLongPress();
+                v.setPressed(false);
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (Math.abs(event.getX()-downX) > dp(12) && Math.abs(event.getX()-downX) > Math.abs(event.getY()-downY)) {
+                    scrolling = true;
+                    v.cancelLongPress();
+                    v.setPressed(false);
+                }
+                break;
             case MotionEvent.ACTION_UP:
+                if (miniHeld) return false;
                 float dx = event.getX() - downX;
                 if (Math.abs(dx) > dp(38) && Math.abs(dx) > 1.5f * Math.abs(event.getY()-downY)) {
                     v.cancelLongPress();
@@ -192,6 +209,7 @@ public final class JoiStage extends FrameLayout {
                     if (dx < 0) actions.next(); else actions.previous();
                     return true;
                 }
+                if (scrolling) return true;
                 break;
         }
         return false;
@@ -346,10 +364,15 @@ public final class JoiStage extends FrameLayout {
         play.style(palette, true, true);
         divider.setBackgroundColor(palette.line);
         progress.setBackgroundColor(Joi.alpha(palette.ink, 168));
-        dock.colour(palette);
+        updateDestination();
         gradientStart = -1;
         requestLayout();
         invalidate();
+    }
+
+    public void updateDestination() {
+        dock.select(lastDestination, false);
+        dock.colour(palette);
     }
 
     public void insets(int top, int bottom) {

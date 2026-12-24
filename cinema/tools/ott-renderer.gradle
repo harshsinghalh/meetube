@@ -1,0 +1,21 @@
+// Optional bridge for testing the real MeeTube timeline from the standalone Compose library.
+// Compile the mobile Debug variant once before using this init script (see MY_OTT.md).
+gradle.beforeProject { project ->
+    if (project.name != 'ottApp') return
+    def renderer = project.layout.buildDirectory.dir('host-test/renderer')
+    def bridge = project.tasks.register('copyTimelineRenderer', Jar) {
+        from(project.rootProject.file('mobile/build/intermediates/javac/stmobileDebug/compileStmobileDebugJavaWithJavac/classes')) {
+            include 'com/newtube/mobile/cinema/SakugaMotion*.class'
+            include 'com/newtube/mobile/cinema/SakugaTimeline.class'
+            include 'com/newtube/mobile/ui/common/GlowProgressBar$Head.class'
+        }
+        destinationDirectory = renderer
+        archiveFileName = "timeline-test.jar"
+    }
+    project.pluginManager.withPlugin('com.android.library') {
+        project.dependencies.add('testRuntimeOnly',project.files(bridge))
+        project.tasks.withType(org.gradle.api.tasks.testing.Test).configureEach { task ->
+            task.environment 'OTT_HOST_RENDERER', '1'
+        }
+    }
+}

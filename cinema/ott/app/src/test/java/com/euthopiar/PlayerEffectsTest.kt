@@ -1,0 +1,172 @@
+package com.euthopiar
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
+import androidx.core.view.descendants
+import com.euthopiar.data.preferences.PreferencesRepository
+import com.euthopiar.ui.player.*
+import java.io.File
+import java.time.Duration
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.*
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowChoreographer
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w860dp-h390dp-land-xhdpi")
+class PlayerEffectsTest {
+    @Test fun englishAndExplicitCaptionChoicesPersist() {
+        val repo = PreferencesRepository.getInstance(RuntimeEnvironment.getApplication())
+        runBlocking(Dispatchers.IO) {
+            assertEquals("en", repo.preferredSubtitleLanguage.first())
+            for (code in listOf("hi","es","off","auto","en")) {
+                repo.setPreferredSubtitleLanguage(code)
+                assertEquals(code,repo.preferredSubtitleLanguage.first())
+            }
+        }
+        for (label in listOf("eng","en-US","English (CC)"))
+            assertTrue(PlaybackLanguageOptions.matchesLanguage(label,"en"))
+        assertFalse(PlaybackLanguageOptions.matchesLanguage("hi-IN","en"))
+        assertFalse(PlaybackLanguageOptions.matchesLanguage("en","off"))
+    }
+
+    @Test fun accessibleDockAndScrubberSurviveSettingsChanges() {
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(20))
+        Robolectric.buildActivity(ComponentActivity::class.java).setup().use { controller ->
+            val activity = controller.get()
+            val prefs = activity.getSharedPreferences(HostHooks.OPTIONS, 0)
+            val root = activity.window.decorView as ViewGroup
+            val target = System.getenv("JOI_CAPTURES")
+            // Optional integration run with the actual host renderer on the runtime classpath.
+            if (System.getenv("OTT_HOST_RENDERER") == "1") {
+                val type = Class.forName("com.newtube.mobile.cinema.SakugaTimeline")
+                val renderer = type.getConstructor(android.content.SharedPreferences::class.java).newInstance(prefs)
+                val draw = type.methods.single { it.name == "draw" }
+                HostHooks.timeline = java.util.function.Supplier {
+                    HostHooks.Timeline { canvas,w,h,dp,x,r,down,glow,motion ->
+                        draw.invoke(renderer,canvas,w,h,dp,x,r,down,glow,motion)
+                    }
+                }
+            }
+            var position by mutableLongStateOf(24000)
+            var commits = 0
+            var clicks = 0
+            val clicked = { clicks++; Unit }
+            activity.setContent {
+                WithEffects {
+                    Column(Modifier.fillMaxSize().background(Color(0xff111524)).padding(24.dp),
+                        verticalArrangement = Arrangement.Bottom) {
+                        PlayerScrubber(position,100000,88000,false,0,
+                            onScrubStart = {}, onScrubProgress = {},
+                            onScrubEnd = { position = it; commits++ })
+                        PlayerActionDock(true,PlayerSidePanelType.NONE,
+                            onOpenEpisodes = clicked, onOpenSources = clicked,
+                            onOpenAudio = clicked, onOpenSubtitles = clicked,
+                            onOpenQuality = clicked, onOpenTuning = clicked,
+                            onOpenPip = clicked, onOpenCast = clicked,
+                            onOpenExternalPlayer = clicked, onOpenInfo = clicked,
+                            subtitlesActive = true, currentPositionMs = position,durationMs = 100000)
+                    }
+                }
+            }
+            fun pump() = Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(460))
+            fun nodes() = root.descendants.filterIsInstance<RootForTest>().flatMap {
+                it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true)
+            }.toList()
+            pump()
+            val setter = nodes().firstNotNullOf { it.config.getOrNull(SemanticsActions.SetProgress)?.action }
+            repeat(101) { i ->
+                assertTrue(setter(i/100f))
+                assertTrue(kotlin.math.abs(i*1000L-position)<=1)
+            }
+            assertEquals(101,commits)
+            assertFalse(setter(Float.NaN))
+            assertTrue(setter(.54f))
+            pump()
+            fun press(label: String, settle: Boolean = true) {
+                val action = nodes().mapNotNull { it.config.getOrNull(SemanticsActions.OnClick) }
+                    .first { it.label == label }
+                assertTrue(action.action!!.invoke())
+                if (settle) pump()
+            }
+            // Only the tested UI fills the export. Leave the test activity's title and
+            // the unused space above the dock outside this canvas.
+            val image = target?.let { Bitmap.createBitmap(root.width,460,Bitmap.Config.ARGB_8888) }
+            var index = 0
+            fun drawFrame(name: String? = null) {
+                if (image == null || target == null) return
+                val canvas = Canvas(image)
+                canvas.translate(0f,(image.height - root.height).toFloat())
+                root.draw(canvas)
+                val file = File(target,"dock${index++}.png")
+                file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG,100,it) }
+                if (name != null) file.copyTo(File(target,name),overwrite = true)
+            }
+            fun idleFrames(count: Int) = repeat(count) {
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(40))
+                drawFrame()
+            }
+            idleFrames(7)
+            drawFrame("ott-controls.png")
+            press("Expand dock",false)
+            idleFrames(16)
+            // Exercise a real pointer sequence, including a reversal. Only the release commits.
+            val track = nodes().single { it.config.getOrNull(SemanticsActions.SetProgress) != null }.boundsInWindow
+            val start = SystemClock.uptimeMillis()
+            fun dispatch(action: Int, fraction: Float) {
+                val event = MotionEvent.obtain(start,SystemClock.uptimeMillis(),action,
+                    track.left + track.width * fraction,track.center.y,0)
+                try {
+                    assertTrue(activity.dispatchTouchEvent(event))
+                } finally {
+                    event.recycle()
+                }
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(40))
+            }
+            dispatch(MotionEvent.ACTION_DOWN,.35f)
+            for (n in 1..32) {
+                val fraction = if (n<=20) .35f+n*.025f else .85f-(n-20)*.03f
+                dispatch(MotionEvent.ACTION_MOVE,fraction)
+                drawFrame(if (n==12) "ott-scrub.png" else null)
+            }
+            assertEquals(102,commits)
+            dispatch(MotionEvent.ACTION_UP,.49f)
+            assertEquals(103,commits)
+            assertTrue(kotlin.math.abs(position - 49000L) <= 100)
+            idleFrames(8)
+            press("Collapse dock",false)
+            idleFrames(16)
+            image?.recycle()
+            for (mode in listOf(false,true)) {
+                prefs.edit().putBoolean("glass",mode).putBoolean("motion",mode).commit()
+                pump()
+                for (id in listOf(R.string.myott_player_audio_tracks_desc,R.string.myott_player_subtitles_desc,
+                    R.string.myott_player_video_quality_desc,R.string.myott_player_stream_sources_desc,
+                    R.string.myott_player_episodes,R.string.myott_player_settings_desc)) press(activity.getString(id))
+            }
+            assertEquals(12,clicks)
+        }
+    }
+}

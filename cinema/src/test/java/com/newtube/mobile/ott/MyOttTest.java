@@ -181,6 +181,35 @@ public class MyOttTest {
             find(root,"Customize").performClick();
             dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
             assertTrue(dialog.isShowing());
+            View settings = dialog.getWindow().getDecorView();
+            settings.measure(View.MeasureSpec.EXACTLY|405,View.MeasureSpec.EXACTLY|876);
+            settings.layout(0,0,405,876);
+            for (String name : new String[]{"Progress glow","Liquid glass","Red playback line","Search glow","Typing glow",
+                    "Red watched line on thumbnails","Icons on time pills","Refresh sound","Animate timeline while dragging"}) {
+                android.widget.Switch control = (android.widget.Switch)find(settings,name);
+                assertNotNull(name,control);
+                assertTrue(control.isChecked());
+                control.performClick();
+                assertFalse(control.isChecked());
+                control.performClick();
+            }
+            assertTrue(store.settings.getBoolean("progress",false));
+            assertEquals(OttPlayer.LABELS.length,OttPlayer.LANGUAGES.length);
+            assertEquals("en",OttPlayer.LANGUAGES[0]);
+            // Exercise the controls on both releases. Only export the full dialog on
+            // API 34 as API 30's window decorations require an attached compositor.
+            settings.jumpDrawablesToCurrentState();
+            if (dir!=null && android.os.Build.VERSION.SDK_INT == 34) {
+                View header = find(settings,"Effects and feedback");
+                View parent = (View)header.getParent().getParent();
+                parent.scrollTo(0,header.getTop());
+                Bitmap sample = Bitmap.createBitmap(405,876,Bitmap.Config.ARGB_8888);
+                settings.draw(new Canvas(sample));
+                try (FileOutputStream out = new FileOutputStream(dir+"/ott-settings.png")) {
+                    sample.compress(Bitmap.CompressFormat.PNG,100,out);
+                }
+                sample.recycle();
+            }
             dialog.dismiss();
         }
     }

@@ -77,4 +77,26 @@ public class EdgeGradientTest {
             }
         }
     }
+
+    @Test public void focusedLightFollowsColourChangesWithoutReintroducingBands() {
+        for (int z=0;z<N;z++) {
+            input[3*z+(z<N/2?0:1)]=1;
+            input[3*(N+z)+2]=1;
+        }
+        float previousWidth = 0;
+        for (int spread=0;spread<3;spread++) {
+            EdgeGradient.fill(input,0,output,false,spread);
+            float width = 0;
+            for (int i=0;i<output.length;i+=3) {
+                assertEquals(0f,output[i+2],0f);
+                assertEquals(1f,output[i]+output[i+1],.00001f);
+                if (i>0) assertTrue(Math.abs(output[i]-output[i-3])<=.14f);
+                if (output[i]>.1f && output[i]<.9f) width++;
+            }
+            assertTrue(width > previousWidth);
+            previousWidth = width;
+            EdgeGradient.fill(input,1,output,false,spread);
+            for (int i=0;i<output.length;i+=3) assertEquals(1f,output[i+2],.00001f);
+        }
+    }
 }

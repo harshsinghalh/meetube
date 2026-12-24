@@ -189,6 +189,12 @@ public final class HomeEffect extends View {
     public void setHome(boolean home) {
         mHome = home;
         int effect = home && BatterySaver.animationsEnabled(getContext()) ? get(getContext()) : OFF;
+        applyEffect(effect);
+    }
+
+    /** Also serves isolated players without touching the main profile. */
+    public void applyEffect(int effect) {
+        if (effect < OFF || effect > STARS || !BatterySaver.animationsEnabled(getContext())) effect = OFF;
         mColor = color(effect, ThemeMode.isLight(getContext()));
         if (effect == SNOW) sprites(ThemeMode.isLight(getContext()));
         if (effect != mEffect) {

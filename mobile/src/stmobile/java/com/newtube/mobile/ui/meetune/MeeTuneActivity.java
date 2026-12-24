@@ -402,6 +402,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
             com.newtube.mobile.ui.search.SiriGlow.play(this); // MeeTube's Search glow, as its Search opens
         }
         mTab = tab;
+        JoiStage.lastDestination = tab;
         show(current(), false);
         if (opening) typeSearch(); // straight to typing: the keyboard and the suggestions come up
     }
@@ -2386,6 +2387,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
     @Override
     protected void onResume() {
         super.onResume();
+        JoiStage.lastDestination = mTab;
         Joi.refresh(this, true);
         MiniPlayerBridge.registerMiniHost(this);
         if (mOfflineWatch == null) mOfflineWatch = new com.newtube.mobile.ui.common.OfflineWatch(this, this::syncOffline);

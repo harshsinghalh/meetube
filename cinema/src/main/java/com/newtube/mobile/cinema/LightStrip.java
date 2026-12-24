@@ -38,6 +38,7 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
     private final Rect destination = new Rect();
     private final Paint flat = new Paint(0);
     private final boolean multicolour;
+    private final int spread;
     private final int[] stops = new int[EdgeGradient.STOPS];
     private final long[] wideStops = new long[EdgeGradient.STOPS];
     private final float[] gradient = new float[3 * EdgeGradient.STOPS];
@@ -85,9 +86,10 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
         left = prefs.getBoolean("left", true);
         right = prefs.getBoolean("right", true);
         corners = prefs.getBoolean("corners", true);
-        animate = Cinema.animations(c);
+        animate = Cinema.animations(c) && prefs.getBoolean("motion",true);
         sparkle = prefs.getBoolean("sparkle", false) && animate;
         multicolour = prefs.getBoolean("gradient", true);
+        spread = Math.max(0,Math.min(2,prefs.getInt("spread",0)));
         flat.setDither(multicolour);
         falloff = Math.max(0, Math.min(3, prefs.getInt("falloff", 2)));
         colours = new EdgeColours(multicolour, prefs.getBoolean("cuts", true),
@@ -132,7 +134,7 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
 
     @Override public void run() {
         if (stopped) return;
-        if (!isShown() || !margins() || !playing.getAsBoolean()) {
+        if (!isShown() || getWindowVisibility() != VISIBLE || !margins() || !playing.getAsBoolean()) {
             postDelayed(this, 240);
             return;
         }
@@ -286,13 +288,13 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
         picture.getLocationInWindow(position);
         int l = Math.max(0, Math.min(getWidth(), position[0] - origin[0]));
         int r = Math.max(0, getWidth() - l - picture.getWidth());
-        boolean glints = sparkle && !saving && playing.getAsBoolean();
+        boolean glints = sparkle && !saving && hasWindowFocus() && playing.getAsBoolean();
         drawSide(canvas, l, 0, left, glints, now);
         canvas.save();
         canvas.scale(-1, 1, getWidth() / 2f, 0);
         drawSide(canvas, r, 1, right, glints, now);
         canvas.restore();
-        if (blending || glints) postInvalidateOnAnimation();
+        if ((blending || glints) && isShown()) postInvalidateOnAnimation();
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
@@ -302,7 +304,7 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
 
     // LinearGradient copies the stops, so both sides can reuse the same scratch space.
     private Shader ramp(int side, int h, boolean diffuse) {
-        EdgeGradient.fill(colours.visible, side, gradient, diffuse);
+        EdgeGradient.fill(colours.visible, side, gradient, diffuse, spread);
         boolean extended = wide && Build.VERSION.SDK_INT >= 29;
         for (int i = 0; i < EdgeGradient.STOPS; i++) {
             int j = i * 3;
@@ -328,9 +330,11 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
             // The two ramps converge to the same colour on a uniform scene.
             // On API 24–27 hardware canvases cannot compose two linear gradients.
             if (falloff != 0 && width > 1 && Build.VERSION.SDK_INT >= 28) {
-                Shader spread = new LinearGradient(width - .5f, 0, .5f, 0,
-                        Color.TRANSPARENT, Color.BLACK, Shader.TileMode.CLAMP);
-                diffusion[side] = new ComposeShader(ramp(side, height, true), spread,
+                Shader blendMask = new LinearGradient(width - .5f, 0, .5f, 0,
+                        new int[]{Color.TRANSPARENT, spread == 0 ? 0x18000000 : 0x50000000,
+                                spread == 0 ? 0x84000000 : 0xa8000000, Color.BLACK},
+                        new float[]{0f,.31f,.66f,1f}, Shader.TileMode.CLAMP);
+                diffusion[side] = new ComposeShader(ramp(side, height, true), blendMask,
                         PorterDuff.Mode.DST_IN);
             }
         }

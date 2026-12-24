@@ -61,8 +61,10 @@ final class JoiSwitcher implements View.OnTouchListener, View.OnAttachStateChang
         popup.setElevation(2*p);
         popup.setOnDismissListener(() -> {
             popup = null;
+            if (anchor.getParent() instanceof JoiRail) ((JoiRail)anchor.getParent()).chooser(false);
             if (anchor.getParent() != null) anchor.getParent().requestDisallowInterceptTouchEvent(false);
         });
+        if (anchor.getParent() instanceof JoiRail) ((JoiRail)anchor.getParent()).chooser(true);
         anchor.getParent().requestDisallowInterceptTouchEvent(true);
         popup.showAsDropDown(anchor,(anchor.getWidth()-width)/2,-anchor.getHeight()-height-2*p);
         if (Joi.animate(c)) {
@@ -103,6 +105,19 @@ final class JoiSwitcher implements View.OnTouchListener, View.OnAttachStateChang
                 items[i].getLocationOnScreen(location);
                 float x = event.getRawX()-location[0], y = event.getRawY()-location[1];
                 if (x >= 0 && y >= 0 && x < items[i].getWidth() && y < items[i].getHeight()) index = i;
+            }
+            // Fingers often slide along the icons themselves instead of up to the popup.
+            // A stationary long-press still leaves the chooser open for a second tap.
+            if (index < 0 && anchor.getParent() instanceof JoiRail) {
+                JoiRail rail = (JoiRail)anchor.getParent();
+                rail.getLocationOnScreen(location);
+                float x = event.getRawX()-location[0], y = event.getRawY()-location[1];
+                if (y >= 0 && y < rail.getHeight()) {
+                    for (int i = 0; i < rail.getChildCount(); i++) {
+                        View tab = rail.getChildAt(i);
+                        if ((tab != anchor || moved) && x >= tab.getLeft() && x < tab.getRight()) index = i;
+                    }
+                }
             }
             select(index);
             moved |= index >= 0;

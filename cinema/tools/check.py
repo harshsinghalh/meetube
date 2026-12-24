@@ -13,7 +13,12 @@ def contains(path, *needles):
         require(needle in source, f'{path}: missing {needle}')
 
 def guard(base):
-    for directory in ('cinema/', '.github/workflows/'):
+    # Compose bridges share a few host classes outside cinema/. Require review
+    # before replacing animation, artwork or touch-handling integration code.
+    screen = 'mobile/src/stmobile/java/com/newtube/mobile/ui/'
+    for directory in ('cinema/', '.github/workflows/', screen+'meetune/Joi*.java',
+                      screen+'playback/Joi*.java', screen+'common/HomeEffect.java',
+                      screen+'common/GlowProgressBar.java'):
         changed = subprocess.check_output(['git','diff','--name-only',base,'--',directory],text=True)
         require(not changed, f'Upstream changes protected files. Review manually.\n{changed}')
 

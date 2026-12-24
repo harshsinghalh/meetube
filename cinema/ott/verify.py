@@ -53,7 +53,9 @@ def verify_apk(path):
         expected = {"com/euthopiar/MainActivity", "com/euthopiar/data/local/AppDatabase_Impl",
                     "com/euthopiar/ui/navigation/AppNavHostKt", "com/euthopiar/ui/player/PlayerScreenKt",
                     "com/newtube/mobile/ott/EmbeddedOtt", "com/newtube/mobile/ott/LightingRelease",
-                    "com/newtube/mobile/ui/meetune/JoiStripLoop", "com/newtube/mobile/cinema/LightStrip"}
+                    "com/euthopiar/OttEffectsKt", "com/newtube/mobile/ott/OttControls",
+                    "com/newtube/mobile/cinema/SakugaTimeline", "com/newtube/mobile/ui/meetune/JoiCutIn",
+                    "com/newtube/mobile/ui/meetune/JoiRail", "com/newtube/mobile/ui/meetune/JoiStripLoop", "com/newtube/mobile/cinema/LightStrip"}
         for name in names:
             if name.startswith("classes") and name.endswith(".dex"):
                 data = apk.read(name)

@@ -5,4 +5,5 @@
     </string-array>
     <item type="id" name="cinema_fx"/>
     <item type="id" name="cinema_chrome"/>
+    <item type="id" name="ott_effect_owner"/>
 </resources>

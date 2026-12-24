@@ -54,6 +54,10 @@ def check(mode):
                 path = upstream/'cinema/src/main/java/com/newtube/mobile/ott/Unreviewed.java'
                 path.parent.mkdir(parents=True)
                 path.write_text('unexpected')
+            if mode == 'joi':
+                path = upstream/'mobile/src/stmobile/java/com/newtube/mobile/ui/meetune/JoiOverride.java'
+                path.parent.mkdir(parents=True)
+                path.write_text('unexpected')
             if mode == 'protected':
                 (upstream/'cinema').mkdir()
                 (upstream/'cinema/override').write_text('unsafe\n')
@@ -70,5 +74,5 @@ def check(mode):
             assert git(fork,'rev-parse','HEAD^2') == git(upstream,'rev-parse','HEAD')
         print('sync:',mode,'passed')
 (root/'cinema/build').mkdir(exist_ok=True)
-for case in ('unchanged','merge','conflict','protected','ott','embedded'):
+for case in ('unchanged','merge','conflict','protected','ott','embedded','joi'):
     check(case)

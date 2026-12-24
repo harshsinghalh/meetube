@@ -48,6 +48,7 @@ public final class JoiButton extends View {
     }
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint response = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Icon icon;
     private final int size;
     public JoiButton(Context c, Icon glyph, int units, Runnable action) {
@@ -83,9 +84,18 @@ public final class JoiButton extends View {
         setSelected(active);
     }
 
+    @Override protected void drawableStateChanged() {
+        super.drawableStateChanged();
+        invalidate();
+    }
+
     @Override public CharSequence getAccessibilityClassName() { return "android.widget.Button"; }
 
     @Override protected void onDraw(Canvas canvas) {
+        if (isPressed() || isFocused() && !isInTouchMode()) {
+            response.setColor(Joi.alpha(paint.getColor(), isPressed() ? 56 : 90));
+            canvas.drawCircle(getWidth()*.5f, getHeight()*.5f, Math.min(getWidth(),getHeight())*.49f,response);
+        }
         float unit = Math.min(size, Math.min(getWidth(), getHeight())) / 24f;
         canvas.save();
         canvas.translate(getWidth() * .5f, getHeight() * .5f);

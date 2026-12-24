@@ -7,15 +7,15 @@
 
 ---
 
-### MeeTube Lighting 1.0.9 with My OTT and Joi for MeeTune
+### MeeTube Lighting 1.0.10 with My OTT and Joi for MeeTune
 
-[Android screenshots from the build](cinema/docs/lighting-1.0.9/README.md)
+[Android screenshots from the build](cinema/docs/lighting-1.0.10/README.md)
 
-[Download the signed Android APK](https://github.com/harshsinghalh/meetube/raw/refs/tags/lighting-apk-1.0.9-1/MeeTube-Lighting-1.0.9.apk) · [Player settings and verification](cinema/JOI.md) · [SHA-256](https://github.com/harshsinghalh/meetube/blob/lighting-apk-1.0.9-1/SHA256SUMS)
+[Download the signed Android APK](https://github.com/harshsinghalh/meetube/raw/refs/tags/lighting-apk-1.0.10-1/MeeTube-Lighting-1.0.10.apk) · [Player settings and verification](cinema/JOI.md) · [SHA-256](https://github.com/harshsinghalh/meetube/blob/lighting-apk-1.0.10-1/SHA256SUMS)
 
-Open **MeeTube Lighting**, tap the MeeTube logo and play any MeeTune song in portrait. Tap the bottom song title for full controls and lyrics. Use **MeeTune → Settings → Customizations → Joi** for the five presets, glass navigation and 42 settings. If you previously switched Joi off, choose **Player appearance → Open songs in → Joi artwork** in the player's menu. Lighting installs separately from Cinema and keeps the continuous side lights.
+Open **MeeTube Lighting**, tap the MeeTube logo and play any MeeTune song in portrait. Tap the bottom song title for full controls and lyrics. Use **MeeTune → Settings → Customizations → Joi** for the five presets, animated strip and glass navigation. If you previously switched Joi off, choose **Player appearance → Open songs in → Joi artwork** in the player's menu. Lighting installs separately from Cinema and keeps the continuous side lights.
 
-On Android 8 or newer, tap **My OTT** for the built-in public Euthopiar player. Hold **My OTT** to customize lighting and motion or play local videos. [See setup, playback and independent updates](cinema/MY_OTT.md). Hold **Home** inside MeeTune to choose Home, Library or Search. Use the player menu to check frame timing on your phone.
+On Android 8 or newer, tap **My OTT** for the built-in public Euthopiar player. Hold **My OTT** and choose **Customize** to adjust the effects, lighting, glass buttons and Sakuga timeline. You can also play local videos here. In the streaming app, use **Settings → Playback → Default subtitle language** to change the English preference. [See setup, playback and independent updates](cinema/MY_OTT.md). Hold **Home** inside MeeTune to choose Home, Library or Search. Use the player menu to check frame timing on your phone.
 
 ## MeeTube Cinema (Android)
 

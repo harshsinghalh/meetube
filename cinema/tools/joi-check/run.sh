@@ -16,7 +16,7 @@ adb install -t tests.apk
 if [[ $(adb shell getprop ro.build.version.sdk | tr -d '\r') -ge 33 ]]; then
     adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
 fi
-adb shell dumpsys package "$app" | grep 'versionCode=10009'
+adb shell dumpsys package "$app" | grep 'versionCode=10010'
 adb logcat -c
 timeout 170 adb shell am instrument -w -r "$app.joitest/check.JoiProbe" > results/test.txt 2>&1 || true
 cat results/test.txt

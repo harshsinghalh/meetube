@@ -19,6 +19,7 @@ def change(path, old, new, count=1):
 
 
 def adapt(root):
+    from effects import install
     app = root / "app/src/main"
     code = app / "java/com/euthopiar"
     # Scope upstream resources. In particular, never replace the host launcher or app_name.
@@ -125,6 +126,8 @@ def adapt(root):
            """                        this.player = exoPlayer
                         com.euthopiar.HostHooks.video.accept(this)""")
 
+
+    install(code, change)
 
 def prepare(repo):
     ROOT.mkdir(parents=True, exist_ok=True)

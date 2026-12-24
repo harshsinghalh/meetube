@@ -329,6 +329,13 @@ public final class MyOttActivity extends Activity {
         });
     }
 
+    private void heading(LinearLayout list, String title) {
+        TextView heading = label(title,18,WHITE,true);
+        heading.setPadding(0,dp(22),0,dp(6));
+        androidx.core.view.ViewCompat.setAccessibilityHeading(heading,true);
+        list.addView(heading);
+    }
+
     private void settings() {
         ScrollView scroll = new ScrollView(this);
         LinearLayout list = column();
@@ -342,11 +349,30 @@ public final class MyOttActivity extends Activity {
                 lighting(null);
             }));
         }
+        heading(list,"Appearance");
         select(list,"Theme","theme",0,SakugaView.NAMES);
+        select(list,"Settings sheet","sheet",0,"Floating","Bottom","Full screen");
         toggle(list,"My OTT in MeeTube top bar","shortcut",true);
         toggle(list,"Pure black background","black",false);
         toggle(list,"Compact header","compact",false);
+        heading(list,"Effects and feedback");
+        select(list,"Home animation","weather",0,"Off","Snow","Sakura","Stars");
+        toggle(list,"Liquid glass","glass",true);
+        toggle(list,"Progress glow","progress",true);
+        toggle(list,"Red playback line","redTrack",true);
+        toggle(list,"Search glow","search",true);
+        toggle(list,"Typing glow","typing",true);
+        toggle(list,"Red watched line on thumbnails","watched",true);
+        toggle(list,"Icons on time pills","timeIcon",true);
+        toggle(list,"Refresh sound","sound",true);
+        select(list,"Haptic strength","touch",1,"Light","System","Firm");
+        heading(list,"Playback");
+        select(list,"Local video captions","captions",0,OttPlayer.LABELS);
+        list.addView(label("For streaming, choose Default subtitle language in Playback settings. English is preferred when available.",13,0xffbfc5dc,false));
+        heading(list,"Sakuga");
         toggle(list,"Sakuga motion","motion",true);
+        toggle(list,"Animate timeline while dragging","timeline",true);
+        select(list,"Animation tempo","tempo",1,"Relaxed","Normal","Quick");
         toggle(list,"Wind particles","wind",true);
         toggle(list,"Animate play and pause","transport",true);
         toggle(list,"Seek effects","seek",true);
@@ -361,6 +387,8 @@ public final class MyOttActivity extends Activity {
         toggle(list,"Left side","left",true);
         toggle(list,"Right side","right",true);
         toggle(list,"Continuous colour gradients","gradient",true);
+        select(list,"Light spread","spread",0,"Focused","Soft","Diffuse");
+        select(list,"Colour precision","precision",0,"Automatic","Standard");
         toggle(list,"Auto brightness","brightness",true);
         toggle(list,"Detect scene cuts","cuts",true);
         toggle(list,"Corner diffusion","corners",true);
@@ -373,9 +401,20 @@ public final class MyOttActivity extends Activity {
         list.addView(button("Reset My OTT appearance",false,() -> {
             prefs.edit().clear().apply();
             dialog.dismiss();
-            render();
         }));
+        dialog.setOnDismissListener(d -> { if (!isFinishing()) render(); });
         dialog.show();
+        android.view.Window window = dialog.getWindow();
+        if (window != null) {
+            int mode = prefs.getInt("sheet",0);
+            GradientDrawable panel = new GradientDrawable();
+            panel.setColor(prefs.getBoolean("black",false) ? 0xff000000 : 0xff0d0d11);
+            panel.setCornerRadius(mode == 2 ? 0 : dp(24));
+            window.setBackgroundDrawable(panel);
+            if (mode == 1) window.setGravity(Gravity.BOTTOM);
+            if (mode != 0) window.setLayout(-1,mode == 2 ? -1 :
+                    (int)(getResources().getDisplayMetrics().heightPixels*.84f));
+        }
     }
 
     private void toggle(LinearLayout list,String title,String key,boolean initial) {
@@ -385,8 +424,37 @@ public final class MyOttActivity extends Activity {
         control.setTextSize(15);
         control.setMinHeight(dp(52));
         control.setChecked(prefs.getBoolean(key,initial));
-        control.setOnCheckedChangeListener((v,on) -> { prefs.edit().putBoolean(key,on).apply(); render(); });
-        list.addView(control);
+        control.setSwitchPadding(dp(10));
+        // Use full-opacity tracks so the selected state stays clear on dark themes.
+        android.graphics.drawable.StateListDrawable track = new android.graphics.drawable.StateListDrawable();
+        for (boolean active : new boolean[]{true,false}) {
+            GradientDrawable capsule = new GradientDrawable();
+            capsule.setCornerRadius(dp(16));
+            capsule.setColor(active ? 0xffff4842 : 0xff565660);
+            capsule.setSize(dp(48),dp(28));
+            track.addState(active ? new int[]{android.R.attr.state_checked} : new int[0],capsule);
+        }
+        GradientDrawable knob = new GradientDrawable();
+        knob.setShape(GradientDrawable.OVAL);
+        knob.setSize(dp(22),dp(22));
+        knob.setColor(WHITE);
+        control.setTrackDrawable(track);
+        control.setSwitchMinWidth(dp(50));
+        control.setThumbDrawable(new android.graphics.drawable.InsetDrawable(knob,dp(3)));
+        control.setOnCheckedChangeListener((v,on) -> prefs.edit().putBoolean(key,on).apply());
+        if (java.util.Arrays.asList("glass","progress","redTrack","search","typing","watched","timeIcon",
+                "sound","haptic","timeline").contains(key)) {
+            LinearLayout row = row();
+            row.setMinimumHeight(dp(65));
+            OttEffectIcon sample = new OttEffectIcon(this,key);
+            sample.setOnClickListener(v -> control.performClick());
+            sample.setFocusable(false);
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(68),dp(47));
+            size.rightMargin = dp(13);
+            row.addView(sample,size);
+            row.addView(control,new LinearLayout.LayoutParams(0,-2,1));
+            list.addView(row);
+        } else list.addView(control);
     }
 
     private void select(LinearLayout list,String title,String key,int initial,String... names) {
@@ -397,7 +465,6 @@ public final class MyOttActivity extends Activity {
                     prefs.edit().putInt(key,i).apply();
                     item.setText(title+"    ·    "+names[i]);
                     d.dismiss();
-                    render();
                 }).show());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1,-2);
         lp.topMargin = dp(6);

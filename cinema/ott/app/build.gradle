@@ -5,6 +5,8 @@ android {
     buildFeatures.compose = true
     testBuildType = 'release'
     testOptions.unitTests.includeAndroidResources = true
+    // Keep the full guest activity and the isolated player off each other's Compose clock.
+    testOptions.unitTests.all { forkEvery = 1 }
 }
 kotlin.compilerOptions.freeCompilerArgs.add('-Xbackend-threads=3')
 ksp { arg('room.schemaLocation', layout.buildDirectory.dir('schemas').get().asFile.absolutePath) }

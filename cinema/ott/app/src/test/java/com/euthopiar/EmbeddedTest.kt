@@ -117,9 +117,14 @@ class EmbeddedTest {
             }
             press(R.string.myott_onboarding_enter_app)
             pump(3200)
-            capture("ott-home")
+            // The preference write uses a real I/O dispatcher while Compose runs on
+            // virtual time. Drain the UI queue and wait for the write under CPU load.
             val prefs = com.euthopiar.data.preferences.PreferencesRepository.getInstance(app)
-            assertTrue(runBlocking(Dispatchers.IO) { prefs.firstRunCompleted.first() })
+            fun completed() = runBlocking(Dispatchers.IO) { prefs.firstRunCompleted.first() }
+            var attempts = 0
+            while (!completed() && attempts++ < 30) pump(400)
+            assertTrue("Guest onboarding did not persist", completed())
+            capture("ott-home")
         }
     }
 }

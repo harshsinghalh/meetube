@@ -107,7 +107,7 @@ final class JoiAlbum extends FrameLayout {
             artist.setVisibility(GONE);
             info.setVisibility(GONE);
         }
-        source = new LinearLayout(c);
+        source = new JoiRail(c);
         source.setPadding(dp(2), dp(2), dp(2), dp(2));
         addView(source);
         music = tab("♫ Music", actions::tracks);

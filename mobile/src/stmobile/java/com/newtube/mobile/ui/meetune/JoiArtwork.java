@@ -217,6 +217,7 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
     /** Reveal successive crops through a moving outline. The artwork stays owned by Glide. */
     static final class Detail extends FrameLayout {
         private final JoiStripLoop clip;
+        private final JoiCutIn scene;
         private final int tone;
         private final boolean sound;
         private long lastTap;
@@ -285,6 +286,8 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
             super(c);
             style = Option.RIBBON.value(c);
             effect = Option.EFFECT.value(c);
+            scene = effect < 4 || style == 3 ? null :
+                    new JoiCutIn(effect,style,Option.FRAGMENTS.value(c),Option.PORTRAITS.on(c));
             clip = new JoiStripLoop(this);
             sound = Option.SFX.on(c);
             tone = Option.TONE.value(c);
@@ -293,7 +296,7 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
             setFocusable(true);
             setContentDescription("Open player controls");
             period = new int[]{4500, 2800, 1650}[Option.SPEED.value(c)];
-            motion = Joi.animate(c);
+            motion = Joi.animate(c) && !com.newtube.mobile.cinema.Cinema.conserve(c);
             edge.setColor(0xdfffffff);
             edge.setStyle(Paint.Style.STROKE);
             edge.setStrokeWidth(Math.max(1, Joi.dp(c, 1)));
@@ -301,7 +304,7 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
         }
 
         @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
-            if (w == 0 || h == 0 || effect == 3) return;
+            if (w == 0 || h == 0 || effect == 3 || scene != null) return;
             glow = effect == 2
                 ? new android.graphics.RadialGradient(0, h*.48f, w*.34f,
                     new int[]{0xbaffffff,0x6099eaff,0x40e4aaff,0}, null, android.graphics.Shader.TileMode.CLAMP)
@@ -357,7 +360,18 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
 
         @Override protected void dispatchDraw(Canvas canvas) {
             Bitmap cover = custom == null ? this.cover : custom;
-            if (style == 3) return;
+            if (style == 3 || getWidth() < 1 || getHeight() < 1) return;
+            if (scene != null) {
+                long elapsed = motion ? SystemClock.uptimeMillis() - started + period/8 : period/5;
+                int pass = canvas.save();
+                scene.begin(canvas,cover,customUri != null,getWidth(),getHeight(),elapsed,period,motion);
+                super.dispatchDraw(canvas);
+                scene.finish(canvas,getWidth(),getHeight(),motion);
+                canvas.restoreToCount(pass);
+                if (motion && isShown() && getWindowVisibility() == VISIBLE && hasWindowFocus())
+                    postInvalidateOnAnimation();
+                return;
+            }
             if (cover == null || cover.isRecycled()) {
                 super.dispatchDraw(canvas);
                 return;

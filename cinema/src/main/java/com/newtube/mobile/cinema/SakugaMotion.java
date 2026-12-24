@@ -98,6 +98,23 @@ public final class SakugaMotion extends Animation {
         }
     }
 
+    /** Use the same PRESS and LAND keyframes during a timeline gesture. */
+    static void scrub(android.graphics.Canvas canvas, boolean pressed, long elapsed, float x, float y) {
+        Move move = pressed ? Move.PRESS : Move.LAND;
+        if (elapsed < 0 || elapsed >= move.ms) return;
+        float[] f = move.frames;
+        float t = (float)elapsed / move.ms;
+        int i = 3;
+        while (i < f.length - 3 && t > f[i]) i += 3;
+        float a = (t - f[i - 3]) / (f[i] - f[i - 3]);
+        canvas.scale(f[i-2] + a * (f[i+1] - f[i-2]), f[i-1] + a * (f[i+2] - f[i-1]), x, y);
+    }
+
+    public static void seek(View area, boolean forward, android.content.SharedPreferences options) {
+        if (Cinema.enabled(options, "motion") && options.getBoolean("seek", true) && Cinema.animations(area.getContext()))
+            SakugaLayer.emit(area, "seek", forward ? 1 : -1);
+    }
+
     public static void seek(View area, boolean forward) {
         if (Cinema.motion(area.getContext(), "seek")) SakugaLayer.emit(area, "seek", forward ? 1 : -1);
     }

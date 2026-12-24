@@ -359,7 +359,7 @@ public class JoiAlbumTest {
             cover.eraseColor(0xff3b7dbf);
             Bitmap frame = Bitmap.createBitmap(220,95,Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(frame);
-            for (int effect=0; effect<4; effect++) for (int style=0; style<3; style++) {
+            for (int effect=0; effect<Joi.Option.EFFECT.labels.length; effect++) for (int style=0; style<3; style++) {
                 Joi.Option.EFFECT.set(a,effect);
                 Joi.Option.RIBBON.set(a,style);
                 Joi.Option.SFX.set(a,style%2);
@@ -396,6 +396,67 @@ public class JoiAlbumTest {
             assertNull(ReflectionHelpers.getField(clip,"source"));
             assertEquals("content://media/loop",(String)ReflectionHelpers.getField(strip,"customUri"));
             assertNull(ReflectionHelpers.getField(clip,"player"));
+        }
+    }
+
+    private static void touch(View v, int action, float x, float y) {
+        android.view.MotionEvent event = android.view.MotionEvent.obtain(0,10,action,x,y,0);
+        v.dispatchTouchEvent(event);
+        event.recycle();
+    }
+
+    @Test @Config(sdk={30,34}) public void slidingAcrossTabsCommitsOnceAndCanCancel() {
+        try (var host = Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a = host.get();
+            JoiRail rail = new JoiRail(a);
+            FrameLayout root = new FrameLayout(a);
+            a.setContentView(root);
+            root.addView(rail,new FrameLayout.LayoutParams(180,48));
+            int[] visits = new int[3];
+            for (int i=0; i<3; i++) {
+                int n = i;
+                rail.addView(new JoiButton(a,JoiButton.Icon.HOME,21,()->visits[n]++),
+                        new android.widget.LinearLayout.LayoutParams(60,48));
+            }
+            layout(root,360,720);
+            for (int i=0; i<300; i++) {
+                int pos = i%3;
+                touch(rail,0,30+(pos+1)%3*60,24);
+                touch(rail,2,30+pos*60,24);
+                touch(rail,1,30+pos*60,24);
+                touch(rail,0,30,24);
+                touch(rail,2,150,24);
+                touch(rail,3,150,24);
+                touch(rail,0,30,24);
+                touch(rail,2,150,24);
+                touch(rail,1,220,24);
+            }
+            assertArrayEquals(new int[]{100,100,100},visits);
+        }
+    }
+
+    @Test public void cutInHasDistinctShotsAndRespectsReducedMotion() {
+        try (var host = Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a = host.get();
+            assertEquals(4,Joi.Option.EFFECT.value(a));
+            for (int motion=0;motion<=1;motion++) {
+                Joi.Option.MOTION.set(a,motion);
+                JoiArtwork.Detail strip = new JoiArtwork.Detail(a);
+                layout(strip,276,96);
+                Bitmap image = Bitmap.createBitmap(276,96,Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(image);
+                java.util.Set<Integer> states = new java.util.HashSet<>();
+                for (int i=0; i<80; i++) {
+                    image.eraseColor(0);
+                    strip.draw(canvas);
+                    int hash = 0;
+                    for (int x=20;x<256;x+=5) hash = hash*31+image.getPixel(x,50);
+                    states.add(hash);
+                    org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(89));
+                }
+                if (motion==0) assertEquals(1,states.size());
+                else assertTrue("Expected varied animation, saw "+states.size(),states.size()>50);
+            }
         }
     }
 }

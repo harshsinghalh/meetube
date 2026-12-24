@@ -146,6 +146,12 @@ public class GlowProgressBar extends ProgressBar {
             if (!enabled(context) || radius <= 0f) {
                 return;
             }
+            drawLight(canvas, x, cy, radius, color);
+        }
+
+        /** Draw for a caller that owns a separate effect preference. */
+        public void drawLight(Canvas canvas, float x, float cy, float radius, int color) {
+            if (radius <= 0f) return;
             if (color != mPaint.getColor() || radius != mRadius || mPaint.getShader() == null) {
                 mPaint.setColor(color);
                 mRadius = radius;

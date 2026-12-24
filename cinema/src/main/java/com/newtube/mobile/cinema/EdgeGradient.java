@@ -4,6 +4,12 @@ package com.newtube.mobile.cinema;
 final class EdgeGradient {
     private static final int ZONES = EdgeColours.ZONES;
     static final int STOPS = 2 * ZONES + 1;
+    // A narrow footprint follows details next to the screen. Half-zone samples
+    // are computed from the source rather than duplicated LED rows.
+    private static final double[] FOCUSED = weights(11, 1.48);
+    private static final double[] FOCUSED_BOUNDARY = weights(10, 1.48);
+    private static final double[] WIDE = weights(13, 2.65);
+    private static final double[] WIDE_BOUNDARY = weights(12, 2.65);
     private static final int RADIUS = 5;
     private static final double[] CENTRE = weights(2 * RADIUS + 1, 2);
     private static final double[] BOUNDARY = weights(2 * RADIUS, 2);
@@ -34,8 +40,13 @@ final class EdgeGradient {
     }
 
     static void fill(float[] colours, int side, float[] output, boolean diffuse) {
-        double[] centre = diffuse ? OUTER_CENTRE : CENTRE;
-        double[] boundary = diffuse ? OUTER_BOUNDARY : BOUNDARY;
+        fill(colours,side,output,diffuse,1);
+    }
+
+    static void fill(float[] colours, int side, float[] output, boolean diffuse, int spread) {
+        double[] centre = diffuse ? OUTER_CENTRE : spread == 0 ? FOCUSED : spread == 2 ? WIDE : CENTRE;
+        double[] boundary = diffuse ? OUTER_BOUNDARY :
+                spread == 0 ? FOCUSED_BOUNDARY : spread == 2 ? WIDE_BOUNDARY : BOUNDARY;
         int start = side * ZONES * 3;
         for (int stop = 0; stop < STOPS; stop++) {
             double[] kernel = (stop & 1) == 0 ? boundary : centre;

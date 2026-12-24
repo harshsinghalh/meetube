@@ -36,7 +36,7 @@ final class JoiDock extends LinearLayout {
         tabs = glass(source);
         addView(tabs, new LayoutParams(Math.min(Joi.dp(c, 180),
                 Math.round(getResources().getDisplayMetrics().widthPixels * .51f)), edge));
-        LinearLayout inside = new LinearLayout(c);
+        JoiRail inside = new JoiRail(c);
         int pad = Joi.dp(c, 2);
         inside.setPadding(pad, pad, pad, pad);
         tabs.addView(inside, new FrameLayout.LayoutParams(-1,-1));
@@ -63,8 +63,12 @@ final class JoiDock extends LinearLayout {
     void browse(int tab) {
         left.icon(Icon.EXPLORE);
         menu.icon(Icon.TUNE);
+        select(tab, true);
+    }
+
+    void select(int tab, boolean browsing) {
         active = tab == MeeTuneActivity.SEARCH ? search : tab == MeeTuneActivity.HOME ? home
-                : tab == MeeTuneActivity.EXPLORE ? left : library;
+                : tab == MeeTuneActivity.EXPLORE ? (browsing ? left : null) : library;
     }
 
     @Override protected void onMeasure(int ws, int hs) {

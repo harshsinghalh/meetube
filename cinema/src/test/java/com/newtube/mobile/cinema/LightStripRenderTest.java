@@ -2,6 +2,11 @@ package com.newtube.mobile.cinema;
 
 import android.app.Application;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import java.io.File;
+import java.io.FileOutputStream;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.view.PixelCopy;
@@ -40,6 +45,10 @@ public class LightStripRenderTest {
                 .putBoolean("gradient",gradient).putBoolean("individual_leds",alternating)
                 .putBoolean("right",right).putBoolean("brightness",false)
                 .putBoolean("corners",false).putInt("falloff",falloff).commit();
+        return renderFrame(null, alternating, check);
+    }
+
+    private Bitmap renderFrame(Bitmap frame, boolean alternating, BiConsumer<LightStrip, View> check) {
         try (var host = Robolectric.buildActivity(CinemaPreview.class).create().start().visible()) {
             FrameLayout root = ReflectionHelpers.getField(host.get(),"root");
             View video = ReflectionHelpers.getField(host.get(),"video");
@@ -58,12 +67,43 @@ public class LightStripRenderTest {
                     capture.setPixel(x,y,red ? Color.RED : Color.GREEN);
                 }
             }
+            if (frame != null) {
+                new Canvas(capture).drawBitmap(frame, null, new Rect(0,0,capture.getWidth(),capture.getHeight()),
+                        new Paint(Paint.FILTER_BITMAP_FLAG));
+            }
             strip.onPixelCopyFinished(PixelCopy.SUCCESS);
             Bitmap b = Bitmap.createBitmap(WIDTH,HEIGHT,Bitmap.Config.ARGB_8888);
             strip.draw(new Canvas(b));
             check.accept(strip,video);
             strip.close();
             return b;
+        }
+    }
+
+    @Test public void allSpreadsLeaveTheEntirePictureUntouched() throws Exception {
+        // Optional offline capture using a decoded frame from the bundled side lighting demo.
+        String dir = System.getenv("JOI_CAPTURES");
+        Bitmap frame = dir == null ? null : BitmapFactory.decodeFile(new File(dir,"scene.png").getPath());
+        var prefs = Cinema.prefs(RuntimeEnvironment.getApplication());
+        Bitmap previous = null;
+        for (int mode = 0; mode < 3; mode++) {
+            prefs.edit().putInt("spread",mode).commit();
+            Bitmap output = renderFrame(frame,false,(strip,video) -> {});
+            for (int y=0; y<HEIGHT; y++) {
+                assertEquals(0,output.getPixel(MARGIN,y));
+                assertEquals(0,output.getPixel(WIDTH-MARGIN-1,y));
+            }
+            Bitmap picture = Bitmap.createBitmap(output,MARGIN,0,WIDTH-2*MARGIN,HEIGHT);
+            assertTrue(picture.sameAs(Bitmap.createBitmap(picture.getWidth(),HEIGHT,Bitmap.Config.ARGB_8888)));
+            if (previous != null) assertFalse(previous.sameAs(output));
+            previous = output.copy(Bitmap.Config.ARGB_8888,false);
+            if (frame != null) {
+                new Canvas(output).drawBitmap(frame,null,new Rect(MARGIN,0,WIDTH-MARGIN,HEIGHT),
+                        new Paint(Paint.FILTER_BITMAP_FLAG));
+                try (var stream = new FileOutputStream(new File(dir,"light-"+mode+".png"))) {
+                    assertTrue(output.compress(Bitmap.CompressFormat.PNG,100,stream));
+                }
+            }
         }
     }
 

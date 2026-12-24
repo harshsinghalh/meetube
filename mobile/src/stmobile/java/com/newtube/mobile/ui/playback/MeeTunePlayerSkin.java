@@ -1485,6 +1485,7 @@ public final class MeeTunePlayerSkin {
     @Nullable
     private android.graphics.drawable.Drawable mPendingArt;
     private boolean mArtLeaving;
+    private boolean mResolvedJoiCover;
 
     /** Puts {@code view} at {@code p} at once (see {@link #swing}). */
     private static void place(View view, float p, float dist, float turn) {
@@ -2169,6 +2170,7 @@ public final class MeeTunePlayerSkin {
         }
         if (video.videoId != null && !video.videoId.equals(mVideoId)) {
             mVideoId = video.videoId;
+            mResolvedJoiCover = false;
             mNextArtFetched = false;
             String picked = mJoi == null ? null : Joi.cover(mRoot.getContext(), mVideoId);
             var thumb = images().load(MeeTune.art(video));
@@ -2222,6 +2224,7 @@ public final class MeeTunePlayerSkin {
                 public void onResourceReady(@androidx.annotation.NonNull android.graphics.drawable.Drawable art,
                                             @Nullable com.bumptech.glide.request.transition.Transition<? super android.graphics.drawable.Drawable> t) {
                     if (!android.text.TextUtils.equals(video.videoId, mVideoId)) return;
+                    mResolvedJoiCover = mJoi != null;
                     if (mArtLeaving) mPendingArt = art; // in once the old one is out
                     else showArt(art);
                 }
@@ -4257,12 +4260,15 @@ public final class MeeTunePlayerSkin {
             SWUNG.remove(view);
         }
         mArtLeaving = false;
+        if (mResolvedJoiCover && mPendingArt != null) showArt(mPendingArt);
         mPendingArt = null;
         mDir = 1;
         if (mVideo != null) showNames(mVideo);
         // The card's own picture, until this song's cover loads (it is seldom in yet): it flies, and
         // the page takes its colours.
-        if (cover != null && !cover.isRecycled()) {
+        // Reopening a warm player can arrive after Glide. Never replace the full image
+        // with the tiny thumbnail from the mini-player once the request has completed.
+        if (!mResolvedJoiCover && cover != null && !cover.isRecycled()) {
             showArt(new android.graphics.drawable.BitmapDrawable(mRoot.getResources(),
                     cover.copy(android.graphics.Bitmap.Config.ARGB_8888, false)));
         }
@@ -4286,7 +4292,7 @@ public final class MeeTunePlayerSkin {
         if (mJoi != null) Joi.refresh(mRoot.getContext(), true);
         if (isShown()) return;
         mRoot.setTranslationY(0f);
-        if (mStage != null) { mStage.setAlpha(1f); mJoi.setAlpha(1f); }
+        if (mStage != null) { mStage.updateDestination(); mStage.setAlpha(1f); mJoi.setAlpha(1f); }
         showExtras();
         syncJoi();
         mRoot.setVisibility(View.VISIBLE);
@@ -4318,6 +4324,7 @@ public final class MeeTunePlayerSkin {
     /** Back from the pill: the page that slid away comes back out of blur (any other resume: nothing). */
     void restore() {
         if (mJoi != null && isShown()) Joi.refresh(mRoot.getContext(), true);
+        if (isShown() && mStage != null) mStage.updateDestination();
         if (isShown()) { // back from Customize: its switches show at once
             showExtras();
             mLineRow.setVisibility(lineRowVisibility(mMode));

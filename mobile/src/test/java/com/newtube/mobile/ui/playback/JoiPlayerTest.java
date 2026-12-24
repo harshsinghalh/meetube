@@ -398,4 +398,64 @@ public class JoiPlayerTest {
         assertTrue(line.contains("10.0 ms p95"));
         assertTrue(line.contains("3 missing samples"));
     }
+
+    @Test public void reopeningNeverReplacesLoadedArtWithTheSmallPillBitmap() {
+        try (var host = Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a = host.get();
+            a.setTheme(R.style.Theme_NewTube_Player);
+            FrameLayout parent = new FrameLayout(a);
+            a.setContentView(parent);
+            MeeTunePlayerSkin skin = new MeeTunePlayerSkin(parent,controls);
+            skin.show();
+            layout(parent,405,876);
+            Bitmap cover = Bitmap.createBitmap(640,640,Bitmap.Config.ARGB_8888);
+            Bitmap preview = Bitmap.createBitmap(32,32,Bitmap.Config.ARGB_8888);
+            ReflectionHelpers.callInstanceMethod(skin,"showArt",ReflectionHelpers.ClassParameter.from(
+                    android.graphics.drawable.Drawable.class, new BitmapDrawable(a.getResources(),cover)));
+            ReflectionHelpers.setField(skin,"mResolvedJoiCover",true);
+            android.widget.ImageView art = ReflectionHelpers.getField(skin,"mArt");
+            for (int i=0;i<30;i++) {
+                skin.openFrom(new android.graphics.Rect(4,710,36,742),preview);
+                assertSame(cover,((BitmapDrawable)art.getDrawable()).getBitmap());
+            }
+            skin.hide();
+        }
+    }
+
+    @Test public void renderArtworkAnimation() throws Exception {
+        String target = System.getenv("JOI_FILM");
+        if (target == null) return;
+        try (var host = Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a = host.get();
+            a.setTheme(R.style.Theme_NewTube_Player);
+            FrameLayout parent = new FrameLayout(a);
+            a.setContentView(parent);
+            MeeTunePlayerSkin skin = new MeeTunePlayerSkin(parent,controls);
+            skin.show();
+            View root = ReflectionHelpers.getField(skin,"mRoot");
+            root.animate().cancel();
+            root.setAlpha(1f);
+            layout(parent,404,876);
+            JoiStage stage = ReflectionHelpers.getField(skin,"mStage");
+            var video = new com.liskovsoft.smartyoutubetv2.common.app.models.data.Video();
+            video.title = "After Midnight";
+            video.author = "MeeTune";
+            ReflectionHelpers.callInstanceMethod(skin, "showNames", ReflectionHelpers.ClassParameter.from(
+                    com.liskovsoft.smartyoutubetv2.common.app.models.data.Video.class,video));
+            ReflectionHelpers.callInstanceMethod(skin,"showArt",ReflectionHelpers.ClassParameter.from(
+                    android.graphics.drawable.Drawable.class,stage.fallback(video.title)));
+            Bitmap frame = Bitmap.createBitmap(404,876,Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(frame);
+            for (int n=0;n<224;n++) {
+                stage.update(true,false,34000+40*n,209000,"AAC");
+                layout(parent,404,876);
+                parent.draw(canvas);
+                try (FileOutputStream out = new FileOutputStream(target+"/view"+n+".png")) {
+                    frame.compress(Bitmap.CompressFormat.PNG,100,out);
+                }
+                org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(40));
+            }
+            skin.hide();
+        }
+    }
 }
