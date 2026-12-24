@@ -37,7 +37,11 @@ final class Euthopiar {
     }
 
     static boolean trusted(PackageInfo info) {
-        if (info == null || !ID.equals(info.packageName)) return false;
+        return matches(info,ID,SIGNER);
+    }
+
+    static boolean matches(PackageInfo info, String id, String signer) {
+        if (info == null || !id.equals(info.packageName)) return false;
         Signature[] certs = Build.VERSION.SDK_INT >= 28 && info.signingInfo != null ?
                 info.signingInfo.getApkContentsSigners() : info.signatures;
         if (certs == null || certs.length != 1 || certs[0] == null) return false;
@@ -45,7 +49,7 @@ final class Euthopiar {
             byte[] bytes = MessageDigest.getInstance("SHA-256").digest(certs[0].toByteArray());
             StringBuilder hex = new StringBuilder(64);
             for (byte b : bytes) hex.append(String.format(Locale.ROOT,"%02x",b & 255));
-            return SIGNER.contentEquals(hex);
+            return signer.contentEquals(hex);
         } catch (java.security.NoSuchAlgorithmException e) { return false; }
     }
 
@@ -90,7 +94,7 @@ final class Euthopiar {
         return parse(new JSONObject(json.toString("UTF-8")));
     }
 
-    private static void fetch(String url, OutputStream out, long limit) throws IOException {
+    static void fetch(String url, OutputStream out, long limit) throws IOException {
         HttpsURLConnection connection = (HttpsURLConnection)new URL(url).openConnection();
         connection.setConnectTimeout(12000);
         connection.setReadTimeout(25000);

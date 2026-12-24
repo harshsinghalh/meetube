@@ -27,7 +27,10 @@ public final class Joi {
         MOTION("Animate artwork", "Move static covers and reveal the detail strip.", true),
         SYNC("High refresh rate", "Request the fastest display mode, including 120 Hz, outside Battery Saver.", true),
         EFFECT("Strip effects", 0, "Prism", "Speed lines", "Halo", "Off"),
-        SFX("Strip sound", "Play the system touch sound when tapping the artwork strip.", true),
+        SFX("Strip sound", "Play a short sound when the artwork strip is tapped.", true),
+        TONE("Strip tap sound", 1, "Android touch", "Soft pop", "Bell"),
+        STRIP_LOOP("Strip video", "Loop a selected local video silently inside the artwork strip.", true),
+        TIMING("Panel transitions", 1, "Quick", "Balanced", "Relaxed", "Instant"),
         HOLD("Hold Home", 0, "Home, Library and Search", "Explore"),
         VIDEO("Video covers", "Play a selected album loop silently. Hold a cover to change it.", true),
         TITLE("Album title", "Show the title alongside the artwork detail.", false),
@@ -126,6 +129,12 @@ public final class Joi {
         StringBuilder key = new StringBuilder("|joi");
         for (Option o : Option.values()) key.append(o.value(c));
         return key.append('/').append(MeeTune.prefs(c).getLong("joi_revision", 0)).toString();
+    }
+
+    static final String GLOBAL_STRIP = "@default";
+
+    static String stripKey(Context c, String page) {
+        return page != null && MeeTune.prefs(c).contains("joi_strip:"+page) ? page : GLOBAL_STRIP;
     }
 
     static String page(Context c, String videoId) {

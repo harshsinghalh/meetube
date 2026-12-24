@@ -1249,9 +1249,10 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         String key = (strip ? "joi_strip:" : "joi_cover:") + id;
         String previous = prefs.getString(key, null);
         android.content.SharedPreferences.Editor edit = prefs.edit().putString(key, uri);
-        if (!strip) edit.putBoolean("joi_video:" + id, video);
+        edit.putBoolean((strip ? "joi_strip_video:" : "joi_video:") + id, video);
         edit.putLong("joi_revision", prefs.getLong("joi_revision", 0) + 1).apply();
-        if (previous != null && !prefs.getAll().containsValue(previous)) {
+        if (previous != null && !prefs.getAll().containsValue(previous)
+                && !com.newtube.mobile.ott.MyOttActivity.usesDocument(this,Uri.parse(previous))) {
             try {
                 getContentResolver().releasePersistableUriPermission(Uri.parse(previous), Intent.FLAG_GRANT_READ_URI_PERMISSION);
             } catch (SecurityException ignored) { /* The document provider revoked the previous permission. */ }
@@ -1262,14 +1263,26 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         }
     }
 
+    void chooseDefaultStrip() {
+        new android.app.AlertDialog.Builder(this).setTitle("Default artwork strip")
+                .setItems(new String[]{"Choose a photo or silent video", "Use the current cover"}, (dialog, which) -> {
+                    if (which == 1) storeArtwork(Joi.GLOBAL_STRIP,null,false,true);
+                    else {
+                        mArtworkId = Joi.GLOBAL_STRIP;
+                        mChoosingStrip = true;
+                        mChooseCover.launch(new String[]{"image/*","video/*"});
+                    }
+                }).show();
+    }
+
     private void chooseArtwork(String id) {
         new android.app.AlertDialog.Builder(this).setTitle("Album artwork")
                 .setItems(new String[]{"Choose a photo or silent video loop", "Use the original artwork",
-                        "Choose a separate strip image", "Use the cover for the strip", "Customize Joi"}, (dialog, which) -> {
+                        "Choose a strip photo or silent video", "Use the default strip", "Customize Joi"}, (dialog, which) -> {
                     if (which == 0 || which == 2) {
                         mArtworkId = id;
                         mChoosingStrip = which == 2;
-                        mChooseCover.launch(mChoosingStrip ? new String[]{"image/*"} : new String[]{"image/*", "video/*"});
+                        mChooseCover.launch(new String[]{"image/*", "video/*"});
                     } else if (which == 1 || which == 3) storeArtwork(id, null, false, which == 3);
                     else push(settingsPage(MeeTuneSettings.JOI));
                 }).show();

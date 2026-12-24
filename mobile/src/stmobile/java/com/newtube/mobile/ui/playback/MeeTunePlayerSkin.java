@@ -653,11 +653,13 @@ public final class MeeTunePlayerSkin {
     private void revealJoi(View target, int offset) {
         settleJoi();
         if (!Joi.animate(target.getContext()) || target.getVisibility() != View.VISIBLE) return;
+        int timing = Joi.Option.TIMING.value(target.getContext());
+        if (timing == 3) return;
         mRevealing = target;
         target.animate().cancel();
         target.setAlpha(.6f);
         target.setTranslationY(Joi.dp(target.getContext(),offset));
-        target.animate().translationY(0).alpha(1f).setDuration(215)
+        target.animate().translationY(0).alpha(1f).setDuration(timing == 0 ? 140 : timing == 2 ? 320 : 215)
                 .setInterpolator(com.newtube.mobile.ui.common.Motion.EMPHASIZED_DECELERATE)
                 .withEndAction(() -> mRevealing = null).start();
     }
@@ -3957,6 +3959,7 @@ public final class MeeTunePlayerSkin {
     private void fadeAllBut(float f, float density) {
         float gone = Math.max(0f, 1f - 2.5f * f);
         if (mJoi != null) {
+            settleJoi();
             mJoi.setAlpha(gone);
             mStage.setAlpha(gone);
         }
@@ -4287,7 +4290,8 @@ public final class MeeTunePlayerSkin {
         showExtras();
         syncJoi();
         mRoot.setVisibility(View.VISIBLE);
-        com.newtube.mobile.ui.common.Motion.frostIn(mRoot); // out of blur, as MeeTube's pages come in
+        if (mJoi == null) com.newtube.mobile.ui.common.Motion.frostIn(mRoot);
+        else { mRoot.setAlpha(1); revealJoi(mRoot, 0); }
         mRoot.removeCallbacks(mTick);
         mRoot.post(mTick);
         if (mCanvasClip != null) startCanvas(mCanvasClip);
@@ -4320,7 +4324,8 @@ public final class MeeTunePlayerSkin {
         }
         if (!isShown() || mRoot.getTranslationY() == 0f) return;
         slide(0f);
-        com.newtube.mobile.ui.common.Motion.frostIn(mRoot);
+        if (mJoi == null) com.newtube.mobile.ui.common.Motion.frostIn(mRoot);
+        else { mRoot.setAlpha(1); revealJoi(mRoot, 0); }
     }
 
     private JoiPlaybackCheck mCheck;

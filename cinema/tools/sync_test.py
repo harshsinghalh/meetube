@@ -26,7 +26,11 @@ def check(mode):
         git(fork,'config',f'url.{upstream}.insteadOf','https://github.com/yashoncode/meetube.git')
         (fork/'README.md').write_text('Fork\n')
         (fork/'player').write_text('custom\n')
-        for name in ['cinema/tools/check.py','cinema/tools/sync.sh','cinema/cinema.gradle',
+        for name in ['settings.gradle','build.gradle','cinema/ott/prepare.py',
+                'cinema/ott/app/src/main/AndroidManifest.xml',
+                'cinema/ott/host/com/newtube/mobile/ott/EmbeddedOtt.java',
+                'mobile/src/stmobile/java/com/newtube/mobile/MobileMainApplication.java',
+                'cinema/tools/check.py','cinema/tools/sync.sh','cinema/cinema.gradle',
                 'mobile/build.gradle','mobile/src/stmobile/AndroidManifest.xml','cinema/src/main/res/values/cinema.xml',
                 *['mobile/src/stmobile/java/com/newtube/mobile/'+p+'.java' for p in [
                     'ui/playback/MobilePlaybackActivity','ui/playback/MeeTunePlayerSkin',
@@ -42,6 +46,10 @@ def check(mode):
             (upstream/'addition').write_text('New feature\n')
             if mode == 'conflict':
                 (upstream/'player').write_text('incompatible\n')
+            if mode == 'embedded':
+                path = upstream/'cinema/ott/app/src/main/AndroidManifest.xml'
+                path.parent.mkdir(parents=True)
+                path.write_text('<unexpected/>')
             if mode == 'ott':
                 path = upstream/'cinema/src/main/java/com/newtube/mobile/ott/Unreviewed.java'
                 path.parent.mkdir(parents=True)
@@ -62,5 +70,5 @@ def check(mode):
             assert git(fork,'rev-parse','HEAD^2') == git(upstream,'rev-parse','HEAD')
         print('sync:',mode,'passed')
 (root/'cinema/build').mkdir(exist_ok=True)
-for case in ('unchanged','merge','conflict','protected','ott'):
+for case in ('unchanged','merge','conflict','protected','ott','embedded'):
     check(case)

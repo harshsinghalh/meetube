@@ -13,9 +13,12 @@ adb shell input keyevent 82
 adb install old.apk
 adb install -r new.apk
 adb install -t tests.apk
-adb shell dumpsys package "$app" | grep 'versionCode=10008'
+if [[ $(adb shell getprop ro.build.version.sdk | tr -d '\r') -ge 33 ]]; then
+    adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+fi
+adb shell dumpsys package "$app" | grep 'versionCode=10009'
 adb logcat -c
-timeout 125 adb shell am instrument -w -r "$app.joitest/check.JoiProbe" > results/test.txt 2>&1 || true
+timeout 170 adb shell am instrument -w -r "$app.joitest/check.JoiProbe" > results/test.txt 2>&1 || true
 cat results/test.txt
 adb logcat -d -s JoiCheck:I AndroidRuntime:E | tee results/test.log
 adb exec-out screencap -p > results/final.png

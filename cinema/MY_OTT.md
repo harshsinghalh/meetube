@@ -1,49 +1,43 @@
-# My OTT in MeeTube Lighting
+# My OTT in MeeTube Lighting 1.0.9
 
-Open **My OTT** in the top bar. If the shortcut is hidden, hold the MeeTube logo and choose **My OTT**, or open **Settings → My OTT**. Tapping the logo still opens MeeTune.
+[View the Android test captures from this build](docs/lighting-1.0.9/README.md)
 
-<img src="docs/my-ott-ember.png" alt="My OTT home in Ember with an empty library" width="290"> <img src="docs/my-ott-lagoon.png" alt="Compact Lagoon theme with an example video in progress" width="229">
+Tap **My OTT** in the top bar. The embedded version opens the original Euthopiar 1.9.9 Android interface. Choose **Continue as Guest** and follow the profile, region, appearance and playback setup. You can also reach My OTT from Settings or by holding the MeeTube logo.
 
-Android host-test renders of the actual views, using an empty library and a test entry on the compact screen.
+Hold the **My OTT** shortcut for **Customize**, local videos and the optional standalone companion. You can get to the same controls through the My OTT row inside Euthopiar Settings.
 
-## Euthopiar
+## What runs on the phone
 
-1. On Android 8 or later, tap **Get Euthopiar**. Review the size, confirm the download and follow Android's installer. If prompted, allow installation from this source only if you trust it.
-2. Tap **Open Euthopiar** to use the official companion. Sign in, browse and manage your watchlist there. Euthopiar owns its catalog, plug-ins, accounts and sync.
-3. To send a compatible stream to MeeTube, use **Cast → External players → System App Chooser → My OTT** in Euthopiar. Confirm the host before playback. The name in Android's chooser may include MeeTube Lighting. Return with Back.
-4. In landscape, the side lights fill the gaps when the picture is narrower than the screen. Use **My OTT → Customize** for each side, strength, response, colour, falloff, automatic brightness, scene cuts, diffusion, sampling and sparkle. Turn off **Side lighting** to keep black margins.
+The build compiles the public Euthopiar Compose frontend, navigation, player, local Room database, DataStore settings, downloads and catalog client. The app uses Euthopiar’s public GitHub Pages catalog. Artwork and titles depend on the service, your region and network. The welcome gallery displays the title and year when a poster fails to load. Catalog listings do not include playback rights. Only use sources and media you have permission to access.
 
-The native player accepts HTTP(S) video, HLS and DASH intents. It accepts the user agent, origin and referrer headers only. For DRM, cookies, special authorization or an expired link, use the original player. Live connections, device decoders and Android audio focus can affect playback. MeeTube does not persist these stream addresses or send watch progress back to Euthopiar. It cannot change effects in another app's player.
+The embedded build starts in guest mode. Private Google, Supabase, TMDB, Simkl, Trakt and subtitle credentials are absent. Account sync, private vault services and features that depend on these credentials may be unavailable. This is a public-source integration. Commercial redistribution rights and third-party service terms require separate review.
 
-## Videos on this phone
+The public source runs in a dedicated Android process named `:myott`. The entry activity and both download services are private. No launcher aliases, authentication redirect handlers or installer providers are imported. A separate process isolates the player and startup code but shares the app’s Android UID and permissions. Only enable sources you trust.
 
-Choose **Add video** and pick a video in Android's document picker. Use **All**, **Continue** and **Watched** to find it. Progress is recorded when leaving playback. The options menu restarts a video or removes it from My OTT. Removing a library entry leaves the file on the device. If a file moves, add it again.
+## Video and effects
 
-Choose one of six landscape themes, a compact header, a black background or wind particles in **Customize**. The Sakuga controls cover play, pause, seek, particles and lettering. Motion follows the system animation setting. The high refresh option requests a display mode and does not convert video frame rates. Battery, thermal, device and WebView constraints can limit effects. Resetting appearance preserves your video list.
+- In landscape, play a video in Fit mode with room on the sides. The two margins follow the content independently. Full-width video leaves no room for light.
+- Hold **My OTT** and tap **Customize** to change the lights, motion, seek effects and high refresh preference. These controls apply to the built-in player. Header themes and compact layout apply to the local video screen. Reopen the player after changing settings.
+- For local media, choose **Add video** and select a document. Use **All**, **Continue** and **Watched** to find it later. The document stays on your device.
+- The optional standalone app can still hand a stream to MeeTube using **Cast → External players → System App Chooser → My OTT**. Confirm the host before playback. The receiver does not save third-party URLs or headers.
 
-## Updates and integration checks
+## Updates
 
-Use **Check for updates** to query the [official stable release channel](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest). My OTT requires the official project, a matching asset name and version, an acceptable size and SDK, the package `com.euthopiar` and the pinned release certificate. The checked [v1.9.9 contract](https://github.com/TheARCreactorGUY/Euthopiar/blob/21057f853bbbb8066ae6097751d5c221523ddc63/app/src/main/java/com/euthopiar/ui/player/ExternalPlaybackHelper.kt) uses a certificate whose subject is Android Debug. Its SHA-256 fingerprint is `c6f1c6d87dad2f044c286d4c4e54a62268964838507ce4e20cf46eb75df1d376`. The pin identifies that release's signer. It does not audit third-party code.
+Hold **My OTT** and choose **Customize → Check built-in My OTT updates**. This checks the most recent 30 GitHub releases for a newer Lighting 1.0.x release, including prereleases. You approve the download and Android confirms installation. The package name, signer, version and minimum SDK must match. The built-in code updates with a signed MeeTube Lighting APK. **Check companion updates** is only for the optional independent `com.euthopiar` installation. It checks the stable release channel, package, version and pinned signing certificate before opening Android’s installer. An update to either package cannot replace the other one. The two installations keep separate profiles and settings.
 
-An existing installation must match the certificate and have a lower Android version code. The system installer handles approval and final signature verification. Changes to the signer, filename, version format or external playback contract require review. No updater runs silently. This path cannot install MeeTube updates. Euthopiar can also update independently. The MeeTube Lighting APK needs its own signed upgrade.
+## Reproducing the build
 
-My OTT is part of the Android flavor. Its local preferences are `myott_style` and `myott_library`. No copy of the companion APK or its code is merged into the build. The only public My OTT activity accepts network video intents with a confirmation screen.
-
-Run these checks before merging upstream changes.
+Use the project JDK 21 and SDK setup from [TESTING.md](TESTING.md). The integration is opt-in so the standard builds can run independently.
 
 ```sh
 python3 cinema/tools/check.py
 python3 cinema/tools/sync_test.py
-python3 cinema/tools/check_euthopiar.py
+python3 cinema/ott/prepare.py
 ./gradlew :mobile:testStmobileDebugUnitTest
+./gradlew --max-workers=4 -Dorg.gradle.jvmargs=-Xmx10g -Pkotlin.compiler.execution.strategy=in-process -Plighting -PembeddedOtt -PemulatorAbi -Pksp.incremental=false :ottApp:testReleaseUnitTest :mobile:assembleStmobileRelease
+python3 cinema/ott/verify.py
 ```
 
-The fork's sync script creates a separate merge branch and stops on conflicts, changes to protected paths or missing connections. The existing Cinema workflow uses these checks on pull requests to main when Actions is available. They do not enforce repository branch protection. For the positive certificate fixture, export the DER certificate from the verified upstream APK and set MYOTT_PUBLIC_DER to its path before running tests. No private key is needed for host tests.
+The adapter reads only the pinned [upstream commit](https://github.com/TheARCreactorGUY/Euthopiar/tree/21057f853bbbb8066ae6097751d5c221523ddc63). To build from a local Git mirror, pass `--repo /path/to/Euthopiar`. The extracted sources, bundled upstream libraries and scoped resources stay in the ignored `cinema/build/euthopiar` directory. The adapter does not execute upstream Gradle scripts or read private service keys. Review the pin, native binaries, permissions and source transformations together before changing the revision.
 
-The My OTT compatibility workflow checks the public package identity, launcher, SDK and certificate on feature branch pushes, on manual runs and weekly once the workflow is on the default branch. It never installs or merges a downloaded file. The local checker accepts an APK path as an alternative to checking the latest release with GitHub CLI. A change in an upstream contract needs a human review.
-
-## Lighting 1.0.8 verification
-
-The Android host suite passed 1,112 tests with no skips, including seven My OTT and 20 Joi cases. My OTT coverage includes 500 document updates, six themes across Android 11 and 14, stream input checks, signing and rollback decisions, separate preferences and a reset that preserves the library. The compatibility checker also verified the downloaded Euthopiar 1.9.9 APK. Five local Git sync fixtures passed. The bundled Sakuga effects completed 500 rapid seeks in each of two headless Canvas configurations.
-
-These are host tests. They do not establish hardware frame delivery, playback with a live Euthopiar account or the installation result on a particular phone.
+The sync script merges on a separate branch and stops on protected paths, conflicts or missing integration points. The workflow checks the public source and the companion signer when GitHub Actions is available. The checks do not change GitHub branch protection or merge code automatically.

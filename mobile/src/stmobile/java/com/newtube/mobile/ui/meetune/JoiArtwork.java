@@ -93,11 +93,17 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
-            if (!resumed || !isShown() || !moves || loop != null) return;
+            if (!resumed || !isShown() || !hasWindowFocus() || !moves || loop != null) return;
             frame();
             postOnAnimation(this);
         }
     };
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) sync();
+        else removeCallbacks(tick);
+    }
 
     private void frame() {
         if (image.getDrawable() == null) return;
@@ -209,7 +215,11 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
     }
 
     /** Reveal successive crops through a moving outline. The artwork stays owned by Glide. */
-    static final class Detail extends View {
+    static final class Detail extends FrameLayout {
+        private final JoiStripLoop clip;
+        private final int tone;
+        private final boolean sound;
+        private long lastTap;
         private final Path shape = new Path();
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -236,7 +246,11 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
                 };
 
         void custom(String id) {
-            String uri = id == null || style == 3 ? null : MeeTune.prefs(getContext()).getString("joi_strip:" + id, null);
+            String key = Joi.stripKey(getContext(),id);
+            String uri = style == 3 ? null : MeeTune.prefs(getContext()).getString("joi_strip:" + key,null);
+            boolean loop = uri != null && uri.startsWith("content://") && motion && Option.STRIP_LOOP.on(getContext())
+                    && MeeTune.prefs(getContext()).getBoolean("joi_strip_video:" + key,false);
+            clip.source(loop ? uri : null);
             if (android.text.TextUtils.equals(customUri, uri)) return;
             if (customUri != null) Glide.with(getContext().getApplicationContext()).clear(target);
             customUri = uri;
@@ -250,8 +264,19 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
             }
         }
 
-        @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); loadStrip(); }
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            clip.attach();
+            loadStrip();
+        }
+
+        @Override public void onVisibilityAggregated(boolean visible) {
+            super.onVisibilityAggregated(visible);
+            if (clip != null) clip.visible(visible);
+            if (visible) invalidate();
+        }
         @Override protected void onDetachedFromWindow() {
+            clip.detach();
             if (customUri != null) Glide.with(getContext().getApplicationContext()).clear(target);
             super.onDetachedFromWindow();
         }
@@ -260,7 +285,11 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
             super(c);
             style = Option.RIBBON.value(c);
             effect = Option.EFFECT.value(c);
-            setSoundEffectsEnabled(Option.SFX.on(c));
+            clip = new JoiStripLoop(this);
+            sound = Option.SFX.on(c);
+            tone = Option.TONE.value(c);
+            setSoundEffectsEnabled(sound);
+            setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
             setFocusable(true);
             setContentDescription("Open player controls");
             period = new int[]{4500, 2800, 1650}[Option.SPEED.value(c)];
@@ -310,9 +339,29 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
 
         void bitmap(Bitmap b) { cover = b; invalidate(); }
 
-        @Override protected void onDraw(Canvas canvas) {
+        @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e) { return true; }
+
+        @Override public boolean performClick() {
+            if (!sound || tone == 0) return super.performClick();
+            long now = SystemClock.uptimeMillis();
+            if (lastTap == 0 || now-lastTap >= 160) {
+                lastTap = now;
+                com.newtube.mobile.ui.common.RefreshFeedback.sound(getContext(),tone == 1
+                        ? com.liskovsoft.smartyoutubetv2.tv.R.raw.refresh_pop
+                        : com.liskovsoft.smartyoutubetv2.tv.R.raw.bell_ding,.34f);
+            }
+            setSoundEffectsEnabled(false);
+            try { return super.performClick(); }
+            finally { setSoundEffectsEnabled(true); }
+        }
+
+        @Override protected void dispatchDraw(Canvas canvas) {
             Bitmap cover = custom == null ? this.cover : custom;
-            if (cover == null || cover.isRecycled() || style == 3) return;
+            if (style == 3) return;
+            if (cover == null || cover.isRecycled()) {
+                super.dispatchDraw(canvas);
+                return;
+            }
             int w = getWidth(), h = getHeight();
             long time = motion ? SystemClock.uptimeMillis() - started : period / 2;
             float phase = (time % period) / (float) period;
@@ -349,6 +398,7 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
             box.set(left, top, left + scale*cover.getWidth(), top + scale*cover.getHeight());
             canvas.drawBitmap(cover, null, box, paint);
             if (style != 1) {
+                canvas.save();
                 float cut = w*(.52f + .25f*phase);
                 shape.rewind();
                 shape.moveTo(cut, h); shape.lineTo(cut+h*.54f, 0);
@@ -357,7 +407,9 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
                 canvas.clipPath(shape);
                 box.offset(-w*.1f, h*.06f);
                 canvas.drawBitmap(cover, null, box, paint);
+                canvas.restore();
             }
+            super.dispatchDraw(canvas);
             overlay(canvas, w, h, phase);
             canvas.restore();
             if (style != 1) {

@@ -62,3 +62,25 @@ for src in ott.glob('*.java'):
     for forbidden in ['MeeTune.prefs(', 'Cinema.prefs(', 'DexClassLoader', 'setComponentEnabledSetting(']:
         require(forbidden not in source, f'Review possible cross-feature changes in {src}')
 print('My OTT, MeeTune and Lighting connections checked.')
+
+# The host and public app must have different startup paths. No upstream launcher,
+# exported activity, provider, or second APK installer may be merged into the host.
+contains('settings.gradle', "include ':ottApp', ':ottCore'", "containsKey('embeddedOtt')")
+contains('build.gradle', 'compose-compiler-gradle-plugin', 'symbol-processing-gradle-plugin')
+contains('cinema/cinema.gradle', "stmobileImplementation project(':ottApp')", "hasProperty('embeddedOtt')")
+contains(ui/'MobileMainApplication.java', 'inProcess(":myott")', 'setDataDirectorySuffix("myott")')
+contains(ott/'MyOttActivity.java', 'setClassName(context,"com.euthopiar.MainActivity")')
+contains('cinema/ott/host/com/newtube/mobile/ott/EmbeddedOtt.java', 'runtime.startInHost(app)',
+         'LightStrip.attach(', 'SakugaLayer.close(', 'player.removeListener(this)')
+contains('cinema/ott/prepare.py', '21057f853bbbb8066ae6097751d5c221523ddc63', 'My OTT updates with MeeTube Lighting.')
+embedded = xml.parse('cinema/ott/app/src/main/AndroidManifest.xml').find('application')
+require(not embedded.attrib, 'Embedded app must not override host Application or theme')
+expected = {'com.euthopiar.MainActivity', 'com.euthopiar.download.EuthopiarDownloadService',
+            'com.euthopiar.download.EuthopiarDownloadJobService'}
+require({item.get(android+'name') for item in embedded} == expected, 'Review My OTT component changes')
+for item in embedded:
+    require(item.get(android+'process') == ':myott' and item.get(android+'exported') == 'false',
+            'My OTT component is no longer process-scoped and private')
+    require(item.tag in ('activity','service') and not item.findall('.//data'),
+            'Review possible My OTT intent collisions')
+print('Embedded source, process boundaries and playback wiring checked.')

@@ -106,6 +106,38 @@ public final class JoiProbe extends Instrumentation {
         } finally { frame.recycle(); }
     }
 
+    private void openOtt(Activity source) throws Exception {
+        // Launch through the same router as a tap. A separate process has its own view tree.
+        var launch = source.getClassLoader().loadClass("com.newtube.mobile.ott.MyOttActivity")
+                .getMethod("open",Context.class);
+        runOnMainSync(() -> {
+            try { launch.invoke(null,source); }
+            catch (Exception e) { throw new AssertionError(e); }
+        });
+        for (int attempt = 0; attempt < 80; attempt++) {
+            SystemClock.sleep(400);
+            var root = getUiAutomation().getRootInActiveWindow();
+            if (root == null || !APP.contentEquals(root.getPackageName())) continue;
+            var found = root.findAccessibilityNodeInfosByText("Continue as Guest");
+            if (found.isEmpty()) continue;
+            var button = found.get(0);
+            while (button != null && !button.isClickable()) button = button.getParent();
+            if (button == null) continue;
+            SystemClock.sleep(1200);
+            capture("ott-welcome");
+            if (!button.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
+                throw new AssertionError("Guest action failed");
+            SystemClock.sleep(2000);
+            capture("ott-profile");
+            var next = getUiAutomation().getRootInActiveWindow();
+            if (next == null || !APP.contentEquals(next.getPackageName())
+                    || !next.findAccessibilityNodeInfosByText("Continue as Guest").isEmpty())
+                throw new AssertionError("Guest action did not navigate");
+            return;
+        }
+        throw new AssertionError("Embedded My OTT did not open");
+    }
+
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
@@ -147,6 +179,7 @@ public final class JoiProbe extends Instrumentation {
             capture("restored");
             tap(player,"Back");
             capture("mini");
+            openOtt(music);
             result.putString("outcome","PASS Joi playback " + pos[0]);
         } catch (Throwable t) {
             Log.e(TAG,"Joi instrumentation failed",t);

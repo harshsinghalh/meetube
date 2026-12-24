@@ -29,6 +29,10 @@ final class BrowseTopBar {
         mOtt = activity.findViewById(R.id.myott_shortcut);
         com.newtube.mobile.ui.common.Glass.blur(mOtt, activity.findViewById(R.id.mobile_blur_target));
         mOtt.setOnClickListener(v -> com.newtube.mobile.ott.MyOttActivity.open(activity));
+        mOtt.setOnLongClickListener(v -> {
+            com.newtube.mobile.ott.MyOttActivity.tools(activity);
+            return true;
+        });
         ((View)mOtt.getParent()).addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> fitOtt());
         syncMark(activity);
         mBack.setOnClickListener(v -> onBack.run());

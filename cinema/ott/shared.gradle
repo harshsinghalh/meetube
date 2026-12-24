@@ -1,0 +1,32 @@
+apply plugin: 'com.android.library'
+apply plugin: 'org.jetbrains.kotlin.plugin.serialization'
+
+def ui = project.name == 'ottApp'
+def sources = rootProject.file('cinema/build/euthopiar')
+if (!new File(sources, 'app/src/main/java').isDirectory()) {
+    throw new GradleException('Run python3 cinema/ott/prepare.py before using -PembeddedOtt')
+}
+def folder = new File(sources, (ui ? 'app' : 'core') + '/src/main')
+android {
+    namespace = ui ? 'com.euthopiar' : 'com.euthopiar.core'
+    compileSdk = 37
+    defaultConfig.minSdk = 26
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildFeatures.buildConfig = true
+    sourceSets.main {
+        kotlin.srcDir new File(folder, 'java')
+        res.srcDir new File(folder, 'res')
+        assets.srcDir new File(folder, 'assets')
+        jniLibs.srcDir new File(folder, 'jniLibs')
+    }
+}
+kotlin.compilerOptions.freeCompilerArgs.addAll('-Xskip-metadata-version-check', '-nowarn')
+dependencies {
+    compileOnly files(new File(sources, 'core/libs/lib-nuvio-engine-android-0.1.6.aar'))
+    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+    implementation 'com.squareup.okhttp3:okhttp:5.4.0'
+}

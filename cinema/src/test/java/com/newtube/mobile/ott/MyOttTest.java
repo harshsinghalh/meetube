@@ -26,6 +26,39 @@ import static org.junit.Assert.*;
 @ConscryptMode(ConscryptMode.Mode.OFF)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class MyOttTest {
+    @Test public void builtInUpdatesCannotFollowOtherChannelsOrDowngrade() throws Exception {
+        JSONArray releases = new JSONArray();
+        for (String tag : new String[]{"v1.9.9","lighting-1.0.12-1/forged","lighting-apk-1.0.12-1",
+                "lighting-1.0.8-1","lighting-1.0.11-1","lighting-1.0.10-1"}) {
+            releases.put(new JSONObject().put("tag_name",tag).put("draft",false).put("url","https://example.org/"));
+        }
+        releases.put(new JSONObject().put("tag_name","lighting-1.0.13-1").put("draft",true));
+        LightingRelease update = LightingRelease.newer(releases,10009);
+        assertEquals("1.0.11",update.version);
+        assertEquals("https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.11-1/MeeTube-Lighting-1.0.11.apk",update.url);
+        assertNull(LightingRelease.newer(releases,10011));
+        assertFalse(update.accepts(new PackageInfo(),new PackageInfo()));
+        String path = System.getenv("LIGHTING_PUBLIC_DER");
+        if (path == null) return;
+        Signature cert = new Signature(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(path)));
+        PackageInfo current = new PackageInfo(), candidate = new PackageInfo();
+        current.signatures = candidate.signatures = new Signature[]{cert};
+        current.packageName = candidate.packageName = LightingRelease.PACKAGE;
+        current.setLongVersionCode(10009);
+        candidate.setLongVersionCode(10011);
+        candidate.versionName = "1.0.11 Lighting";
+        candidate.applicationInfo = new android.content.pm.ApplicationInfo();
+        assertTrue(update.accepts(current,candidate));
+        candidate.setLongVersionCode(10009);
+        assertFalse(update.accepts(current,candidate));
+        candidate.setLongVersionCode(10011);
+        candidate.packageName = Euthopiar.ID;
+        assertFalse(update.accepts(current,candidate));
+        candidate.packageName = LightingRelease.PACKAGE;
+        candidate.signatures = new Signature[]{new Signature(new byte[]{12,13})};
+        assertFalse(update.accepts(current,candidate));
+    }
+
     @Test public void stableContractRejectsCrossProjectOrUnboundedDownloads() throws Exception {
         JSONObject asset = new JSONObject().put("size",33359688).put("browser_download_url",
                 "https://github.com/TheARCreactorGUY/Euthopiar/releases/download/v1.9.9/Euthopiar-v1.9.9.apk");

@@ -1,0 +1,21 @@
+apply from: '../shared.gradle'
+
+android.defaultConfig {
+    for (key in ['SUBDL_API_KEY', 'TRAKT_CLIENT_ID', 'TRAKT_CLIENT_SECRET', 'SIMKL_CLIENT_ID',
+                 'TMDB_API_KEY', 'FREEKZ_KEY_TOKEN', 'SUPABASE_URL', 'SUPABASE_ANON_KEY',
+                 'GOOGLE_WEB_CLIENT_ID', 'GIFT_RECEIPT_PUBLIC_KEY', 'GIFT_WORKER_BASE_URL']) {
+        buildConfigField 'String', key, '""'
+    }
+    buildConfigField 'String', 'STATIC_CATALOG_BASE_URL', '"https://thearcreactorguy.github.io/Euthopiar-Catalogs"'
+    buildConfigField 'boolean', 'IS_SIDELOAD_BUILD', 'false'
+}
+dependencies {
+    api files('../../build/euthopiar/core/libs/quickjs-kt.jar')
+    implementation 'com.squareup.okhttp3:logging-interceptor:5.4.0'
+    implementation 'org.jsoup:jsoup:1.18.3'
+    implementation 'com.fasterxml.jackson.module:jackson-module-kotlin:2.16.1'
+    implementation 'com.google.android.material:material:1.12.0'
+    implementation 'com.dylibso.chicory:runtime:1.0.0'
+    compileOnly 'androidx.compose.runtime:runtime:1.10.3'
+    testImplementation 'junit:junit:4.13.2'
+}

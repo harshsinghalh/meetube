@@ -41,12 +41,40 @@ public final class MyOttActivity extends Activity {
     private PackageInfo installed;
     private boolean verified;
 
+    public static boolean usesDocument(Context context,Uri uri) {
+        return new OttStore(context).find(uri) != null;
+    }
+
     public static boolean shortcut(Context context) {
         return new OttStore(context).settings.getBoolean("shortcut",true);
     }
 
+    static final String STYLES = "myott.styles";
+
+    // Pass only display options. Android does not synchronize SharedPreferences across processes.
+    private static Intent styled(Context context, Intent intent) {
+        Bundle options = new Bundle();
+        new OttStore(context).settings.getAll().forEach((name,value) -> {
+            if (value instanceof Integer) options.putInt(name,(Integer)value);
+            if (value instanceof Boolean) options.putBoolean(name,(Boolean)value);
+        });
+        return intent.putExtra(STYLES,options);
+    }
+
     public static void open(Context context) {
+        Intent embedded = new Intent().setClassName(context,"com.euthopiar.MainActivity");
+        if (embedded.resolveActivityInfo(context.getPackageManager(),0) != null) {
+            context.startActivity(styled(context,embedded));
+        } else tools(context);
+    }
+
+    public static void tools(Context context) {
         context.startActivity(new Intent(context,MyOttActivity.class));
+    }
+
+    @Override public void finish() {
+        setResult(RESULT_OK,styled(this,new Intent()));
+        super.finish();
     }
 
     @Override protected void onCreate(Bundle state) {
@@ -70,7 +98,8 @@ public final class MyOttActivity extends Activity {
         work.execute(() -> {
             File[] old = new File(getCacheDir(),"myott").listFiles();
             if (old != null) for (File file : old)
-                if (file.getName().startsWith("euthopiar-") && file.lastModified() < System.currentTimeMillis()-86400000L)
+                if ((file.getName().startsWith("euthopiar-") || file.getName().startsWith("lighting-"))
+                        && file.lastModified() < System.currentTimeMillis()-86400000L)
                     file.delete();
         });
     }
@@ -181,7 +210,7 @@ public final class MyOttActivity extends Activity {
         TextView brand = label("Euthopiar",34,WHITE,true);
         brand.setLetterSpacing(-.04f);
         intro.addView(brand);
-        TextView version = label(installed == null ? "Companion app" : verified ?
+        TextView version = label(installed == null ? "Optional standalone app" : verified ?
                 "Connected   ·   v"+installed.versionName : "Unrecognized signature",13,WHITE,false);
         version.setPadding(0,dp(4),0,dp(18));
         intro.addView(version);
@@ -191,7 +220,7 @@ public final class MyOttActivity extends Activity {
 
         TextView help = button("How to play with side lighting   ↗",false,this::guide);
         add(help,10);
-        TextView update = label(busy ? status : "Check for updates",14,accent,true);
+        TextView update = label(busy ? status : "Check companion updates",14,accent,true);
         update.setGravity(Gravity.CENTER);
         update.setMinHeight(dp(48));
         if (!busy) action(update,() -> check(false));
@@ -307,6 +336,12 @@ public final class MyOttActivity extends Activity {
         scroll.addView(list);
         AlertDialog dialog = new AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
                 .setTitle("Customize My OTT").setView(scroll).setPositiveButton("Done",null).create();
+        if (LightingRelease.PACKAGE.equals(getPackageName())) {
+            list.addView(button("Check built-in My OTT updates",false,() -> {
+                dialog.dismiss();
+                lighting(null);
+            }));
+        }
         select(list,"Theme","theme",0,SakugaView.NAMES);
         toggle(list,"My OTT in MeeTube top bar","shortcut",true);
         toggle(list,"Pure black background","black",false);
@@ -371,7 +406,7 @@ public final class MyOttActivity extends Activity {
 
     private void guide() {
         new AlertDialog.Builder(this).setTitle("Watch in My OTT")
-                .setMessage("In Euthopiar, open the Cast menu during playback. Under external players, choose System App Chooser, then My OTT. Confirm the source.\n\nRotate to landscape. Light appears in the left and right margins when the video is narrower than the screen. Adjust it in Customize.\n\nYou can also add a video directly from this device.")
+                .setMessage("In the built-in player, side lighting appears automatically in landscape when there is space beside the video. Use Customize to adjust either side.\n\nIn standalone Euthopiar, open the Cast menu during playback. Under external players, choose System App Chooser, then My OTT. Confirm the source.\n\nRotate to landscape. Light appears in the left and right margins when the video is narrower than the screen. Adjust it in Customize.\n\nYou can also add a video directly from this device.")
                 .setPositiveButton("Got it",null).show();
     }
 
@@ -388,6 +423,37 @@ public final class MyOttActivity extends Activity {
                     try { startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(Euthopiar.SITE))); }
                     catch (RuntimeException unavailable) { toast("No browser available"); }
                 }).show();
+    }
+
+    private void lighting(LightingRelease requested) {
+        if (busy) return;
+        busy = true;
+        status = requested == null ? "Checking Lighting…" : "Verifying Lighting update…";
+        render();
+        work.execute(() -> {
+            try {
+                if (requested == null) {
+                    LightingRelease next = LightingRelease.check(getApplicationContext());
+                    complete(() -> {
+                        if (next == null) { toast("No newer Lighting release found"); return; }
+                        new AlertDialog.Builder(this).setTitle("Update MeeTube Lighting to "+next.version+"?")
+                                .setMessage("This downloads a signed build from harshsinghalh/meetube. It updates MeeTube, MeeTune and built-in My OTT together. Lighting releases may be prereleases.")
+                                .setPositiveButton("Download",(d,i) -> lighting(next))
+                                .setNegativeButton(android.R.string.cancel,null).show();
+                    });
+                } else {
+                    File apk = requested.download(getApplicationContext());
+                    complete(() -> {
+                        try { Euthopiar.install(this,apk); }
+                        catch (RuntimeException failure) { toast("Android package installer unavailable"); }
+                    });
+                }
+            } catch (SecurityException failure) {
+                complete(() -> toast("Blocked an incompatible or incorrectly signed Lighting update"));
+            } catch (Exception failure) {
+                complete(() -> toast("Lighting update unavailable. Try again later."));
+            }
+        });
     }
 
     private void check(boolean opening) {

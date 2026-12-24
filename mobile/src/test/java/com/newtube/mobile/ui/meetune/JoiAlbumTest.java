@@ -377,4 +377,25 @@ public class JoiAlbumTest {
             cover.recycle();
         }
     }
+
+    @Test public void perAlbumClipOverridesDefaultAndNeverLeaksIntoOtherTracks() {
+        try (var host = Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a = host.get();
+            MeeTune.prefs(a).edit().putString("joi_strip:@default","content://media/loop")
+                    .putBoolean("joi_strip_video:@default",true).putString("joi_strip:record","content://media/still").commit();
+            JoiArtwork.Detail strip = new JoiArtwork.Detail(a);
+            JoiStripLoop clip = ReflectionHelpers.getField(strip,"clip");
+            for (int i=0; i<60; i++) {
+                strip.custom("other");
+                assertEquals("content://media/loop",(String)ReflectionHelpers.getField(clip,"source"));
+                strip.custom("record");
+                assertNull(ReflectionHelpers.getField(clip,"source"));
+            }
+            Joi.Option.STRIP_LOOP.set(a,0);
+            strip.custom(null);
+            assertNull(ReflectionHelpers.getField(clip,"source"));
+            assertEquals("content://media/loop",(String)ReflectionHelpers.getField(strip,"customUri"));
+            assertNull(ReflectionHelpers.getField(clip,"player"));
+        }
+    }
 }

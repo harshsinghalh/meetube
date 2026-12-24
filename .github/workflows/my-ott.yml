@@ -7,17 +7,18 @@ on:
     branches: ['meetune/**']
   pull_request:
     branches: [main]
-    paths: ['cinema/**', 'mobile/src/stmobile/**', '.github/workflows/my-ott.yml']
+    paths: ['settings.gradle', 'build.gradle', 'cinema/**', 'mobile/src/stmobile/**', '.github/workflows/my-ott.yml']
 permissions:
   contents: read
 jobs:
   integration:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
           persist-credentials: false
+          submodules: recursive
       - name: Check integration and protected merge cases
         run: |
           python3 cinema/tools/check.py
@@ -31,3 +32,16 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
           fi
           python3 cinema/tools/check_euthopiar.py
+      - name: Set up Java for the public source build
+        uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile and test the pinned integration
+        run: |
+          if [[ ! -f "$ANDROID_HOME/platforms/android-37.0/android.jar" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"
+          fi
+          python3 cinema/ott/prepare.py
+          ./gradlew --max-workers=2 -Dorg.gradle.jvmargs=-Xmx7g -Pkotlin.compiler.execution.strategy=in-process -Plighting -PembeddedOtt -PemulatorAbi -Pksp.incremental=false :ottApp:testReleaseUnitTest :mobile:assembleStmobileRelease
+          python3 cinema/ott/verify.py

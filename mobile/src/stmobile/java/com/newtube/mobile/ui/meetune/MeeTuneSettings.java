@@ -1025,6 +1025,11 @@ final class MeeTuneSettings {
      * with what it holds under its name.
      */
     private void joi() {
+        if (mActivity instanceof MeeTuneActivity) {
+            row(card(), R.drawable.ic_meetune_video, "Default artwork strip",
+                    "Choose a photo or silent video for songs without a custom strip.",
+                    null, true, v -> ((MeeTuneActivity)mActivity).chooseDefaultStrip());
+        }
         row(card(), R.drawable.ic_meetune_appearance, "Artwork presets",
                 "Start songs on the artwork screen with a matching colour, strip and dock.",
                 null, true, v -> choose("Artwork presets", new String[]{"Ocean · Shards", "Lemon · Panorama",

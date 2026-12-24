@@ -1,6 +1,6 @@
 # Joi in MeeTune
 
-[Download MeeTube Lighting 1.0.8](https://github.com/harshsinghalh/meetube/raw/refs/tags/lighting-apk-1.0.8-1/MeeTube-Lighting-1.0.8.apk) · [Alternate download](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.8-1/MeeTube-Lighting-1.0.8.apk) · [SHA-256](https://github.com/harshsinghalh/meetube/blob/lighting-apk-1.0.8-1/SHA256SUMS)
+[Download MeeTube Lighting 1.0.9](https://github.com/harshsinghalh/meetube/raw/refs/tags/lighting-apk-1.0.9-1/MeeTube-Lighting-1.0.9.apk) · [Alternate download](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.9-1/MeeTube-Lighting-1.0.9.apk) · [SHA-256](https://github.com/harshsinghalh/meetube/blob/lighting-apk-1.0.9-1/SHA256SUMS)
 
 Install over **MeeTube Lighting** to keep your settings and phone playlists. Android treats MeeTube Cinema as a separate app. Lighting itself updates by installing a signed APK. [My OTT](MY_OTT.md) has a separate Euthopiar companion updater.
 
@@ -18,7 +18,7 @@ Choosing a new song from a list opens your preferred starting screen. Track adva
 
 Open **MeeTune → Settings → Customizations → Joi**, use the sliders button in the floating navigation or open **Customize Joi** from the player's menu. Choose one of five artwork presets or mix your own settings. A preset changes the starting layout, colours, strip and controls. It preserves custom files, text size, contrast and motion preferences.
 
-**If you still see the classic player**, check Android App info for **MeeTube Lighting 1.0.8**. In the player's menu choose **Player appearance → Open songs in → Joi artwork**. This also re-enables Joi if you switched it off earlier. Alternatively, enable **Joi interface** and **Now Playing** in Joi settings and choose **Open songs in → Artwork and mini-player**. Start a song from a list in portrait.
+**If you still see the classic player**, check Android App info for **MeeTube Lighting 1.0.9**. In the player's menu choose **Player appearance → Open songs in → Joi artwork**. This also re-enables Joi if you switched it off earlier. Alternatively, enable **Joi interface** and **Now Playing** in Joi settings and choose **Open songs in → Artwork and mini-player**. Start a song from a list in portrait.
 
 | Area | Choices |
 | --- | --- |
@@ -28,7 +28,7 @@ Open **MeeTune → Settings → Customizations → Joi**, use the sliders button
 | Lyrics | Size, typeface including pixel lettering, space between lines |
 | Appearance | Interface typeface, automatic or fixed colours, glass opacity, high contrast and haptics |
 
-Hold an album or playlist cover to choose a photo, silent video loop or separate strip image with the Android document picker. Restore the cover and strip individually from the same menu. **Reset Joi settings** preserves these files and other MeeTune settings. Switch off **Joi interface** to restore the original layout.
+Hold an album or playlist cover to choose a photo, silent video loop or separate strip photo or silent video with the Android document picker. Choose a default for every song in Joi settings. An album override takes priority. Restore the cover and strip individually from the same menu. **Reset Joi settings** preserves these files and other MeeTune settings. Switch off **Joi interface** to restore the original layout.
 
 The album star pins a page on the phone. The song star uses the existing favourite action. The plus button opens the playlist picker. A check on the song means it belongs to a phone playlist. The button still opens the picker. Remote playlist membership is not inferred.
 
@@ -36,7 +36,7 @@ Playback uses the current track, actual audio format, available lyrics and exist
 
 ## Smoothness on your phone
 
-Use **MeeTune → Settings → Customizations → Joi** to change the strip effect (Prism, Speed lines, Halo or Off), system touch sound, motion and high refresh request. The animated artwork uses the display clock. A compatible screen can refresh at 120 Hz. Actual frame delivery depends on the device and its power mode.
+Use **MeeTune → Settings → Customizations → Joi** to change the strip effect (Prism, Speed lines, Halo or Off), strip sound (Android touch, Soft pop, Bell or off), motion, panel transitions (Quick, Balanced, Relaxed or Instant) and high refresh request. The animated artwork uses the display clock. A compatible screen can refresh at 120 Hz. Actual frame delivery depends on the device and its power mode.
 
 Start a track in portrait. Choose **More options → Check Joi smoothness → Start** from the artwork or controls screen. Leave the phone untouched for about 22 seconds. The app samples six seconds of artwork and then switches among the real panels 15 times. A tap cancels. Use **Copy report** to share the result if desired. The report counts Android window frame callbacks, time to render 95% of measured frames, missing callback samples and, on Android 12 or later, missed deadlines when available. It does not measure physical screen presentation. No song titles or account details are captured.
 
@@ -46,13 +46,14 @@ Run from the repository root with JDK 21 and the Android SDK configured as descr
 
 ```sh
 ./gradlew :mobile:testStmobileDebugUnitTest
-./gradlew -Plighting -PemulatorAbi :mobile:assembleStmobileRelease
+python3 cinema/ott/prepare.py
+./gradlew -Plighting -PembeddedOtt -PemulatorAbi -Pksp.incremental=false :ottApp:testReleaseUnitTest :mobile:assembleStmobileRelease
 ```
 
-The universal release includes ARM64, ARMv7 and x86-64. Sign with the original Lighting certificate to install over an earlier Lighting build. Keep the keystore outside the repository.
+The signed download supports ARM64, ARMv7 and x86-64 on Android 8 or newer. Sign with the original Lighting certificate to install over an earlier Lighting build. Keep the keystore outside the repository.
 
 The selection test calls the real MeeTune list handler with local songs from each tab and a phone playlist, intercepting playback at the presenter boundary. The transition test opens and closes the lyrics or queue screen 100 times on a high-density phone layout. The landscape test checks the control position on the first layout pass.
 
 The Robolectric tests use Android native graphics and a controlled playback clock. They cover the artwork screen with and without an album, the landscape player, timed lyric seeking, the queue, the floating dock, playlist membership, classic mode and presets. Stress cases include 10,000 palette samples, 1,000 opening-screen layouts across API 30 and 34, 500 transport layouts, 280 album layouts and 100 phone-playlist layout changes. These checks do not exercise physical audio hardware or a streaming account.
 
-For a separate installed-app check, run `bash cinema/tools/joi-check/build.sh /path/to/empty-folder` with FFmpeg and Android build-tools 36 installed. Sign `tests-unsigned.apk` with the app certificate. On a disposable API 30 or 34 emulator, run [run.sh](tools/joi-check/run.sh) from a folder containing `old.apk` (Lighting 1.0.7), `new.apk` (1.0.8) and `tests.apk`. The check changes the emulator display settings, installs the upgrade, adds a temporary offline playlist, verifies the audio clock and exercises the artwork, play, pause, lyrics, queue and minimization controls. It saves screenshots in `results` and requires an empty library.
+For a separate installed-app check, run `bash cinema/tools/joi-check/build.sh /path/to/empty-folder` with FFmpeg and Android build-tools 36 installed. Sign `tests-unsigned.apk` with the app certificate. On a disposable API 30 or 34 emulator, run [run.sh](tools/joi-check/run.sh) from a folder containing `old.apk` (Lighting 1.0.7), `new.apk` (1.0.9) and `tests.apk`. The check changes the emulator display settings, installs the upgrade, adds a temporary offline playlist, verifies the audio clock and exercises the artwork, play, pause, lyrics, queue and minimization controls. It saves screenshots in `results` and requires an empty library.

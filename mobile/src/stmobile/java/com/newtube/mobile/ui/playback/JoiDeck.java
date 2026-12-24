@@ -234,7 +234,18 @@ final class JoiDeck extends FrameLayout {
         playState();
     }
 
+    private long elapsedSecond = -1, remainingSecond = -1;
+    private boolean lastTotal, lastLive;
+
     private void times(long time) {
+        long elapsedNow = Math.max(0,time/1000);
+        long restNow = duration <= 0 ? -1 : Math.max(0,(total ? duration : duration-time)/1000);
+        if (elapsedNow == elapsedSecond && restNow == remainingSecond
+                && lastTotal == total && lastLive == controls.live()) return;
+        elapsedSecond = elapsedNow;
+        remainingSecond = restNow;
+        lastTotal = total;
+        lastLive = controls.live();
         String now = controls.live() ? "LIVE" : clock(time);
         String rest = controls.live() || duration <= 0 ? "" : total ? clock(duration) : "−" + clock(duration - time);
         if (!TextUtils.equals(elapsed.getText(), now)) elapsed.setText(now);

@@ -127,7 +127,7 @@ public class MobileMainApplication extends MainApplication {
     }
 
     /** ProcessPhoenix's restart helper process ({@code <package>:phoenix}). */
-    private boolean isPhoenixProcess() {
+    private boolean inProcess(String suffix) {
         String name = null;
         if (android.os.Build.VERSION.SDK_INT >= 28) {
             name = android.app.Application.getProcessName();
@@ -144,7 +144,7 @@ public class MobileMainApplication extends MainApplication {
                 // Unknown: treat it as the main process.
             }
         }
-        return name != null && name.endsWith(":phoenix");
+        return name != null && name.endsWith(suffix);
     }
 
     @Override
@@ -153,7 +153,20 @@ public class MobileMainApplication extends MainApplication {
         // creates this Application too. None of the app's start-up belongs there: WorkManager is
         // only initialised in the main process, so scheduling the update check crashed it, and
         // the app was never restarted. Application.onCreate itself does nothing.
-        if (isPhoenixProcess()) {
+        if (inProcess(":myott")) {
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                android.webkit.WebView.setDataDirectorySuffix("myott");
+            }
+            // This class exists only in builds with the two pinned OTT libraries.
+            try {
+                Class.forName("com.newtube.mobile.ott.EmbeddedOtt")
+                        .getMethod("start", android.app.Application.class).invoke(null, this);
+            } catch (ReflectiveOperationException failure) {
+                throw new IllegalStateException("Unable to initialize My OTT", failure);
+            }
+            return;
+        }
+        if (inProcess(":phoenix")) {
             return;
         }
         com.newtube.mobile.ui.settings.StoragePage.autoClear(this); // MEETUBE(issue #474)
