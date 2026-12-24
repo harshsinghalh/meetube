@@ -18,6 +18,7 @@ final class BrowseTopBar {
     private final TextView mTitle;
     private final View mBack;
     private final View mMark;
+    private final View mOtt;
     private boolean mSubScreen;
     private CharSequence mSubTitle;
 
@@ -25,6 +26,10 @@ final class BrowseTopBar {
         mTitle = activity.findViewById(R.id.mobile_title_bar);
         mBack = activity.findViewById(R.id.mobile_title_back);
         mMark = activity.findViewById(R.id.mobile_brand_mark);
+        mOtt = activity.findViewById(R.id.myott_shortcut);
+        com.newtube.mobile.ui.common.Glass.blur(mOtt, activity.findViewById(R.id.mobile_blur_target));
+        mOtt.setOnClickListener(v -> com.newtube.mobile.ott.MyOttActivity.open(activity));
+        ((View)mOtt.getParent()).addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> fitOtt());
         syncMark(activity);
         mBack.setOnClickListener(v -> onBack.run());
         // MEETUNE: on a tab the brand pill opens MeeTune; on a sub-screen it goes back.
@@ -58,8 +63,17 @@ final class BrowseTopBar {
      * A tab shows the brand; a sub-screen shows the back arrow and {@code title} (the app name if
      * the section came without one - the arrow is what matters).
      */
+    private void fitOtt() {
+        TextView label = (TextView)((ViewGroup)mOtt).getChildAt(0);
+        float needed = label.getPaint().measureText(label.getText().toString())
+                + label.getPaddingLeft() + label.getPaddingRight() + 8 * label.getResources().getDisplayMetrics().density;
+        mOtt.setVisibility(!mSubScreen && ((View)mOtt.getParent()).getWidth() >= needed &&
+                com.newtube.mobile.ott.MyOttActivity.shortcut(mOtt.getContext()) ? View.VISIBLE : View.INVISIBLE);
+    }
+
     void show(boolean subScreen, CharSequence title) {
         mSubScreen = subScreen;
+        fitOtt();
         mSubTitle = title;
         mBack.setVisibility(subScreen ? View.VISIBLE : View.GONE);
         mMark.setVisibility(subScreen ? View.GONE : View.VISIBLE);

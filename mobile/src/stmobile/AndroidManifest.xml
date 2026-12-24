@@ -56,6 +56,7 @@
          from Android 11 these queries make the installers visible, so apps that also open APK files
          do not turn the install into an "Open with" chooser. -->
     <queries>
+        <package android:name="com.euthopiar" />
         <intent>
             <action android:name="android.intent.action.INSTALL_PACKAGE" />
             <data android:mimeType="application/vnd.android.package-archive" />
@@ -843,6 +844,27 @@
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|layoutDirection|keyboardHidden|uiMode"
             android:screenOrientation="unspecified"
             android:theme="@style/Theme.NewTube" />
+
+        <activity android:name="com.newtube.mobile.ott.MyOttActivity"
+            android:theme="@style/Theme.NewTube" android:exported="false" />
+        <activity android:name="com.newtube.mobile.ott.OttPlayer"
+            android:theme="@style/Theme.NewTube.Player" android:exported="false"
+            android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize" />
+        <activity android:name="com.newtube.mobile.ott.StreamReceiver" android:label="@string/myott_name"
+            android:theme="@style/Theme.NewTube.Player" android:exported="true"
+            android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="application/x-mpegURL" />
+                <data android:mimeType="application/x-mpegurl" />
+                <data android:mimeType="application/vnd.apple.mpegurl" />
+                <data android:mimeType="application/dash+xml" />
+            </intent-filter>
+        </activity>
 
         <!-- MEETUNE: the music screen (Home / Explore / Library / Search). -->
         <activity

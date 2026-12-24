@@ -468,7 +468,8 @@ public final class NavLens extends View {
 
     @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
     private RenderEffect refractionEffect(int w, int h) {
-        RuntimeShader lens = new RuntimeShader(GlassView.REFRACTION_AGSL);
+        RuntimeShader lens = GlassView.createLens();
+        if (lens == null) return null; // keep the magnified layer, tint and rim
         lens.setFloatUniform("size", w, h);
         lens.setFloatUniform("radius", Math.min(w, h) / 2f);
         // Past ~60% of the way to its middle the bend smears the whole lens: never deeper than that.

@@ -61,23 +61,27 @@ public final class LightStrip extends View implements Runnable, PixelCopy.OnPixe
 
     public static LightStrip attach(FrameLayout area, View frame, Supplier<Surface> source,
                                     Supplier<TextureView> texture, BooleanSupplier playing) {
-        SharedPreferences p = Cinema.prefs(area.getContext());
+        return attach(area, frame, source, texture, playing, Cinema.prefs(area.getContext()));
+    }
+
+    public static LightStrip attach(FrameLayout area, View frame, Supplier<Surface> source,
+                                    Supplier<TextureView> texture, BooleanSupplier playing, SharedPreferences p) {
         if (frame == null || !Cinema.enabled(p, "edges")
                 || !(p.getBoolean("left", true) || p.getBoolean("right", true))) return null;
-        LightStrip strip = new LightStrip(area.getContext(), frame, source, texture, playing);
+        LightStrip strip = new LightStrip(area.getContext(), frame, source, texture, playing, p);
         area.addView(strip, 0, new FrameLayout.LayoutParams(-1, -1));
         strip.post(strip);
         return strip;
     }
 
     private LightStrip(Context c, View picture, Supplier<Surface> source,
-                       Supplier<TextureView> texture, BooleanSupplier playing) {
+                       Supplier<TextureView> texture, BooleanSupplier playing, SharedPreferences options) {
         super(c);
         this.picture = picture;
         this.source = source;
         this.texture = texture;
         this.playing = playing;
-        prefs = Cinema.prefs(c);
+        prefs = options;
         left = prefs.getBoolean("left", true);
         right = prefs.getBoolean("right", true);
         corners = prefs.getBoolean("corners", true);

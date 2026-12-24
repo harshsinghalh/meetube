@@ -29,9 +29,12 @@ def check(mode):
         for name in ['cinema/tools/check.py','cinema/tools/sync.sh','cinema/cinema.gradle',
                 'mobile/build.gradle','mobile/src/stmobile/AndroidManifest.xml','cinema/src/main/res/values/cinema.xml',
                 *['mobile/src/stmobile/java/com/newtube/mobile/'+p+'.java' for p in [
-                    'ui/playback/MobilePlaybackActivity','ui/common/Haptics','ui/settings/SettingsPages','update/AppUpdates']]]:
+                    'ui/playback/MobilePlaybackActivity','ui/playback/MeeTunePlayerSkin',
+                    'ui/meetune/JoiDock','ui/browse/GreetingOverlay','ui/common/Haptics','ui/settings/SettingsPages','update/AppUpdates']]]:
             (fork/name).parent.mkdir(parents=True,exist_ok=True)
             shutil.copy2(root/name, fork/name)
+        directory = 'cinema/src/main/java/com/newtube/mobile/ott'
+        shutil.copytree(root/directory,fork/directory)
         commit(fork,'Cinema')
         start=git(fork,'rev-parse','main')
         if mode != 'unchanged':
@@ -39,6 +42,10 @@ def check(mode):
             (upstream/'addition').write_text('New feature\n')
             if mode == 'conflict':
                 (upstream/'player').write_text('incompatible\n')
+            if mode == 'ott':
+                path = upstream/'cinema/src/main/java/com/newtube/mobile/ott/Unreviewed.java'
+                path.parent.mkdir(parents=True)
+                path.write_text('unexpected')
             if mode == 'protected':
                 (upstream/'cinema').mkdir()
                 (upstream/'cinema/override').write_text('unsafe\n')
@@ -55,5 +62,5 @@ def check(mode):
             assert git(fork,'rev-parse','HEAD^2') == git(upstream,'rev-parse','HEAD')
         print('sync:',mode,'passed')
 (root/'cinema/build').mkdir(exist_ok=True)
-for case in ('unchanged','merge','conflict','protected'):
+for case in ('unchanged','merge','conflict','protected','ott'):
     check(case)

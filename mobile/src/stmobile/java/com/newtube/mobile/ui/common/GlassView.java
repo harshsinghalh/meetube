@@ -627,7 +627,8 @@ public class GlassView extends FrameLayout {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !mLiquid) {
             return frost;
         }
-        if (mLens == null) mLens = new RuntimeShader(REFRACTION_AGSL); // MEETUNE(fold): compiled once
+        if (mLens == null) mLens = createLens();
+        if (mLens == null) return frost;
         RuntimeShader lens = (RuntimeShader) mLens;
         lens.setFloatUniform("size", w, h);
         lens.setFloatUniform("radius", radius(w, h));
@@ -636,6 +637,21 @@ public class GlassView extends FrameLayout {
         lens.setFloatUniform("depthEffect", 1f);
         lens.setFloatUniform("chromaticAberration", 1f);
         return RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(lens, "content"), frost);
+    }
+
+    // A few Skia backends reject child-shader sampling even on API 33+. Keep the frost and
+    // never retry a failed compilation on every new glass button in the same process.
+    private static boolean lensUnsupported;
+
+    @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
+    @Nullable static RuntimeShader createLens() {
+        if (lensUnsupported) return null;
+        try {
+            return new RuntimeShader(REFRACTION_AGSL);
+        } catch (IllegalArgumentException unsupportedShader) {
+            lensUnsupported = true;
+            return null;
+        }
     }
 
     @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)

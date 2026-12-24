@@ -540,10 +540,34 @@
             app:tint="@color/mobile_color_on_surface"
             android:visibility="gone" />
 
-        <Space
+        <!-- Use only spare space. The brand and existing actions keep their full tap targets. -->
+        <FrameLayout
             android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
+            android:layout_height="44dp"
+            android:layout_weight="1">
+
+            <com.newtube.mobile.ui.common.GlassView
+                android:id="@+id/myott_shortcut"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:layout_gravity="start"
+                android:focusable="true"
+                android:visibility="invisible"
+                app:glassTopBar="true"
+                app:glassCornerRadius="22dp"
+                app:glassTint="@color/meetube_glass_tint">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:paddingHorizontal="16dp"
+                    android:fontFamily="?attr/appFontMedium"
+                    android:text="@string/myott_name"
+                    android:textColor="@color/mobile_color_on_surface"
+                    android:textSize="14sp" />
+            </com.newtube.mobile.ui.common.GlassView>
+        </FrameLayout>
 
         <com.newtube.mobile.ui.common.GlassView
             app:glassTopBar="true"

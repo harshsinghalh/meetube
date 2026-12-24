@@ -95,7 +95,7 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
         @Override public void run() {
             if (!resumed || !isShown() || !moves || loop != null) return;
             frame();
-            postDelayed(this, 33);
+            postOnAnimation(this);
         }
     };
 
@@ -167,7 +167,7 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
             return;
         }
         if (video == null || failed || !MeeTuneCanvas.mayMove(getContext())) {
-            if (moves) post(tick);
+            if (moves) postOnAnimation(tick);
             return;
         }
         if (loop != null) return;
@@ -214,7 +214,10 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF box = new RectF();
-        private final int style, period;
+        private final int style, period, effect;
+        private final Paint streak = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Matrix translation = new Matrix();
+        private android.graphics.Shader glow;
         private final boolean motion;
         private final long started = SystemClock.uptimeMillis();
         private Bitmap cover, custom;
@@ -256,13 +259,53 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
         Detail(Context c) {
             super(c);
             style = Option.RIBBON.value(c);
+            effect = Option.EFFECT.value(c);
+            setSoundEffectsEnabled(Option.SFX.on(c));
+            setFocusable(true);
+            setContentDescription("Open player controls");
             period = new int[]{4500, 2800, 1650}[Option.SPEED.value(c)];
             motion = Joi.animate(c);
             edge.setColor(0xdfffffff);
             edge.setStyle(Paint.Style.STROKE);
             edge.setStrokeWidth(Math.max(1, Joi.dp(c, 1)));
             if (style == 3) setVisibility(GONE);
-            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+            if (w == 0 || h == 0 || effect == 3) return;
+            glow = effect == 2
+                ? new android.graphics.RadialGradient(0, h*.48f, w*.34f,
+                    new int[]{0xbaffffff,0x6099eaff,0x40e4aaff,0}, null, android.graphics.Shader.TileMode.CLAMP)
+                : new android.graphics.LinearGradient(-w*.23f, 0, w*.18f, h*.32f,
+                    new int[]{0,0x345fdcff,0xb5ffffff,0x48ffa9ec,0}, new float[]{0,.4f,.49f,.56f,1},
+                    android.graphics.Shader.TileMode.CLAMP);
+        }
+
+        // Local coordinates keep all shader and path storage out of the frame loop.
+        private void overlay(Canvas canvas, int w, int h, float phase) {
+            if (glow == null || !motion) return;
+            float x = w * (phase * 1.86f - .43f);
+            translation.setTranslate(x,0);
+            glow.setLocalMatrix(translation);
+            streak.setShader(glow);
+            canvas.drawRect(0,0,w,h,streak);
+            streak.setShader(null);
+            if (effect == 2) return;
+            for (int i = 0; i < (effect == 1 ? 15 : 6); i++) {
+                float t = (phase * (effect == 1 ? 2 : 1) + i * .382f) % 1f;
+                float y = h * (.09f + ((i*29)%83) * .01f);
+                float end = (t*1.6f-.26f)*w;
+                streak.setColor(i%3 == 0 ? 0x9affffff : 0x748de9ff);
+                streak.setStrokeWidth(Math.max(1f, h * (i%3 == 0 ? .023f : .012f)));
+                float length = w * (effect == 1 ? .25f : .038f) * (.65f + i%4*.13f);
+                canvas.drawLine(end-length,y+h*.05f,end,y,streak);
+                if (effect == 0) canvas.drawLine(end,y-h*.046f,end,y+h*.046f,streak);
+            }
+        }
+
+        @Override public void onWindowFocusChanged(boolean focused) {
+            super.onWindowFocusChanged(focused);
+            if (focused && motion) postInvalidateOnAnimation();
         }
 
         void bitmap(Bitmap b) { cover = b; invalidate(); }
@@ -315,6 +358,7 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
                 box.offset(-w*.1f, h*.06f);
                 canvas.drawBitmap(cover, null, box, paint);
             }
+            overlay(canvas, w, h, phase);
             canvas.restore();
             if (style != 1) {
                 shape.rewind();
@@ -324,7 +368,7 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
                 canvas.drawPath(shape, edge);
             }
             canvas.restore();
-            if (motion && isShown() && getWindowVisibility() == VISIBLE) postInvalidateDelayed(33);
+            if (motion && isShown() && getWindowVisibility() == VISIBLE && hasWindowFocus()) postInvalidateOnAnimation();
         }
     }
 }

@@ -50,7 +50,13 @@ public final class HighRefresh {
 
     /** Applies the setting to this screen's window; cheap, so every resume calls it. */
     public static void apply(Activity activity) {
-        boolean on = isEnabled(activity);
+        apply(activity, false);
+    }
+
+    /** A feature can vote for a faster window without changing the global setting. */
+    public static void apply(Activity activity, boolean request) {
+        android.os.PowerManager power = (android.os.PowerManager) activity.getSystemService(Context.POWER_SERVICE);
+        boolean on = isEnabled(activity) || (request && power != null && !power.isPowerSaveMode());
         Window window = activity.getWindow();
         WindowManager.LayoutParams lp = window.getAttributes();
         float rate = on ? topRate(activity) : 0f; // 0 = Android's own choice

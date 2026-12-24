@@ -15,36 +15,42 @@
     app:glassLiquid="false"
     app:glassTint="@color/meetube_glass_tint">
 
-    <LinearLayout
-        android:id="@+id/mobile_greet_content"
+    <ScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:orientation="vertical"
-        android:paddingHorizontal="40dp">
-
-        <TextView
-            android:id="@+id/mobile_greet_title"
+        android:paddingVertical="24dp"
+        android:scrollbars="none">
+        <LinearLayout
+            android:id="@+id/mobile_greet_content"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:fontFamily="cursive"
-            android:gravity="center"
-            android:textColor="@color/mobile_color_on_surface"
-            android:textSize="44sp"
-            android:textStyle="bold"
-            tools:text="Good evening" />
+            android:orientation="vertical"
+            android:paddingHorizontal="40dp">
 
-        <TextView
-            android:id="@+id/mobile_greet_line"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="28dp"
-            android:gravity="center"
-            android:textColor="@color/mobile_color_on_surface_secondary"
-            android:textSize="16sp"
-            tools:text="Wind down with something good" />
+            <TextView
+                android:id="@+id/mobile_greet_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="cursive"
+                android:gravity="center"
+                android:textColor="@color/mobile_color_on_surface"
+                android:textSize="44sp"
+                android:textStyle="bold"
+                tools:text="Good evening" />
 
-    </LinearLayout>
+            <TextView
+                android:id="@+id/mobile_greet_line"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="28dp"
+                android:gravity="center"
+                android:textColor="@color/mobile_color_on_surface_secondary"
+                android:textSize="16sp"
+                tools:text="Wind down with something good" />
+
+        </LinearLayout>
+    </ScrollView>
 
 </com.newtube.mobile.ui.common.GlassView>

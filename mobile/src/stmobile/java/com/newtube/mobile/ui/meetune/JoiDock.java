@@ -10,7 +10,7 @@ import com.newtube.mobile.ui.common.GlassView;
 
 import static com.newtube.mobile.ui.meetune.JoiButton.Icon;
 
-/** Keeps the real mini-player below album navigation. Long-press Home for Explore. */
+/** Keeps the real mini-player below album navigation. Hold Home to jump directly to a destination. */
 final class JoiDock extends LinearLayout {
     private final GlassView back, more, tabs;
     private final JoiButton left, menu, home, library, search;
@@ -41,7 +41,11 @@ final class JoiDock extends LinearLayout {
         inside.setPadding(pad, pad, pad, pad);
         tabs.addView(inside, new FrameLayout.LayoutParams(-1,-1));
         home = new JoiButton(c, Icon.HOME, 23, goHome);
-        home.setOnLongClickListener(v -> { explore.run(); return true; });
+        if (Joi.Option.HOLD.value(c) == 1) {
+            home.setOnLongClickListener(v -> { explore.run(); return true; });
+        } else {
+            new JoiSwitcher(home, goHome, goLibrary, goSearch);
+        }
         library = new JoiButton(c, Icon.LIBRARY, 22, goLibrary);
         search = new JoiButton(c, Icon.SEARCH, 22, goSearch);
         for (JoiButton b : new JoiButton[]{home,library,search}) inside.addView(b, new LayoutParams(0,-1,1));

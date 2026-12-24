@@ -1,0 +1,33 @@
+name: My OTT compatibility
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '40 7 * * 2'
+  push:
+    branches: ['meetune/**']
+  pull_request:
+    branches: [main]
+    paths: ['cinema/**', 'mobile/src/stmobile/**', '.github/workflows/my-ott.yml']
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+      - name: Check integration and protected merge cases
+        run: |
+          python3 cinema/tools/check.py
+          python3 cinema/tools/sync_test.py
+      - name: Check published Euthopiar identity and compatibility
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
+          fi
+          python3 cinema/tools/check_euthopiar.py

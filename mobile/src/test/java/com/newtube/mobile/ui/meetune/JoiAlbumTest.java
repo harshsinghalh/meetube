@@ -324,4 +324,57 @@ public class JoiAlbumTest {
             }
         }
     }
+
+    @Test @Config(sdk={30,34}) public void holdHomeOffersAllThreeRoutesAndCancelsOnDetach() {
+        try (var host = Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a = host.get();
+            FrameLayout parent = new FrameLayout(a);
+            a.setContentView(parent);
+            int[] visits = new int[3];
+            View anchor = new View(a);
+            parent.addView(anchor,new FrameLayout.LayoutParams(60,48,Gravity.BOTTOM|Gravity.END));
+            layout(parent,360,720);
+            JoiSwitcher chooser = new JoiSwitcher(anchor,()->visits[0]++,()->visits[1]++,()->visits[2]++);
+            for (int i=0; i<12; i++) {
+                assertTrue(anchor.performLongClick());
+                android.widget.PopupWindow popup = ReflectionHelpers.getField(chooser,"popup");
+                assertTrue(popup.isShowing());
+                android.widget.TextView[] buttons = ReflectionHelpers.getField(chooser,"items");
+                assertEquals(3,buttons.length);
+                assertEquals(new String[]{"Home","Library","Search"}[i%3],buttons[i%3].getText());
+                buttons[i%3].performClick();
+                assertFalse(popup.isShowing());
+            }
+            assertTrue(anchor.performLongClick());
+            parent.removeView(anchor);
+            assertNull(ReflectionHelpers.getField(chooser,"popup"));
+            assertArrayEquals(new int[]{4,4,4},visits);
+        }
+    }
+
+    @Test public void allStripEffectsRenderAndHonorSoundToggle() {
+        try (var host = Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a = host.get();
+            Bitmap cover = Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888);
+            cover.eraseColor(0xff3b7dbf);
+            Bitmap frame = Bitmap.createBitmap(220,95,Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(frame);
+            for (int effect=0; effect<4; effect++) for (int style=0; style<3; style++) {
+                Joi.Option.EFFECT.set(a,effect);
+                Joi.Option.RIBBON.set(a,style);
+                Joi.Option.SFX.set(a,style%2);
+                JoiArtwork.Detail strip = new JoiArtwork.Detail(a);
+                strip.bitmap(cover);
+                assertEquals(style%2==1,strip.isSoundEffectsEnabled());
+                layout(strip,220,95);
+                for (int i=0; i<60; i++) {
+                    org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(39));
+                    strip.draw(canvas);
+                }
+                assertTrue(android.graphics.Color.alpha(frame.getPixel(110,50))>0);
+            }
+            frame.recycle();
+            cover.recycle();
+        }
+    }
 }

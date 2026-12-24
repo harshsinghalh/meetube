@@ -22,10 +22,13 @@ public final class SakugaLayer extends WebView {
     private String pending;
 
     public static void open(FrameLayout host) {
+        open(host, Cinema.prefs(host.getContext()));
+    }
+
+    public static void open(FrameLayout host, SharedPreferences p) {
         close(host);
         Context c = host.getContext();
-        SharedPreferences p = Cinema.prefs(c);
-        if (!Cinema.motion(c, "motion") || Cinema.lowMemory(c) || Cinema.conserve(c)
+        if (!Cinema.enabled(p,"motion") || !Cinema.animations(c) || Cinema.lowMemory(c) || Cinema.conserve(c)
                 || !(p.getBoolean("particles", true) || p.getBoolean("words", true))) return;
         try {
             if (Build.VERSION.SDK_INT >= 26 && WebView.getCurrentWebViewPackage() == null) return;

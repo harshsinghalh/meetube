@@ -92,6 +92,8 @@ public final class GreetingOverlay {
             askMinutes();
             return true;
         });
+        addOption(mContent, R.drawable.ic_meetune_video, R.string.myott_name,
+                () -> com.newtube.mobile.ott.MyOttActivity.open(mActivity));
         addOption(mContent, R.drawable.ic_mobile_settings, R.string.header_settings,
                 () -> open(null));
         addOption(mContent, R.drawable.ic_settings_customize, R.string.mobile_settings_customize,

@@ -18,8 +18,8 @@ android.sourceSets.androidTest.java.srcDir '../cinema/src/androidTest/java'
 // Standalone Lighting installs alongside Cinema and has its own signing key.
 if (project.hasProperty('lighting')) {
     android.productFlavors.stmobile {
-        versionCode 10007
-        versionName '1.0.7 Lighting'
+        versionCode 10008
+        versionName '1.0.8 Lighting'
     }
     android.buildTypes.release {
         applicationIdSuffix '.lighting'

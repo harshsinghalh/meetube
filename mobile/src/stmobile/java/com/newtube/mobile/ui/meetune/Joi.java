@@ -25,6 +25,10 @@ public final class Joi {
         SIZE("Strip width", 1, "Compact", "Original", "Wide"),
         SPEED("Animation speed", 1, "Slow", "Normal", "Fast"),
         MOTION("Animate artwork", "Move static covers and reveal the detail strip.", true),
+        SYNC("High refresh rate", "Request the fastest display mode, including 120 Hz, outside Battery Saver.", true),
+        EFFECT("Strip effects", 0, "Prism", "Speed lines", "Halo", "Off"),
+        SFX("Strip sound", "Play the system touch sound when tapping the artwork strip.", true),
+        HOLD("Hold Home", 0, "Home, Library and Search", "Explore"),
         VIDEO("Video covers", "Play a selected album loop silently. Hold a cover to change it.", true),
         TITLE("Album title", "Show the title alongside the artwork detail.", false),
         BADGES("Metadata chips", "Show release type, year and other available tags.", true),
@@ -142,6 +146,13 @@ public final class Joi {
                 ? new MeeTuneCanvas.Clip(uri, 0, 0) : null;
     }
 
+    public static void refresh(Context c, boolean active) {
+        if (c instanceof android.app.Activity) {
+            com.newtube.mobile.ui.common.HighRefresh.apply((android.app.Activity)c,
+                    active && enabled(c, Option.SYNC) && animate(c));
+        }
+    }
+
     public static boolean animate(Context c) {
         return Option.MOTION.on(c) && (android.os.Build.VERSION.SDK_INT < 26
                 || android.animation.ValueAnimator.areAnimatorsEnabled());
@@ -218,7 +229,13 @@ public final class Joi {
 
     public static void feedback(View view) {
         if (Option.HAPTIC.on(view.getContext())) com.newtube.mobile.ui.common.Haptics.click(view);
-        if (animate(view.getContext())) com.newtube.mobile.ui.common.Motion.pop(view);
+        if (!animate(view.getContext())) return;
+        // A new press takes over from the current scale, including mid-rebound.
+        view.animate().cancel();
+        view.setScaleX(.92f);
+        view.setScaleY(.92f);
+        view.animate().scaleX(1f).scaleY(1f).setDuration(190)
+                .setInterpolator(com.newtube.mobile.ui.common.Motion.EMPHASIZED_DECELERATE).start();
     }
 
     public static void repeat(Context c) {

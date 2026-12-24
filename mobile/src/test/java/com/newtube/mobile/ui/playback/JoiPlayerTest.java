@@ -345,4 +345,57 @@ public class JoiPlayerTest {
             assertFalse(bar.isEnabled());
         }
     }
+
+    @Test public void interruptedAnimatedTransitionsRestoreTouchTargetsAndStopWithTheScreen() {
+        try (var host = Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a = host.get();
+            a.setTheme(R.style.Theme_NewTube_Player);
+            a.getSharedPreferences("meetune",0).edit().putInt("joi_motion",1).commit();
+            FrameLayout parent = new FrameLayout(a);
+            a.setContentView(parent);
+            MeeTunePlayerSkin skin = new MeeTunePlayerSkin(parent,controls);
+            skin.show();
+            JoiStage stage = ReflectionHelpers.getField(skin,"mStage");
+            JoiDeck deck = ReflectionHelpers.getField(skin,"mJoi");
+            layout(parent,405,876);
+            for (int i=0; i<60; i++) {
+                click(stage,"Open Now Playing");
+                click(deck,"Lyrics");
+                click(deck,"Up next");
+                click(deck,"Up next");
+                click(deck,"Show artwork");
+                layout(parent,405,876);
+                assertEquals(View.VISIBLE,stage.getVisibility());
+                assertEquals(View.GONE,deck.getVisibility());
+                assertEquals(0,deck.getTranslationY(),.001f);
+                assertEquals(1,deck.getAlpha(),.001f);
+            }
+            skin.hide();
+            skin.show();
+            assertEquals(0,stage.getTranslationY(),.001f);
+            assertEquals(1,stage.getAlpha(),.001f);
+            assertTrue(skin.canCheck());
+            skin.checkPlayback(a);
+            android.app.AlertDialog confirm = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+            assertTrue(confirm.isShowing());
+            confirm.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+            assertTrue(skin.stopCheck());
+            assertFalse(skin.stopCheck());
+            assertEquals(View.VISIBLE,stage.getVisibility());
+            skin.release();
+        }
+    }
+
+    @Test public void frameReportCountsDeadlinesAndMissingSamplesSeparately() {
+        JoiPlaybackCheck.Sample s = new JoiPlaybackCheck.Sample();
+        assertEquals("No frame data",s.line(6000));
+        for (int i=0; i<720; i++) s.add(i<680 ? 4000000 : 10000000,8333333,0);
+        s.add(-1,0,2);
+        String line = s.line(6000);
+        assertTrue(line.contains("120.0 frames/s recorded"));
+        assertTrue(line.contains("40/720 late"));
+        assertTrue(line.contains("10.0 ms p95"));
+        assertTrue(line.contains("3 missing samples"));
+    }
 }

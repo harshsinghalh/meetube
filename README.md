@@ -7,11 +7,13 @@
 
 ---
 
-### MeeTube Lighting 1.0.7 with Joi for MeeTune
+### MeeTube Lighting 1.0.8 with My OTT and Joi for MeeTune
 
-[Download the signed Android APK](https://github.com/harshsinghalh/meetube/raw/refs/tags/lighting-apk-1.0.7-1/MeeTube-Lighting-1.0.7.apk) · [Player settings and verification](cinema/JOI.md) · [SHA-256](https://github.com/harshsinghalh/meetube/blob/lighting-apk-1.0.7-1/SHA256SUMS)
+[Download the signed Android APK](https://github.com/harshsinghalh/meetube/raw/refs/tags/lighting-apk-1.0.8-1/MeeTube-Lighting-1.0.8.apk) · [Player settings and verification](cinema/JOI.md) · [SHA-256](https://github.com/harshsinghalh/meetube/blob/lighting-apk-1.0.8-1/SHA256SUMS)
 
-Open **MeeTube Lighting**, tap the MeeTube logo and play any MeeTune song in portrait. Tap the bottom song title for full controls and lyrics. Use **MeeTune → Settings → Customizations → Joi** for the five presets, glass navigation and 38 settings. If you previously switched Joi off, choose **Player appearance → Open songs in → Joi artwork** in the player's menu. Lighting installs separately from Cinema and keeps the continuous side lights.
+Open **MeeTube Lighting**, tap the MeeTube logo and play any MeeTune song in portrait. Tap the bottom song title for full controls and lyrics. Use **MeeTune → Settings → Customizations → Joi** for the five presets, glass navigation and 42 settings. If you previously switched Joi off, choose **Player appearance → Open songs in → Joi artwork** in the player's menu. Lighting installs separately from Cinema and keeps the continuous side lights.
+
+Open **My OTT** from the top bar, the menu under a long press on the MeeTube logo or Settings. [See setup, playback and independent updates](cinema/MY_OTT.md). Hold **Home** inside MeeTune to choose Home, Library or Search. Use the player menu to check frame timing on your phone.
 
 ## MeeTube Cinema (Android)
 

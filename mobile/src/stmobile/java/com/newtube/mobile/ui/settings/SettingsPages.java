@@ -233,6 +233,11 @@ public final class SettingsPages {
                     v -> com.newtube.mobile.ui.meetune.MeeTune.open(activity));
         }));
 
+        rows.add(SettingsRow.custom(context.getString(R.string.myott_name), (parent, page) ->
+                com.newtube.mobile.ui.meetune.MeeTune.switchLink(parent.getContext(),
+                        parent.getContext().getString(R.string.myott_name),
+                        v -> com.newtube.mobile.ott.MyOttActivity.open(v.getContext()))));
+
         return new Page(context.getString(R.string.header_settings), rows);
     }
 

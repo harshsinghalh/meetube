@@ -57,6 +57,9 @@ final class JoiAlbum extends FrameLayout {
         MusicApi.Item item = row.item;
         strip = new JoiArtwork.Detail(c);
         strip.custom(id);
+        strip.setOnClickListener(v -> actions.tracks());
+        strip.setContentDescription("Show tracks");
+        strip.setOnLongClickListener(v -> { actions.artwork(); return true; });
         art = new JoiArtwork(c, item.title, strip, this::colour);
         addView(art);
         if (card) {

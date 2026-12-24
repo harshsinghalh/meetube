@@ -3221,6 +3221,7 @@ public class MobilePlaybackActivity extends MobileActivity
 
     @Override
     protected void onPause() {
+        if (mMeeTune != null) mMeeTune.stopCheck();
         if (mCinemaStrip != null) {
             mCinemaStrip.close();
             mCinemaStrip = null;
@@ -5096,6 +5097,9 @@ public class MobilePlaybackActivity extends MobileActivity
                 mCommentsKey != null && com.newtube.mobile.ui.meetune.MeeTune.playerComments(this)
                         ? new com.newtube.mobile.ui.meetune.MeeTuneSongMenu.Row(R.drawable.ic_watch_comment,
                         R.string.mobile_comments_title, this::openMeeTuneComments) : null,
+                mMeeTune != null && mMeeTune.canCheck()
+                        ? new com.newtube.mobile.ui.meetune.MeeTuneSongMenu.Row(R.drawable.ic_player_speed,
+                        R.string.meetune_joi_test, () -> { if (mMeeTune != null) mMeeTune.checkPlayback(this); }) : null,
                 new com.newtube.mobile.ui.meetune.MeeTuneSongMenu.Row(R.drawable.ic_meetune_games,
                         R.string.meetune_games, () -> mMeeTune.openGames(this)),
                 new com.newtube.mobile.ui.meetune.MeeTuneSongMenu.Row(R.drawable.ic_player_sleep_timer,
@@ -9116,6 +9120,8 @@ public class MobilePlaybackActivity extends MobileActivity
 
     @Override
     public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN
+                && mMeeTune != null && mMeeTune.stopCheck()) return true;
         int action = event.getActionMasked();
         if (liftPauseDim(action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL)) {
             return true; // MEETUBE(issue #641): the whole touch only lifts the dim
