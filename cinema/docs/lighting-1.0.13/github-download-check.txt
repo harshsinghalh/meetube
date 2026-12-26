@@ -1,0 +1,23 @@
+GitHub MeeTube-Lighting-1.0.13.apk 200 103333957
+GitHub MeeTube-Lighting-1.0.13-armeabi-v7a.apk 200 98521187
+GitHub MeeTube-Lighting-1.0.13-x86_64.apk 200 92508030
+GitHub SHA256SUMS 200 922
+GitHub OFFLINE-SHA256SUMS 200 211
+GitHub MeeTube-Lighting-1.0.13.apk.part1 200 80387210
+GitHub MeeTube-Lighting-1.0.13.apk.part2 200 80387210
+GitHub MeeTube-Lighting-1.0.13.apk.part3 200 80387210
+GitHub MeeTube-Lighting-1.0.13-x86_64.apk.part1 200 66270557
+GitHub MeeTube-Lighting-1.0.13-x86_64.apk.part2 200 66270557
+GitHub MeeTube-Lighting-1.0.13-x86_64.apk.part3 200 66270556
+MeeTube-Lighting-1.0.13-armeabi-v7a.apk: OK
+MeeTube-Lighting-1.0.13-x86_64.apk: OK
+MeeTube-Lighting-1.0.13.apk: OK
+MeeTube-Lighting-1.0.13-x86_64.apk.part1: OK
+MeeTube-Lighting-1.0.13-x86_64.apk.part2: OK
+MeeTube-Lighting-1.0.13-x86_64.apk.part3: OK
+MeeTube-Lighting-1.0.13.apk.part1: OK
+MeeTube-Lighting-1.0.13.apk.part2: OK
+MeeTube-Lighting-1.0.13.apk.part3: OK
+MeeTube-Lighting-1.0.13-offline.apk: OK
+MeeTube-Lighting-1.0.13-x86_64-offline.apk: OK
+Alternate GitHub URL 200 103333957

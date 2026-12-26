@@ -280,4 +280,4 @@ adb shell am start -S -n check.sakuga/.Effects
 adb logcat -T 60 -s SakugaCheck:I
 ```
 
-Look for the current WebView version followed by 14 moves, a seek centered at (74, 210), visible particles and a final `PASS idle=[0,0] errors=0`. The two zeros represent remaining effects and lettering after seven seconds. Stop logcat and run `adb uninstall check.sakuga` to remove the test package.
+Look for the current WebView version followed by 14 moves, a seek centered at (74, 210) and active particles. The four values in the idle sample are remaining particles, remaining words, animation callbacks (capped at 120) and elapsed milliseconds since starting the effects. The first sample is requested seven seconds after the callback. A pass requires zero particles, zero words and no errors. Late cleanup is recorded as `DELAYED` and preserves the failed first check. Stop logcat and run `adb uninstall check.sakuga` to remove the test package.

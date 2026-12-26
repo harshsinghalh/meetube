@@ -7,11 +7,11 @@
 
 ---
 
-### Lighting 1.0.13 Android integration branch
+### Lighting 1.0.13 Android preview
 
-[Controls, screenshots and verification](cinema/docs/lighting-1.0.13/README.md) · [Build instructions](cinema/aether/README.md)
+[Download ARM64 for Android 10+](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.13-2/MeeTube-Lighting-1.0.13.apk) · [32-bit ARM](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.13-2/MeeTube-Lighting-1.0.13-armeabi-v7a.apk) · [Controls, screenshots and verification](cinema/docs/lighting-1.0.13/README.md) · [Build instructions](cinema/aether/README.md)
 
-**MeeTune → Settings** now has direct entries for **Joi editor** and **AETHER**. **Customize My OTT → Player** manages audio, caption and server pins, and **Always show caption button**. Downloads below are previous releases.
+**MeeTune → Settings** now has direct entries for **Joi editor** and **AETHER**. **Customize My OTT → Player** manages audio, caption and server pins, and **Always show caption button**. The sections below cover earlier releases.
 
 ### MeeTube Lighting 1.0.12 for Android 10 and up
 

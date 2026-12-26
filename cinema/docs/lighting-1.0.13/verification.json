@@ -1,0 +1,219 @@
+{
+  "android": "10 (API 29), AOSP x86_64, software CPU and graphics, 432 x 864, 180 dpi",
+  "package": "io.github.harshsinghalh.meetube.lighting",
+  "versionCode": 10013,
+  "sharedFiles": 3216,
+  "automated": {
+    "MeeTube and MeeTune": {
+      "suites": 188,
+      "tests": 1178,
+      "failures": 0,
+      "skipped": 0,
+      "errors": 0
+    },
+    "SABR": {
+      "suites": 4,
+      "tests": 51,
+      "failures": 0,
+      "skipped": 0,
+      "errors": 0
+    },
+    "My OTT": {
+      "suites": 8,
+      "tests": 14,
+      "failures": 0,
+      "skipped": 0,
+      "errors": 0
+    },
+    "AETHER": {
+      "suites": 85,
+      "tests": 681,
+      "failures": 0,
+      "skipped": 0,
+      "errors": 0
+    }
+  },
+  "android10FirstRevision": {
+    "source": "21eecd3f7c2f26b38b15d3630b1bbe62470b9e1a",
+    "installedSha256": "2eff0569a4bf287df96e5723ecf0db7335f49b1e4fff4d521968d02c465a879c",
+    "journey": {
+      "instrumentation": [
+        "INSTRUMENTATION_RESULT: outcome=PASS journey",
+        "INSTRUMENTATION_CODE: -1"
+      ],
+      "events": [
+        "18:47:45.866  Starting journey",
+        "18:49:54.166  Verify Joi editor",
+        "18:50:07.639  Capturing album",
+        "18:50:32.160  Waiting for Joi editor",
+        "18:50:38.225  Verify Cancel",
+        "18:50:46.306  Capturing editor",
+        "18:50:52.141  Click Cancel",
+        "18:50:55.951  Verify Joi editor",
+        "18:50:57.179  Opening AETHER preferences in MeeTune",
+        "18:51:05.137  Verify Use AETHER",
+        "18:51:08.916  Capturing mode-settings",
+        "18:51:16.989  Waiting for Use AETHER",
+        "18:52:12.240  Verify A private room for music",
+        "18:52:13.516  Capturing aether",
+        "18:52:19.288  Verify Use AETHER",
+        "18:52:19.925  Capturing mode-restored",
+        "18:52:23.469  Verify Customize My OTT",
+        "18:53:57.759  Capturing studio",
+        "18:54:01.537  Click Player",
+        "18:54:03.615  Verify Pinned audio language",
+        "18:54:15.474  Verify Pinned caption language",
+        "18:54:16.709  Verify Pinned server",
+        "18:54:18.075  Verify Always show caption button",
+        "18:54:20.757  Click Always show caption button",
+        "18:54:26.758  Click Save",
+        "18:54:32.629  Verify Customize My OTT",
+        "18:54:45.298  Click Player",
+        "18:54:45.864  Verify Always show caption button",
+        "18:54:53.620  CC persisted after reopening My OTT",
+        "18:54:53.620  Capturing player-preferences"
+      ],
+      "appANR": false
+    },
+    "hwui": {
+      "album": {
+        "io.github.harshsinghalh.meetube.lighting/com.newtube.mobile.ui.meetune.MeeTuneActivity": {
+          "samples": 76,
+          "p50_ms": 1276.761,
+          "p95_ms": 3760.509,
+          "p99_ms": 21218.961,
+          "max_ms": 21218.961,
+          "over_budget": {
+            "60": 76,
+            "120": 76
+          }
+        }
+      },
+      "editor": {
+        "io.github.harshsinghalh.meetube.lighting/com.newtube.mobile.ui.meetune.MeeTuneActivity": {
+          "samples": 95,
+          "p50_ms": 1310.111,
+          "p95_ms": 3806.041,
+          "p99_ms": 21218.961,
+          "max_ms": 21218.961,
+          "over_budget": {
+            "60": 95,
+            "120": 95
+          }
+        }
+      },
+      "mode-settings": {
+        "io.github.harshsinghalh.meetube.lighting/com.newtube.mobile.ui.meetune.MeeTuneActivity": {
+          "samples": 97,
+          "p50_ms": 1312.371,
+          "p95_ms": 6012.295,
+          "p99_ms": 21218.961,
+          "max_ms": 21218.961,
+          "over_budget": {
+            "60": 97,
+            "120": 97
+          }
+        }
+      },
+      "aether": {
+        "io.github.harshsinghalh.meetube.lighting/com.newtube.mobile.ui.meetune.MeeTuneActivity": {
+          "samples": 101,
+          "p50_ms": 1318.906,
+          "p95_ms": 3806.041,
+          "p99_ms": 12950.81,
+          "max_ms": 21218.961,
+          "over_budget": {
+            "60": 101,
+            "120": 101
+          }
+        }
+      },
+      "mode-restored": {
+        "io.github.harshsinghalh.meetube.lighting/com.newtube.mobile.ui.meetune.MeeTuneActivity": {
+          "samples": 102,
+          "p50_ms": 1312.371,
+          "p95_ms": 3806.041,
+          "p99_ms": 12950.81,
+          "max_ms": 21218.961,
+          "over_budget": {
+            "60": 102,
+            "120": 102
+          }
+        }
+      },
+      "studio": {
+        "io.github.harshsinghalh.meetube.lighting/com.newtube.mobile.ui.meetune.MeeTuneActivity": {
+          "samples": 104,
+          "p50_ms": 1310.111,
+          "p95_ms": 3806.041,
+          "p99_ms": 12950.81,
+          "max_ms": 21218.961,
+          "over_budget": {
+            "60": 104,
+            "120": 104
+          }
+        }
+      },
+      "player-preferences": {
+        "io.github.harshsinghalh.meetube.lighting/com.newtube.mobile.ui.meetune.MeeTuneActivity": {
+          "samples": 107,
+          "p50_ms": 1306.563,
+          "p95_ms": 3806.041,
+          "p99_ms": 12950.81,
+          "max_ms": 21218.961,
+          "over_budget": {
+            "60": 107,
+            "120": 107
+          }
+        }
+      }
+    },
+    "hwuiNotes": "Rolling window snapshots, not additive. Frame budgets in Hz. Software emulation cannot establish physical device timing.",
+    "play": {
+      "events": [
+        "18:56:31.655  Starting play",
+        "18:57:41.167  Waiting for Play",
+        "18:58:06.473  Capturing artwork",
+        "19:00:54.077  Waiting for Pause",
+        "19:01:39.000  Waiting for Play"
+      ],
+      "instrumentation": [
+        "onError: commandError=false message=INSTRUMENTATION_ABORTED: System has crashed.",
+        "INSTRUMENTATION_ABORTED: System has crashed."
+      ],
+      "appANR": true,
+      "systemRestart": true,
+      "effectScriptFailed": true
+    }
+  },
+  "runtimeSource": "d38576cbd1922ea87a88e7e1cd6e5b533d6363fc",
+  "githubTag": "lighting-apk-1.0.13-2",
+  "apkSha256": {
+    "MeeTube-Lighting-1.0.13-armeabi-v7a.apk": "a95386f8c6cd7276247b6dcc029a33b52dca5e6a79f3e037a822033bf542f849",
+    "MeeTube-Lighting-1.0.13-x86_64.apk": "9152db6a1739c4cc8b1a8de442d7f2ba2d43b0d60175551c26a91ad0ddd51314",
+    "MeeTube-Lighting-1.0.13.apk": "4551fa31670a3f3db3b9b155f0d39440ea29fbf6bcd855b1f84d13b0cd9f8981"
+  },
+  "webViewCheck": {
+    "engine": "bf04721457bfc0dd5002b5fd2eaec674dd37c178fad1039d8c66a61a9e051f6e",
+    "desktop": [
+      "Current Canvas: Player moves and 500 rapid seeks passed. No network requests or retained effects.",
+      "Older Canvas: Player moves and 500 rapid seeks passed. No network requests or retained effects."
+    ],
+    "chromium74": [
+      "HeadlessChrome/74.0.3723.0",
+      "Loaded [ 'object', 'function' ] []",
+      "Effects 14 center and active [ 74, 210, true ] errors []",
+      "500 rapid seeks. Cleanup [ 0, 0 ] network 0 errors []"
+    ],
+    "android": [
+      "Starting 74.0.3729.185",
+      "Starting 74.0.3729.185",
+      "Moves, seek center, active particles [14,74,210,true]",
+      "FAIL idle=[20,3] errors=0",
+      "Starting 74.0.3729.185",
+      "Moves, seek center, active particles [14,74,210,true]",
+      "FAIL idle=[0,3,3,22198] errors=0 sample=1",
+      "DELAYED idle=[0,0,120,29637] errors=0 sample=2"
+    ]
+  }
+}

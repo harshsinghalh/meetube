@@ -1,5 +1,9 @@
 # Lighting 1.0.13 for Android 10 and up
 
+[Download ARM64](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.13-2/MeeTube-Lighting-1.0.13.apk) · [32-bit ARM](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.13-2/MeeTube-Lighting-1.0.13-armeabi-v7a.apk) · [Other builds and checksums](https://github.com/harshsinghalh/meetube/tree/lighting-apk-1.0.13-2) · [Download checks](github-download-check.txt)
+
+Install the signed preview over Lighting 1.0.12. If you installed the first 1.0.13 preview, open the revised APK manually and choose Update. Both revisions use version code 10013. The small installers have the same code as the offline builds. The two optional Automix models are available from MeeTune settings.
+
 ## My OTT
 
 Open **Settings → Customize My OTT → Player** in MeeTube or My OTT. Search for “pin” to see all three preferences together. Use **Save** to apply changes. These are My OTT preferences and do not change MeeTube videos or MeeTune music.
@@ -12,7 +16,7 @@ Open **Settings → Customize My OTT → Player** in MeeTube or My OTT. Search f
 | Clear a preference | Tap **Pinned** again. In Settings choose **Stream default** for languages or **Clear** for the server. |
 | Keep CC within reach | Enable **Always show caption button** in Player. It remains on screen when the other controls fade. |
 
-The shortcut stays out of the way while locked, scrubbing, loading or using picture-in-picture. Names for temporary streams and providers without stable identifiers may be unavailable. New sessions read the pins together. A late server cannot replace a working stream after the first frame solely because it was pinned.
+The shortcut stays out of the way while locked, scrubbing, loading or using picture-in-picture. Only named sources with stable identifiers can be pinned. CloudStream, offline cache, quality-only labels and transient links are excluded. New sessions read the pins together. A late server cannot replace a working stream after the first frame solely because it was pinned.
 
 ## MeeTune
 
@@ -22,13 +26,27 @@ The shortcut stays out of the way while locked, scrubbing, loading or using pict
 
 [Build from source and third-party notices](../../aether/README.md) · [My OTT controls](../../MY_OTT.md)
 
-## Installed Android 10 build
+## Android 10 test results
 
-These captures show the signed x86_64 package on a 432 × 864 Android 10 software emulator during testing. The playlist uses a generated local tone and gradient cover. The first My OTT activity check timed out behind a System UI dialog. The second showed the settings page just as the test deadline expired. A screenshot records the rendered result separately from a navigation assertion.
+These captures show the [first signed x86_64 revision](https://github.com/harshsinghalh/meetube/tree/21eecd3f7c2f26b38b15d3630b1bbe62470b9e1a) on a 432 × 864 Android 10 software emulator during testing. The playlist uses a generated local tone and gradient cover. The first My OTT activity check timed out behind a System UI dialog. The second showed the settings page just as the test deadline expired. The rebuilt package passed the full [installed-app settings check](verification.json). It opened the Player tab, found all three pins, switched on the CC shortcut, saved, reopened the settings and confirmed the new switch state. The pin and fallback tests use controlled sources. They do not verify live server availability.
 
-<img src="android10-editor.png" alt="The local playlist open in the Joi editor" width="240"> <img src="android10-mode.png" alt="AETHER settings with the Joi dock visible" width="240"> <img src="android10-appearance.png" alt="My OTT appearance settings in the installed app" width="240">
+<img src="android10-player.png" alt="My OTT Player tab after reopening the saved settings" width="240"> <img src="android10-editor.png" alt="The local playlist open in the Joi editor" width="240"> <img src="android10-mode.png" alt="AETHER settings with the Joi dock visible" width="240">
 
-The first AETHER cold start triggered an Android timeout while its audio service was starting during onboarding. The revised pane defers that connection and uses the original water scene as a still when hardware video decoding is unavailable. The emulator recorded all 120 frames in the initial playlist sample above both the 60 and 120 Hz budgets. That result includes software CPU and GPU emulation. It provides no physical phone performance guarantee.
+<img src="android10-appearance.png" alt="My OTT appearance settings in the installed app" width="240">
+
+The first AETHER cold start triggered an Android timeout while its audio service was starting during onboarding. The revised pane defers that connection and uses the original water scene as a still when hardware video decoding is unavailable. In the retest, the signed package opened AETHER inside MeeTune, kept its audio service stopped on the welcome screen and returned to the same settings page on Back. The APK pulled from Android matched the first x86_64 download byte for byte.
+
+<img src="android10-playlist.png" alt="Local playlist with the Joi editor shortcut" width="240"> <img src="android10-aether.png" alt="AETHER welcome screen in MeeTune on Android 10" width="240">
+
+The [timing data](verification.json) covers the MeeTune window while these flows ran. A snapshot name records when it was collected. My OTT renders in a separate process. The software emulator recorded all 120 frames in the initial playlist sample above the 60 and 120 Hz budgets. In the rebuilt package, all 76 valid frames in the first window sample also exceeded both budgets. During this test, the initial playlist screenshot came back black twice. The accessibility checks located and opened the editor. A later capture shows the playlist after it finished drawing. The editor, settings and AETHER captures show the rendered interfaces. The emulator also reported system process timeouts during boot. These runs establish compatibility for the tested interactions only. They do not establish a physical phone frame rate.
+
+### Playback and effects retest
+
+The original Android 10 WebView, version 74.0.3729.185, rejected newer JavaScript syntax in Sakuga during the first playback test. The player advanced the test tone and reached Pause, then Android reported a playback service timeout. The system watchdog restarted Android during the repeated play and pause test. This run failed.
+
+The [revised code](https://github.com/harshsinghalh/meetube/commit/d38576cbd1922ea87a88e7e1cd6e5b533d6363fc) compiles Sakuga to older JavaScript syntax, skips the hidden video effects layer while MeeTune covers the player and keeps local MediaStore IDs out of remote suggestions. Changing My OTT side lighting no longer restarts the effects WebView. Changing lettering no longer tears down lighting. Both current browser test modes passed the move, positioning and cleanup checks. A separate run loaded the files extracted from the revised ARM64 APK in desktop Chromium 74.0.3723.0. All 14 moves ran, the seek landed at (74, 210), and 500 rapid seeks left no active particles or words. There were no network requests or script errors. This browser run checks the older JavaScript engine independently of Android. See [how to repeat the WebView check](../../TESTING.md#sakuga-on-a-stock-android-webview).
+
+The standalone Android 10 test loaded the revised player assets on WebView 74.0.3729.185. The first renderer timed out during startup. After relaunch, all 14 effects ran at once, the seek landed at (74, 210), and no JavaScript errors were reported. The first cleanup check failed with 20 particles and three words remaining. Android also logged graphics errors about the font buffer. In a second run, the seven-second check saw just three animation callbacks, with no particles and three words left. Both counts reached zero by the next sample, 29.6 seconds after the burst began. The timing check failed. Software rendering here is too slow to substantiate a phone performance claim.
 
 ## Android component captures
 
