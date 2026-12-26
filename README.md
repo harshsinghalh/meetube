@@ -1,6 +1,6 @@
 # Lighting 1.0.13 for Android 10 and up
 
-[Android source and instructions](https://github.com/harshsinghalh/meetube/tree/lighting-1.0.13-1/cinema/docs/lighting-1.0.13) · [Build and license notices](https://github.com/harshsinghalh/meetube/tree/lighting-1.0.13-1/cinema/aether)
+[Android source and instructions](https://github.com/harshsinghalh/meetube/tree/lighting-1.0.13-2/cinema/docs/lighting-1.0.13) · [Build and license notices](https://github.com/harshsinghalh/meetube/tree/lighting-1.0.13-2/cinema/aether)
 
 The unqualified APK is for arm64-v8a phones. Use the armeabi-v7a file for 32-bit ARM or x86_64 for compatible emulators. Each standalone APK contains the app. Two optional Automix models are available from MeeTune → Settings → AETHER.
 
