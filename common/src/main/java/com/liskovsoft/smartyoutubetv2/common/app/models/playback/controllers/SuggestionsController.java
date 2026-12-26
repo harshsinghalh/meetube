@@ -703,6 +703,12 @@ public class SuggestionsController extends BasePlayerController {
             return;
         }
 
+        // MediaStore IDs are private to this device. They have no remote watch document.
+        // Downloads with a real video ID still get their online metadata.
+        if (video.videoId != null && video.videoId.startsWith("local:")) {
+            return;
+        }
+
         Observable<MediaItemMetadata> observable;
 
         // NOTE: Load suggestions from mediaItem isn't robust. Because playlistId may be initialized from RemoteControlManager.

@@ -86,18 +86,28 @@ public final class EmbeddedOtt implements View.OnAttachStateChangeListener, Play
         HighRefresh.applyIndependent(activity, prefs.getBoolean("refresh", true) && prefs.getBoolean("motion", true));
     }
 
-    private final Runnable applyVideoOptions = this::recreateLayers;
+    // Coalesce a settings save into one pass. Editing side light intensity must not
+    // restart Chromium, and changing lettering must not drop the captured light frame.
+    private boolean lightsDirty, motionDirty;
+    private final Runnable applyVideoOptions = this::refreshLayers;
     private final SharedPreferences.OnSharedPreferenceChangeListener onOptions = this::changed;
     private void changed(SharedPreferences ignored, String key) {
-        if (key != null) switch (key) {
-            case "safe": case "motion": case "seek": case "particles": case "words":
+        if (player == null) return;
+        if (key == null || "safe".equals(key) || "motion".equals(key)) {
+            lightsDirty = motionDirty = true;
+        } else switch (key) {
+            case "seek": case "particles": case "words":
+                motionDirty = true;
+                break;
             case "edges": case "left": case "right": case "corners": case "sparkle":
             case "gradient": case "spread": case "falloff": case "cuts": case "brightness":
-            case "colour": case "strength": case "smooth": case "precision": case "performance": break;
-            default: return; // no Surface or WebView teardown for labels, captions, haptics, etc.
+            case "colour": case "strength": case "smooth": case "precision": case "performance":
+                lightsDirty = true;
+                break;
+            default: return;
         }
         video.removeCallbacks(applyVideoOptions);
-        video.post(applyVideoOptions);
+        video.postOnAnimation(applyVideoOptions);
     }
 
     EmbeddedOtt(PlayerView video) {
@@ -112,21 +122,28 @@ public final class EmbeddedOtt implements View.OnAttachStateChangeListener, Play
         if (player == null) return;
         player.addListener(this);
         options.registerOnSharedPreferenceChangeListener(onOptions);
-        recreateLayers();
+        lightsDirty = motionDirty = true;
+        refreshLayers();
     }
 
-    private void recreateLayers() {
+    private void refreshLayers() {
         if (player == null || !video.isAttachedToWindow()) return;
-        if (lights != null) lights.close();
-        lights = null;
-        SakugaLayer.close(video);
-        View surface = video.getVideoSurfaceView();
-        if (surface instanceof TextureView) {
-            TextureView texture = (TextureView)surface;
-            lights = LightStrip.attach(video, texture, () -> surface(texture), () -> texture,
-                    () -> video.getPlayer() != null && video.getPlayer().isPlaying(), options);
+        if (lightsDirty) {
+            lightsDirty = false;
+            if (lights != null) lights.close();
+            lights = null;
+            View surface = video.getVideoSurfaceView();
+            if (surface instanceof TextureView) {
+                TextureView texture = (TextureView) surface;
+                lights = LightStrip.attach(video, texture, () -> surface(texture), () -> texture,
+                        () -> video.getPlayer() != null && video.getPlayer().isPlaying(), options);
+            }
         }
-        if (options.getBoolean("seek", true)) SakugaLayer.open(video, options);
+        if (motionDirty) {
+            motionDirty = false;
+            if (options.getBoolean("seek", true)) SakugaLayer.open(video, options);
+            else SakugaLayer.close(video);
+        }
     }
 
     @Override public void onPositionDiscontinuity(Player.PositionInfo from, Player.PositionInfo to, int reason) {

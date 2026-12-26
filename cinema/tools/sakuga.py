@@ -22,6 +22,12 @@ for ja, en in words.items():
     before = '"' + ja.encode('unicode_escape').decode().upper().replace('\\U','\\u') + '"'
     assert before in body, (ja, before)
     body = body.replace(before, '"' + en + '"')
-(target / 'core.js').write_text('/*! Sakuga UI ' + revision + ', MIT. See LICENSE.txt */\n'
+# The stock Android 10 WebView (Chromium 74) cannot even parse optional chaining.
+# Compile at import time so building and playing the app never require Node or a network.
+classic = ('/*! Sakuga UI ' + revision + ', MIT. See LICENSE.txt */\n'
     + 'window.Sakuga=(()=>{' + body + 'return {' + bindings + '}})();\n')
+compiled = subprocess.run(
+    ['npx', '--yes', 'esbuild@0.25.12', '--target=es2018,chrome70', '--format=iife', '--minify', '--legal-comments=inline'],
+    input=classic, text=True, check=True, stdout=subprocess.PIPE)
+(target / 'core.js').write_text(compiled.stdout)
 (target / 'LICENSE.txt').write_bytes((source / 'LICENSE').read_bytes())

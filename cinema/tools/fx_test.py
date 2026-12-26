@@ -1,14 +1,21 @@
 """Run every player move inside a browser with networking disabled."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-import os
+import os, re
+
+assets = Path(__file__).resolve().parents[1] / "src/main/assets/sakuga"
+# Deleting Canvas methods does not make a current JavaScript parser reject newer syntax.
+# Chromium 74 fails the whole script on the first nullish or optional-chain operator.
+for filename in ("core.js", "player.js"):
+    text = (assets / filename).read_text()
+    assert not re.search(r"\?\?|\?\.(?![0-9])", text), f"Android 10 syntax regression in {filename}"
+
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.getenv('CHROMIUM'), headless=True, args=['--no-sandbox'])
     for legacy in (False, True):
         page = browser.new_page(viewport={"width": 900, "height": 420})
         errors, requests = [], []
         page.on('pageerror', lambda error: errors.append(str(error)))
-        assets = Path(__file__).resolve().parents[1] / "src/main/assets/sakuga"
         def intercept(route):
             url = route.request.url
             if url in ["http://localhost/" + f for f in ["index.html", "core.js", "player.js", "faces.css"]]:
@@ -32,6 +39,12 @@ with sync_playwright() as p:
             page.evaluate("key => react(key,true,true,450,225,80,48,1)", key)
             page.wait_for_timeout(210)
             assert page.evaluate("!/[ぁ-ヿ]/.test(document.body.textContent)"), key
+        for center, direction in [(74, -1), (826, 1)]:
+            assert page.evaluate("""([x, dir]) => {
+                react('seek',true,true,x,210,48,48,dir);
+                const r = anchor.getBoundingClientRect();
+                return [r.left + r.width/2, r.top + r.height/2, Sakuga.FX.stats().items > 0];
+            }""", [center, direction]) == [center, 210, True]
         page.evaluate("() => { for (let i=0; i<500; i++) react('seek',true,true,400,220,48,48,i%2?1:-1) }")
         page.wait_for_timeout(3200)
         assert not errors, errors

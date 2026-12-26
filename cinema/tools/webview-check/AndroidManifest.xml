@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="check.sakuga">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="37"/>
+    <application android:label="Sakuga WebView check" android:testOnly="true">
+        <activity android:name=".Effects" android:exported="true"/>
+    </application>
+</manifest>

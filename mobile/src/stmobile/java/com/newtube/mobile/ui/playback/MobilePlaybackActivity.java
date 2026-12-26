@@ -359,6 +359,7 @@ public class MobilePlaybackActivity extends MobileActivity
     /** MEETUBE(ambient): the YouTube-style glow behind the watch page. */
     private AmbientGlow mAmbient;
     private LightStrip mCinemaStrip;
+    private boolean mVideoEffectsAttached;
     /** MEETUBE(shorts): the vertical player mode for videos from the Shorts tab. */
     private ShortsOverlay mShorts;
     private ShortsOverlay.Host mShortsHost;
@@ -3098,6 +3099,35 @@ public class MobilePlaybackActivity extends MobileActivity
         }
     }
 
+    // MeeTune covers the video controls. Starting Chromium and sampling the hidden frame
+    // while the audio service binds delays its first callback, especially on cold starts.
+    private void syncVideoEffects(@Nullable Video item) {
+        if (!mIsResumed || mVideoArea == null || mPlayerView == null) return;
+        boolean visible = item != null && !(com.newtube.mobile.ui.meetune.MeeTune.isMusic(item)
+                && com.newtube.mobile.ui.meetune.MeeTune.musicPlayer(this));
+        if (!visible) {
+            detachVideoEffects();
+        } else if (!mVideoEffectsAttached) {
+            mVideoEffectsAttached = true;
+            mCinemaStrip = LightStrip.attach(mVideoArea, mPlayerView.getContentFrame(),
+                    () -> mHdrOutput && mHdrSurface != null && !mHdrSwapPending
+                            ? mHdrSurface.getHolder().getSurface() : mSessionSurface,
+                    () -> mHdrOutput || mHdrSwapPending ? null : mVideoTexture,
+                    () -> mExoPlayerController != null && isPlaying() && !mIsInPip && !mAudioOnly);
+            SakugaLayer.open(mVideoArea);
+        }
+    }
+
+    private void detachVideoEffects() {
+        if (!mVideoEffectsAttached) return;
+        mVideoEffectsAttached = false;
+        if (mCinemaStrip != null) {
+            mCinemaStrip.close();
+            mCinemaStrip = null;
+        }
+        if (mVideoArea != null) SakugaLayer.close(mVideoArea);
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -3137,13 +3167,7 @@ public class MobilePlaybackActivity extends MobileActivity
             GlassControls.style(mPlayPauseButton, mPrevButton, mNextButton, mBackButton, mAudioButton,
                     mCastButton, mSubtitlesButton, mMoreButton, mFullscreenButton, mSpeedButton, mActionsToggle,
                     mPlayerLock, mPlayerUnlock, mSpeedPill, mQualityPill, mVoicePill, mAudioTrackPill, mBottomRow);
-            if (mCinemaStrip != null) mCinemaStrip.close();
-            mCinemaStrip = LightStrip.attach(mVideoArea, mPlayerView.getContentFrame(),
-                    () -> mHdrOutput && mHdrSurface != null && !mHdrSwapPending
-                            ? mHdrSurface.getHolder().getSurface() : mSessionSurface,
-                    () -> mHdrOutput || mHdrSwapPending ? null : mVideoTexture,
-                    () -> mExoPlayerController != null && isPlaying() && !mIsInPip && !mAudioOnly);
-            SakugaLayer.open(mVideoArea);
+            syncVideoEffects(getVideo());
         }
         if (isShortsMode()) { // MEETUBE(issue #672): back from Settings with edge to edge switched
             reinsetShorts();
@@ -3349,11 +3373,7 @@ public class MobilePlaybackActivity extends MobileActivity
     @Override
     protected void onPause() {
         if (mMeeTune != null) mMeeTune.stopCheck();
-        if (mCinemaStrip != null) {
-            mCinemaStrip.close();
-            mCinemaStrip = null;
-        }
-        if (mVideoArea != null) SakugaLayer.close(mVideoArea);
+        detachVideoEffects();
         if (mVideoArea != null) {
             mVideoArea.removeCallbacks(mShortsSingleTap); // MEETUBE(issue #172): no tap after leaving.
         }
@@ -5120,6 +5140,7 @@ public class MobilePlaybackActivity extends MobileActivity
     }
 
     private void updateMeeTune(@Nullable Video item) {
+        syncVideoEffects(item);
         boolean music = item != null && com.newtube.mobile.ui.meetune.MeeTune.isMusic(item)
                 && com.newtube.mobile.ui.meetune.MeeTune.musicPlayer(this);
         com.newtube.mobile.ui.meetune.MeeTuneEq.setPlaying(music); // MeeTune's equalizer: its songs only

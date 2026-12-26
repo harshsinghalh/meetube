@@ -260,4 +260,24 @@ CINEMA_RENDER=1 ./gradlew :mobile:testStmobileDebugUnitTest --tests '*PreviewRen
 
 Check the results in `cinema/build/frames/` before copying them to [docs](docs/). The demo includes a brief flash.
 
-The local Sakuga engine comes from [this revision](https://github.com/LeeHongji/sakuga-ui/tree/fcb5255a6a961cffdfdeade15ac028c17c2c566d). [The import script](tools/sakuga.py) translates 17 Japanese sound cues and wraps the original engine for offline use. Pass the checked-out Sakuga directory as its argument. [Player events](src/main/assets/sakuga/player.js) select the effects. [SakugaMotion](src/main/java/com/newtube/mobile/cinema/SakugaMotion.java) adapts eight motion presets to Android controls. Unrelated web widgets are outside the Android integration.
+The local Sakuga engine comes from [this revision](https://github.com/LeeHongji/sakuga-ui/tree/fcb5255a6a961cffdfdeade15ac028c17c2c566d). [The import script](tools/sakuga.py) translates 17 Japanese sound cues and wraps the original engine for offline use. Pass the checked-out Sakuga directory as its argument. Regeneration uses Node and the pinned esbuild version to target Chromium 70 syntax, including the stock Android 10 WebView. Normal Android builds use the checked-in output. [Player events](src/main/assets/sakuga/player.js) select the effects. [SakugaMotion](src/main/java/com/newtube/mobile/cinema/SakugaMotion.java) adapts eight motion presets to Android controls. Unrelated web widgets are outside the Android integration.
+
+### Sakuga on a stock Android WebView
+
+A modern browser with an older Canvas API still understands newer JavaScript. Use an Android 10 emulator with its original WebView to check the parser and rendering path together. The standalone test below extracts the player assets from the specified APK and starts a WebView with the same access restrictions as the player. The test package has no internet permission. It does not start the full Lighting app or test its media service.
+
+Set `ANDROID_SERIAL` to the test emulator and `APK` to the installer under test. Use JDK 21 and Android build tools 36.0.0. The signing key below is disposable and only for the test package.
+
+```sh
+out=$(mktemp -d)
+bash cinema/tools/webview-check/build.sh "$out" "$APK"
+keytool -genkeypair -keystore "$out/test.jks" -storepass android -keypass android \
+  -dname 'CN=Local test' -keyalg RSA -validity 2 -alias test
+"$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$out/test.jks" --ks-pass pass:android \
+  --out "$out/test.apk" "$out/tests-unsigned.apk"
+adb install --no-streaming -t -r "$out/test.apk"
+adb shell am start -S -n check.sakuga/.Effects
+adb logcat -T 60 -s SakugaCheck:I
+```
+
+Look for the current WebView version followed by 14 moves, a seek centered at (74, 210), visible particles and a final `PASS idle=[0,0] errors=0`. The two zeros represent remaining effects and lettering after seven seconds. Stop logcat and run `adb uninstall check.sakuga` to remove the test package.
