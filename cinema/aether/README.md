@@ -4,6 +4,8 @@ Lighting 1.0.13 includes [AETHER 3.2](https://github.com/GHOSTxASR/AETHER/tree/5
 
 When MeeTune has a music session, the pane observes that player and its queue. Play, pause, seek and skips use the current session. Starting new music in AETHER or editing the queue can switch to AETHER's playback service. Its mixer and offline features require that service. Audio libraries, downloads, authentication and saved queues remain specific to each engine. Use Back at the top level or **AETHER Settings → MeeTune** to return to the previous page. The MeeTune mini-player controls an active AETHER session. Some accounts may require sign-in again after updating.
 
+On first use, the welcome screen defers the AETHER audio service until onboarding finishes. Software-only video decoding, reduced motion, battery saver and low-memory devices use a still from the same water scene. The original loop runs when the device supports hardware decoding at the source size and frame rate.
+
 ## Building from reviewed source
 
 Run in a clean checkout with recursive submodules, JDK 21, Android platform 37 and build tools 36.0.0. The native analysis and loop mix libraries come from the checksum-pinned [official release](https://github.com/GHOSTxASR/AETHER/releases/tag/v3.2.0). Their [C++ source and CMake project](https://github.com/GHOSTxASR/AETHER/tree/5294b7e55a9c2df32bde2f5a671a8cff11730401/player/src/main/cpp) use NDK 28.2.13676358 and CMake 3.22.1. All Android, Compose and JVM modules build from the public Git revision.

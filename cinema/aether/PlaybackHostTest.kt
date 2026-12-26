@@ -41,6 +41,9 @@ class PlaybackHostTest {
         val queue = (1..30).map { Track(MediaId.of("ytm", "id$it"), "Song $it", emptyList()) }
         val connection = PlaybackConnection(Application(), scope)
         try {
+            connection.inherit(player, { emptyList() }) { fail("Empty queue command") }
+            assertFalse(connection.inherited)
+            assertEquals(0, attached)
             repeat(500) {
                 connection.inherit(player, { queue }) { cmd -> taps.add(cmd) }
                 assertEquals(1, attached)

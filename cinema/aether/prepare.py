@@ -74,6 +74,14 @@ def prepare(repo, apk):
     here=Path(__file__).resolve().parent
     (app/"MainActivity.kt").unlink()
     shutil.copyfile(here/"LightingPane.kt",app/"LightingPane.kt")
+    shutil.copyfile(here/"LightingWelcome.kt",app/"LightingWelcome.kt")
+    change(app/"ui/onboarding/Onboarding.kt", "private fun Water(modifier: Modifier) {",
+        """private fun Water(modifier: Modifier) {
+    app.aether.LightingWelcome(modifier, LocalReduceMotion.current) { MovingWater(modifier) }
+}
+
+@Composable
+private fun MovingWater(modifier: Modifier) {""")
     test=root/"player/src/test/kotlin/app/aether/player/PlaybackHostTest.kt"
     test.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(here/"PlaybackHostTest.kt",test)

@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.View
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -21,6 +22,7 @@ import app.aether.ui.AetherRoot
 import java.util.function.Consumer
 import java.util.function.Supplier
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** The optional AAR exposes framework types so the lightweight builds need no Compose dependencies. */
@@ -110,7 +112,7 @@ object LightingPane {
                         artwork = row.getString("art")?.let { Artwork.single(it) } ?: Artwork.None)
                 }
             }, callback)
-        } else playback.connect()
+        }
         if (boot && container.settings.onboarded.value) container.askHomeAhead()
         actions = callback
         return ComposeView(activity).apply {
@@ -138,6 +140,16 @@ object LightingPane {
                     }
                 }
                 AetherRoot(container, playBoot = boot, systemReducesMotion = reduced)
+                // The welcome film already owns a video decoder. Starting the audio service
+                // during cold composition can exhaust Android's service-start deadline.
+                // Dispose cancels this wait when the user returns to MeeTune. Explicit queue
+                // actions can still connect immediately through PlaybackConnection.with.
+                LaunchedEffect(playback) {
+                    container.settings.onboarded.first { it }
+                    withFrameNanos { }
+                    withFrameNanos { }
+                    if (!playback.inherited) playback.connect()
+                }
             }
         }
     }

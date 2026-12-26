@@ -55,7 +55,7 @@ def verify(apk):
             if "phone" in apk.name and "assets/"+model not in z.namelist():
                 continue
             require(hashlib.sha256(z.read("assets/"+model)).hexdigest()==digest, "Unexpected Automix model")
-        need = {s.encode() for s in ("Lapp/aether/AetherApp;", "Lapp/aether/LightingPane;",
+        need = {s.encode() for s in ("Lapp/aether/AetherApp;", "Lapp/aether/LightingPane;", "Lapp/aether/LightingWelcomeKt;",
                 "Lapp/aether/player/PlaybackService;", "Lcom/newtube/mobile/ui/meetune/AetherMode;", "Lcom/euthopiar/PlaybackPins;",
                 "Lcom/newtube/mobile/ui/meetune/JoiEditor;", "Lcom/newtube/mobile/ott/UpdateActivity;",
                 "Lcom/euthopiar/StudioActivity;", "Lcom/newtube/mobile/ui/playback/LockPanel;")}

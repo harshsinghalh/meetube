@@ -19,7 +19,7 @@
 
     fun inherit(player: Player, tracks: () -> List<Track>, command: java.util.function.Consumer<String>) {
         val incoming = tracks()
-        if (incoming.isEmpty()) return connect()
+        if (incoming.isEmpty()) return
         detachInherited()
         ticker?.cancel()
         host = player

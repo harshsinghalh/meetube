@@ -14,6 +14,7 @@ import android.provider.MediaStore;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -117,21 +118,57 @@ public final class JoiProbe extends Instrumentation {
         } finally { frame.recycle(); }
     }
 
+    private static boolean same(String label, CharSequence value) {
+        return value != null && label.equalsIgnoreCase(value.toString().trim());
+    }
+
+    // Some Android versions skip Compose virtual descendants in findAccessibilityNodeInfosByText.
+    private AccessibilityNodeInfo match(AccessibilityNodeInfo root, String label, int depth) {
+        if (root == null || depth > 64) return null;
+        if (root.isVisibleToUser() &&
+                (same(label,root.getText()) || same(label,root.getContentDescription()))) return root;
+        for (int i=0; i<root.getChildCount(); ++i) {
+            var child = match(root.getChild(i),label,depth+1);
+            if (child != null) return child;
+        }
+        return null;
+    }
+
+    private AccessibilityNodeInfo locate(String label) {
+        var root = getUiAutomation().getRootInActiveWindow();
+        if (root == null || !APP.equals(String.valueOf(root.getPackageName()))) return null;
+        for (var node : root.findAccessibilityNodeInfosByText(label)) {
+            if (node.isVisibleToUser() &&
+                    (same(label,node.getText()) || same(label,node.getContentDescription()))) return node;
+        }
+        return match(root,label,0);
+    }
+
     private void visible(String label, boolean click) {
-        long until = SystemClock.elapsedRealtime()+120000;
+        Log.i(TAG, (click ? "Click " : "Verify ") + label);
+        long until = SystemClock.elapsedRealtime()+210000;
         while (SystemClock.elapsedRealtime()<until) {
-            var root = getUiAutomation().getRootInActiveWindow();
-            if (root != null && APP.contentEquals(root.getPackageName())) {
-                for (var node : root.findAccessibilityNodeInfosByText(label)) {
-                    if (node.getText() == null || !label.contentEquals(node.getText())) continue;
-                    if (!click) return;
-                    while (node != null && !node.isClickable()) node = node.getParent();
-                    if (node != null && node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)) return;
-                }
+            var node = locate(label);
+            if (node != null) {
+                if (!click) return;
+                while (node != null && !node.isClickable()) node = node.getParent();
+                if (node != null && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return;
             }
-            SystemClock.sleep(600);
+            SystemClock.sleep(800);
         }
         throw new AssertionError("Not visible: " + label);
+    }
+
+    // A cold Compose tree can still be mounting when performClick returns. Wait for
+    // two draws before querying Android's accessibility service on a software AVD.
+    private void awaitFrames(Activity activity) throws Exception {
+        var ready = new java.util.concurrent.CountDownLatch(1);
+        runOnMainSync(() -> {
+            View root = activity.getWindow().getDecorView();
+            root.postOnAnimation(() -> root.postOnAnimation(() -> root.post(ready::countDown)));
+        });
+        if (!ready.await(180,java.util.concurrent.TimeUnit.SECONDS))
+            throw new AssertionError("No frame callbacks in " + activity.getClass().getSimpleName());
     }
 
     private void mode(Activity music) throws Exception {
@@ -146,8 +183,14 @@ public final class JoiProbe extends Instrumentation {
         capture("mode-settings");
         ActivityMonitor unexpected = addMonitor("app.aether.MainActivity",null,true);
         tap(music,"Use AETHER");
+        awaitFrames(music);
         visible("A private room for music",false);
         capture("aether");
+        var manager = music.getSystemService(android.app.ActivityManager.class);
+        for (var item : manager.getRunningServices(Integer.MAX_VALUE)) {
+            if ("app.aether.player.PlaybackService".equals(item.service.getClassName()))
+                throw new AssertionError("AETHER service started during first-run welcome");
+        }
         boolean[] present = {false};
         runOnMainSync(() -> {
             View pane = music.getWindow().getDecorView().findViewWithTag("meetune.aether");
@@ -160,22 +203,45 @@ public final class JoiProbe extends Instrumentation {
         removeMonitor(unexpected);
     }
 
-    private void verifyScreen(Activity music, String component, String text, String name) throws Exception {
-        Intent intent = new Intent().setClassName(APP,component).putExtra("lighting.intro",false);
+    private static final String CC = "Always show caption button";
+
+    private boolean captionChecked() {
+        var node = locate(CC);
+        while (node != null && !node.isCheckable()) node = node.getParent();
+        if (node == null) throw new AssertionError("Missing CC switch");
+        return node.isChecked();
+    }
+
+    private void openStudio(Activity music) {
+        Intent intent = new Intent().setClassName(APP,"com.euthopiar.StudioActivity");
         runOnMainSync(() -> music.startActivity(intent));
-        long until=SystemClock.elapsedRealtime()+120000;
-        while (SystemClock.elapsedRealtime()<until) {
-            SystemClock.sleep(350);
-            var tree=getUiAutomation().getRootInActiveWindow();
-            if (tree==null || !APP.contentEquals(tree.getPackageName())
-                    || tree.findAccessibilityNodeInfosByText(text).isEmpty()) continue;
-            capture(name);
-            sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
-            SystemClock.sleep(800);
-            return;
-        }
-        capture(name+"-error");
-        throw new AssertionError("Missing "+text+" in "+component);
+        visible("Customize My OTT",false);
+    }
+
+    private void pins(Activity music) throws Exception {
+        openStudio(music);
+        capture("studio");
+        visible("Player",true);
+        visible("Pinned audio language",false);
+        visible("Pinned caption language",false);
+        visible("Pinned server",false);
+        visible(CC,false);
+        boolean initial = captionChecked();
+        visible(CC,true);
+        long until = SystemClock.elapsedRealtime()+30000;
+        while (SystemClock.elapsedRealtime()<until && captionChecked()==initial) SystemClock.sleep(300);
+        if (captionChecked()==initial) throw new AssertionError("CC did not change");
+        visible("Save",true);
+        long end = SystemClock.elapsedRealtime()+45000;
+        while (!music.hasWindowFocus() && SystemClock.elapsedRealtime()<end) SystemClock.sleep(300);
+        if (!music.hasWindowFocus()) throw new AssertionError("Did not return to MeeTune");
+        openStudio(music);
+        visible("Player",true);
+        visible(CC,false);
+        if (captionChecked()==initial) throw new AssertionError("CC not saved");
+        Log.i(TAG, "CC persisted after reopening My OTT");
+        capture("player-preferences");
+        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
     }
 
     private void openOtt(Activity source) throws Exception {
@@ -218,20 +284,27 @@ public final class JoiProbe extends Instrumentation {
             Context c = getTargetContext();
             Log.i(TAG, "Starting " + stage);
             boolean play = stage.equals("play") || stage.equals("all");
-            if (play || stage.equals("editor")) prepare(c);
+            boolean editor = stage.equals("editor") || stage.equals("journey") || stage.equals("all");
+            if (play || editor) prepare(c);
             ActivityMonitor monitor = addMonitor(PACKAGE+"playback.MobilePlaybackActivity",null,false);
             Activity music = startActivitySync(new Intent().setClassName(APP,PACKAGE+"meetune.MeeTuneActivity")
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             if (stage.equals("mode")) mode(music);
-            if (stage.equals("studio")) verifyScreen(music,"com.euthopiar.StudioActivity","Customize My OTT","studio");
+            if (stage.equals("studio")) pins(music);
             if (stage.equals("ott")) openOtt(music);
-            if (stage.equals("editor") || stage.equals("all")) {
+            if (editor) {
+                awaitFrames(music);
                 visible("Joi editor",false);
                 capture("album");
                 tap(music,"Joi editor");
                 visible("Cancel",false);
                 capture("editor");
                 visible("Cancel",true);
+            }
+            if (stage.equals("journey")) {
+                visible("Joi editor",false);
+                mode(music);
+                pins(music);
             }
             if (!play) {
                 result.putString("outcome","PASS " + stage);
@@ -272,7 +345,7 @@ public final class JoiProbe extends Instrumentation {
             capture("mini");
             if (stage.equals("all")) {
                 mode(music);
-                verifyScreen(music,"com.euthopiar.StudioActivity","Customize My OTT","studio");
+                pins(music);
                 openOtt(music);
             }
             result.putString("outcome","PASS Joi playback " + pos[0]);

@@ -22,8 +22,43 @@ The shortcut stays out of the way while locked, scrubbing, loading or using pict
 
 [Build from source and third-party notices](../../aether/README.md) · [My OTT controls](../../MY_OTT.md)
 
+## Installed Android 10 build
+
+These captures show the signed x86_64 package on a 432 × 864 Android 10 software emulator during testing. The playlist uses a generated local tone and gradient cover. The first My OTT activity check timed out behind a System UI dialog. The second showed the settings page just as the test deadline expired. A screenshot records the rendered result separately from a navigation assertion.
+
+<img src="android10-editor.png" alt="The local playlist open in the Joi editor" width="240"> <img src="android10-mode.png" alt="AETHER settings with the Joi dock visible" width="240"> <img src="android10-appearance.png" alt="My OTT appearance settings in the installed app" width="240">
+
+The first AETHER cold start triggered an Android timeout while its audio service was starting during onboarding. The revised pane defers that connection and uses the original water scene as a still when hardware video decoding is unavailable. The emulator recorded all 120 frames in the initial playlist sample above both the 60 and 120 Hz budgets. That result includes software CPU and GPU emulation. It provides no physical phone performance guarantee.
+
 ## Android component captures
 
 These images come from the Android UI test renderer. They show fixture data and the actual layouts. They cannot measure frame rate or demonstrate streaming availability.
 
 <img src="studio-player.png" alt="My OTT Player with caption and audio pins, saved server, and the CC button setting" width="260"> <img src="studio.png" alt="My OTT Effects with Sakura preview" width="260"> <img src="album-editor.png" alt="Joi editor at the top right of a MeeTune album" width="260">
+
+The player menus keep track selection and pinning separate. The example names below come from the test fixtures.
+
+| Audio | Captions | Server |
+| --- | --- | --- |
+| [![Audio tracks](ott-pins-audio.png)](ott-pins-audio.png) | [![Subtitles](ott-pins-subtitles.png)](ott-pins-subtitles.png) | [![Sources](ott-pins-sources.png)](ott-pins-sources.png) |
+
+## Test coverage
+
+The final automated reports contain 1,924 passing tests across 1,178 MeeTube and MeeTune cases, 51 SABR cases, 14 My OTT cases and 681 AETHER cases. These totals exclude installed-app instrumentation and the separate Python checks.
+
+* My OTT's 14 release tests cover independent language preferences, persistent pins, fallback selection across 1,200 server rotations, subtitle and audio controls, the idle CC shortcut and settings in portrait, compact and landscape layouts. The first run exposed a quality label mistaken for a server name and four issues in the settings tests. All 14 passed after corrections.
+* The AETHER suites ran 681 tests, including a simulated 500-cycle host handoff. The browser tests replayed 500 rapid timeline seeks on each of two Canvas implementations. Eight upstream sync scenarios exercise protected changes and merge conflicts.
+* The Android 10 x86_64 emulator accepted the signed update from version code 10012 to 10013 without uninstalling. The test package is separate from the downloadable APK. The emulator runs entirely in software, including graphics. Installation uses verification-only dex optimization to avoid a Package Manager timeout in that environment.
+* No physical phone, ARM runtime or 120 Hz trace was available. Live providers, account sign-in, casting, Bluetooth and real-world battery usage still require device testing. Public Euthopiar services vary by title and region.
+* The signed ARM64, ARMv7 and x86_64 installers have identical SHA-256 digests across all 3,216 shared files, including the nine DEX files. The comparison excludes ABI libraries and the three per-package signing metadata files. All three packages use the same signing certificate.
+
+### Inspecting frame timing
+
+Capture while the target screen is still running. Include a repeatable sequence such as switching Home, Library and Search ten times. Capture idle playback separately. With one test device connected, run the first command, exercise the screen, then run the second.
+
+```sh
+adb shell dumpsys gfxinfo io.github.harshsinghalh.meetube.lighting reset
+adb shell dumpsys gfxinfo io.github.harshsinghalh.meetube.lighting framestats | python3 cinema/tools/frame_stats.py --hz 60 120
+```
+
+The report counts valid HWUI samples exceeding each frame budget and shows the median and tail times by window. Android keeps a rolling buffer. A 120 Hz budget is 8.33 ms. These counts describe draw timing only. Confirm display mode and actual presentation cadence with a physical device and a Perfetto FrameTimeline trace. Video decoder output and SurfaceView frames can have separate timing.
