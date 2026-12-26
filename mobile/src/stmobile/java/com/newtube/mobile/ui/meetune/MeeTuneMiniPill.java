@@ -119,12 +119,21 @@ public final class MeeTuneMiniPill {
         @Override
         public void run() {
             ExoPlayer player = MiniPlayerBridge.getPlayer();
-            if (player == null || mPill.getVisibility() != View.VISIBLE || !mPill.isAttachedToWindow()) return;
+            if (asleep || !mPill.isShown()) return;
+            if (remote != null) {
+                android.os.Bundle state = AetherMode.mini();
+                if (state == null) return;
+                long total = state.getLong("duration");
+                mRing.setLevel(total > 0 ? state.getLong("position") / (float)total : 0f, state.getBoolean("playing"));
+                if (state.getBoolean("playing")) mPill.postDelayed(this, 250);
+                return;
+            }
+            if (player == null) return;
             long duration = player.getDuration();
             // Live: a full ring, as the player's bar (its window grows each refresh: a ring crept and snapped back).
             float level = player.isCurrentMediaItemLive() ? 1f : duration > 0 ? player.getCurrentPosition() / (float) duration : 0f;
             mRing.setLevel(level, player.getPlayWhenReady());
-            mPill.postDelayed(this, 250);
+            if (player.isPlaying()) mPill.postDelayed(this, 250);
         }
     };
     /** The link's song never came (offline, or gone back from): the last one after all. */
@@ -151,6 +160,9 @@ public final class MeeTuneMiniPill {
     private boolean mFlight; // the music player is minimizing onto the pill
     /** MEETUNE(resume): the pill shows the saved song, nothing in the player. */
     private boolean mResuming;
+    private boolean asleep;
+    private android.os.Bundle remote;
+    private Runnable cancelObserver;
     @Nullable
     private SwipeSkip mSwipe;
     @Nullable
@@ -180,7 +192,8 @@ public final class MeeTuneMiniPill {
         mNext.setOnClickListener(v -> {
             Haptics.click(v);
             Motion.pop(v);
-            if (dock != null && !mResuming) MiniPlayerBridge.next();
+            if (remote != null) AetherMode.command("next");
+            else if (dock != null && !mResuming) MiniPlayerBridge.next();
             else MeeTune.toggleLike(mActivity, mVideo, this::showLike);
         });
         mListPad = list.getPaddingBottom();
@@ -218,6 +231,11 @@ public final class MeeTuneMiniPill {
         mPlay.setOnTouchListener(mSwipe); // a swipe that starts on the buttons skips too
         mNext.setOnTouchListener(mSwipe);
         mPill.setOnClickListener(v -> {
+            if (remote != null) {
+                Haptics.click(v);
+                if (mActivity instanceof MeeTuneActivity) ((MeeTuneActivity)mActivity).aether.mount(true);
+                return;
+            }
             if (mResuming || !MiniPlayerBridge.isActive()) {
                 if (mResuming) {
                     Haptics.click(v);
@@ -233,6 +251,11 @@ public final class MeeTuneMiniPill {
             MiniPlayerBridge.expand(mActivity);
         });
         mPlay.setOnClickListener(v -> {
+            if (remote != null) {
+                Haptics.click(v);
+                AetherMode.command("toggle");
+                return;
+            }
             ExoPlayer player = MiniPlayerBridge.getPlayer();
             if (player == null || mResuming) {
                 if (mResuming) {
@@ -289,6 +312,11 @@ public final class MeeTuneMiniPill {
 
     /** Shows the pill while a MeeTune song is the mini session; true when it does. */
     boolean sync() {
+        asleep = false;
+        if (cancelObserver == null) cancelObserver = AetherMode.observe(() -> {
+            mPill.removeCallbacks(mAfterLink);
+            mPill.post(mAfterLink);
+        });
         ExoPlayer player = MiniPlayerBridge.getPlayer();
         if (player != mPlayer) {
             if (mPlayer != null) mPlayer.removeListener(mListener);
@@ -324,7 +352,16 @@ public final class MeeTuneMiniPill {
         }
     }
 
+    void sleep() {
+        asleep = true;
+        if (cancelObserver != null) cancelObserver.run();
+        cancelObserver = null;
+        mPill.removeCallbacks(mTick);
+        mPill.removeCallbacks(mAfterLink);
+    }
+
     void release() {
+        sleep();
         mPill.removeCallbacks(mTick);
         mPill.removeCallbacks(mAfterLink);
         MeeTune.setPill(null, null, null);
@@ -404,7 +441,7 @@ public final class MeeTuneMiniPill {
     }
 
     private void showLike() {
-        if (dock != null && !mResuming) {
+        if (remote != null || dock != null && !mResuming) {
             ((ImageView)mNext).setImageResource(R.drawable.ic_meetune_forward);
             mNext.setContentDescription("Next track");
             return;
@@ -423,7 +460,7 @@ public final class MeeTuneMiniPill {
             if (mVideoId != null && mPill.isShown()) mRing.lap();
             mVideoId = video.videoId;
             mVideo = video;
-            if (MeeTune.miniLike(mActivity)) MeeTune.checkLike(mActivity, mVideoId, this::showLike);
+            if (remote == null && MeeTune.miniLike(mActivity)) MeeTune.checkLike(mActivity, mVideoId, this::showLike);
         }
         showLike();
         if ((dock != null || MeeTune.miniLike(mActivity)) == (mNext.getVisibility() == View.GONE)) place(); // the switch in Settings flipped
@@ -431,8 +468,8 @@ public final class MeeTuneMiniPill {
         mTitle.setText(video.title);
         if (changed && mSwipe != null) mSwipe.songChanged();
         mArtist.setText(video.author);
-        String picked = Joi.cover(mActivity, video.videoId);
-        String art = picked == null ? MeeTune.art(video) : picked;
+        String picked = remote != null ? null : Joi.cover(mActivity, video.videoId);
+        String art = remote != null ? remote.getString("art") : picked == null ? MeeTune.art(video) : picked;
         if (!Objects.equals(art, mArtUrl)) {
             mArtUrl = art;
             var request = Glide.with(mArt).load(art).disallowHardwareConfig();
@@ -662,6 +699,24 @@ public final class MeeTuneMiniPill {
     }
 
     private boolean refresh() {
+        if (asleep) return false;
+        remote = AetherMode.mini();
+        if (remote != null) {
+            mResuming = false;
+            showVideo(null, false);
+            Video song = Video.from("aether:" + remote.getString("id"));
+            song.title = remote.getString("title");
+            song.author = remote.getString("artist");
+            fill(song, remote.getBoolean("playing"));
+            if (mPill.getVisibility() != View.VISIBLE) {
+                mPill.setTranslationX(0f);
+                mPill.setVisibility(View.VISIBLE);
+                padList();
+            }
+            place();
+            return true;
+        }
+
         if (album != null) album.syncPlay();
         if (mFlight) return true; // the player is landing here: fly() keeps the pill up
         if (mPill.getVisibility() != View.VISIBLE && MeeTune.openingLink()) { // its song goes to the player, no last song before it
@@ -843,13 +898,20 @@ public final class MeeTuneMiniPill {
             next.setMarginStart(room);
             mNext.setLayoutParams(next);
         }
-        mNext.setVisibility(dock == null && !MeeTune.miniLike(mActivity) ? View.GONE
+        mNext.setVisibility(remote == null && dock == null && !MeeTune.miniLike(mActivity) ? View.GONE
                 : gone >= 1f ? View.INVISIBLE : View.VISIBLE); // its taps stop once it has faded
     }
 
     /** Dragged down (issue #533): the song stops and the pill goes, not to come back with it. */
     private void dismiss() {
         ExoPlayer player = mResuming ? null : MiniPlayerBridge.getPlayer();
+        if (remote != null) {
+            AetherMode.hostPlaying();
+            refresh();
+            mPill.setTranslationY(0f);
+            mPill.setAlpha(1f);
+            return;
+        }
         MeeTune.forgetResume(mActivity, mVideoId);
         if (player != null) {
             player.setPlayWhenReady(false);
@@ -1000,6 +1062,11 @@ public final class MeeTuneMiniPill {
                         return true;
                     }
                     Haptics.click(mPill);
+                    if (remote != null) {
+                        AetherMode.command(dx < 0 ? "next" : "previous");
+                        mSpring.animateToFinalPosition(0f);
+                        return true;
+                    }
                     if (mResuming) { // the saved song has no queue yet: it plays, as a tap
                         MeeTune.resume(mActivity);
                         mSpring.animateToFinalPosition(0f);

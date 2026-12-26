@@ -91,6 +91,7 @@ public class JoiAlbumTest {
                 GlassSource source = new GlassSource(a);
                 root.addView(source);
                 JoiAlbum album = make(a);
+                album.onEdit(() -> { throw new AssertionError("Unexpected edit"); });
                 source.addView(album);
                 JoiArtwork cover = ReflectionHelpers.getField(album,"art");
                 ((ImageView)cover.getChildAt(0)).setImageBitmap(art);

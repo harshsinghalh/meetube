@@ -5,6 +5,16 @@ import android.os.Bundle
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -17,13 +27,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -79,11 +86,13 @@ internal fun StudioHost(fx: Effects, content: @Composable () -> Unit) {
         if (activity != null) HostHooks.styles.accept(activity,null)
     }
     val scheme = MaterialTheme.colorScheme
-    val custom = remember(fx,scheme) {
-        val bg = fx.back(scheme.background)
-        val tinted = fx.choice("palette") != 0
-        scheme.copy(background = bg, tertiary = fx.tint(),
-            surface = if (tinted || fx.on("black")) bg else scheme.surface,
+    val bg = fx.back(scheme.background)
+    val tinted = fx.choice("palette") != 0
+    val black = fx.on("black")
+    val accent = fx.tint()
+    val custom = remember(scheme,bg,tinted,black,accent) {
+        scheme.copy(background = bg, tertiary = accent,
+            surface = if (tinted || black) bg else scheme.surface,
             surfaceVariant = if (tinted) androidx.compose.ui.graphics.lerp(bg,Color.White,.09f) else scheme.surfaceVariant)
     }
     CompositionLocalProvider(LocalStudio provides open) {
@@ -98,213 +107,343 @@ internal fun StudioHost(fx: Effects, content: @Composable () -> Unit) {
     }
 }
 
-private val muted = Color(0xffb1b3c1)
-private val rowFill = Color(0xff191a22)
+private val overviewBackground = Brush.horizontalGradient(listOf(Color(0xff19191c),Color(0xff111116)))
+private val muted = Color(0xffb1b1b9)
+private val rowFill = Color(0xff1b1b1d)
 private val pill = RoundedCornerShape(50)
+private val audio = PlaybackLanguageOptions.audioLanguages
+private val captions = PlaybackLanguageOptions.subtitleLanguages
+private const val AUDIO = "Pinned audio language"
+private const val CAPTION = "Pinned caption language"
+private const val SERVER = "Pinned server"
+
+private val descriptions = mapOf(
+    "Appearance" to "Personalize colors, sheets and navigation.",
+    "Effects" to "Snow, Sakura and stars stay off your video.",
+    "Posters" to "Fine-tune the artwork in your library.",
+    "Player" to "Use your preferred tracks and server when available.",
+    "Timeline" to "Style the playhead, scrub trail and Sakuga effects.",
+    "Lighting" to "Use Fit in landscape to leave room for light."
+)
 
 @Composable
-private fun Chip(title: String, selected: Boolean, tint: Color, action: () -> Unit) {
-    Box(Modifier.heightIn(min=48.dp).clip(pill).clickable(role=Role.Button,onClick=action)
-        .padding(vertical=6.dp).background(if (selected) tint else Color(0xff24262f),pill)
-        .padding(horizontal=15.dp,vertical=9.dp),contentAlignment=Alignment.Center) {
-        Text(title,color=if (selected) Color(0xff0a0911) else Color.White,
-            fontSize=13.sp,fontWeight=if(selected) FontWeight.Bold else FontWeight.Medium)
-    }
-}
-
-@Composable
-private fun ChoiceRow(title: String, values: List<String>, selected: Int, tint: Color, set: (Int)->Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(rowFill)) {
-        Row(Modifier.fillMaxWidth().heightIn(min=56.dp).clickable(role=Role.Button) { expanded = !expanded }
-            .padding(horizontal=16.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
-            Text(title,color=Color.White,modifier=Modifier.weight(1.3f),fontSize=15.sp)
-            Text(values.getOrNull(selected).orEmpty(),color=tint,modifier=Modifier.weight(1f),
-                textAlign=androidx.compose.ui.text.style.TextAlign.End,fontSize=14.sp)
-            Text(if (expanded) "  −" else "  +",color=muted,fontSize=18.sp)
-        }
-        if (expanded) values.forEachIndexed { i, label ->
-            Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(role=Role.RadioButton) { set(i); expanded=false }
-                .padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
-                Text(if (selected == i) "●" else "○",color=if(selected==i)tint else muted)
-                Text(label,modifier=Modifier.padding(start=14.dp),fontSize=14.sp,color=Color.White)
+@OptIn(ExperimentalFoundationApi::class)
+private fun SectionTabs(current: String, tint: Color, select: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup()) {
+        for (name in StudioCatalog.sections.keys) {
+            val selected = current == name
+            val request = remember { BringIntoViewRequester() }
+            LaunchedEffect(selected) { if (selected) request.bringIntoView() }
+            Column(Modifier.bringIntoViewRequester(request)
+                .selectable(selected, role=Role.Tab) { select(name) }
+                .heightIn(min=48.dp).padding(horizontal=11.dp),
+                horizontalAlignment=Alignment.CenterHorizontally) {
+                Text(name, fontSize=14.sp, fontWeight=FontWeight.SemiBold, color=if (selected) tint else muted,
+                    modifier=Modifier.padding(top=12.dp,bottom=10.dp))
+                Box(Modifier.size(26.dp,3.dp).background(if (selected) tint else Color.Transparent,pill))
             }
         }
     }
 }
+
+@Composable
+private fun Toolbar(title: String, tint: Color, query: String?, enabled: Boolean, showSave: Boolean,
+                    back: () -> Unit, save: () -> Unit, search: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min=58.dp),verticalAlignment=Alignment.CenterVertically) {
+        IconButton(onClick=back,enabled=enabled) {
+            Icon(Icons.Rounded.ChevronLeft,if (showSave && query == null) "Cancel" else "Back",
+                Modifier.size(38.dp).background(rowFill,pill).padding(6.dp),tint=Color.White)
+        }
+        if (query != null) {
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            val placeholder = if (showSave) "Find a customization" else "Find a language"
+            BasicTextField(value=query,onValueChange={ search(it.take(60)) },singleLine=true,
+                modifier=Modifier.weight(1f).focusRequester(focus).background(rowFill,pill)
+                    .padding(horizontal=15.dp,vertical=12.dp).semantics { contentDescription=placeholder },
+                cursorBrush=SolidColor(tint),textStyle=TextStyle(color=Color.White,fontSize=16.sp),
+                decorationBox={ inner -> Box {
+                    if (query.isEmpty()) Text(placeholder,color=muted,fontSize=15.sp)
+                    inner()
+                } })
+            if (query.isNotEmpty()) IconButton({ search("") }) {
+                Icon(Icons.Rounded.Close,"Clear search",tint=Color.White)
+            }
+        } else {
+            Text(title,color=Color.White,fontSize=18.sp,fontWeight=FontWeight.SemiBold,lineHeight=22.sp,
+                modifier=Modifier.weight(1f).padding(start=6.dp).semantics { heading() })
+            if (showSave || title == AUDIO || title == CAPTION) IconButton({ search("") },enabled=enabled) {
+                Icon(Icons.Rounded.Search,"Search",tint=Color.White)
+            }
+            if (showSave) {
+                TextButton(onClick=save,enabled=enabled,contentPadding=PaddingValues(horizontal=14.dp),
+                    colors=ButtonDefaults.textButtonColors(containerColor=tint,contentColor=Color.Black)) {
+                    Text(if (enabled) "Save" else "Saving",fontWeight=FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudioRow(id: String, title: String, value: String?, tint: Color, active: Boolean,
+                      modifier: Modifier, hint: String = "", control: @Composable () -> Unit) {
+    Row(modifier.fillMaxWidth().heightIn(min=69.dp).padding(horizontal=6.dp,vertical=9.dp),
+        verticalAlignment=Alignment.CenterVertically) {
+        SettingArt(id,tint,active)
+        Column(Modifier.weight(1f).padding(horizontal=13.dp)) {
+            Text(title,color=Color.White,fontSize=15.sp,lineHeight=20.sp)
+            if (value != null) Text(value,color=tint,fontSize=13.sp,lineHeight=18.sp,maxLines=2,
+                overflow=TextOverflow.Ellipsis)
+            if (hint.isNotEmpty()) Text(hint,color=muted,fontSize=12.sp,lineHeight=16.sp)
+        }
+        control()
+    }
+}
+
+@Composable
+private fun ChoiceRow(id: String, title: String, current: String, tint: Color, enabled: Boolean, open: () -> Unit) {
+    StudioRow(id,title,current,tint,true,Modifier.clickable(enabled=enabled,role=Role.Button,onClick=open)) {
+        if (id == "accent") Box(Modifier.size(22.dp).background(tint,pill))
+        Icon(Icons.Rounded.ChevronRight,null,tint=muted)
+    }
+}
+
+@Composable
+private fun Picker(id: String, selected: String, query: String, tint: Color, choose: (String) -> Unit) {
+    val choices = remember(id) {
+        when (id) {
+            AUDIO -> audio
+            CAPTION -> captions
+            else -> StudioCatalog.all.getValue(id).values.mapIndexed { i,label -> i.toString() to label }
+        }
+    }
+    val shown = remember(choices,query) {
+        val term = query.trim()
+        if (term.isEmpty()) choices else choices.filter { it.second.contains(term,true) }
+    }
+    val language = id == AUDIO || id == CAPTION
+    LazyColumn(Modifier.fillMaxSize().selectableGroup()) {
+        if (language && query.isBlank()) item {
+            Text("Choose Stream default to remove the pin.",color=muted,fontSize=14.sp,
+                modifier=Modifier.padding(horizontal=10.dp, vertical=12.dp))
+        }
+        if (shown.isEmpty()) item { EmptySearch() }
+        items(shown,key={ it.first }) { (key,label) ->
+            val checked = selected == key
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                .background(if (checked) tint.copy(alpha=.13f) else Color.Transparent)
+                .selectable(checked,role=Role.RadioButton) { choose(key) }
+                .heightIn(min=56.dp).padding(horizontal=16.dp,vertical=9.dp),
+                verticalAlignment=Alignment.CenterVertically) {
+                if (id == "accent" || id == "palette" || id == "trackInk") {
+                    val index = key.toInt()
+                    val color = when (id) {
+                        "accent" -> Color(accents[index])
+                        "palette" -> Effects(mapOf("palette" to index)).back(Color(0xff101015))
+                        else -> if (index==1) tint else Effects(mapOf("trackInk" to index)).track()
+                    }
+                    Box(Modifier.padding(end=15.dp).size(28.dp).background(color,pill)
+                        .border(1.dp,Color.White.copy(alpha=.32f),pill))
+                }
+                Text(label,Modifier.weight(1f),color=if (checked) tint else Color.White,fontSize=16.sp)
+                if (checked) Icon(Icons.Rounded.Check,null,tint=tint)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptySearch() {
+    Text("No matching settings",color=muted,modifier=Modifier.padding(20.dp))
+}
+
+@Composable
+private fun OverviewLabel(group: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(group,color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp,
+            modifier=Modifier.semantics { heading() })
+        Text(descriptions[group].orEmpty(),color=muted,fontSize=13.sp,lineHeight=18.sp)
+    }
+}
+
+private fun matchesLanguage(term: String, label: String, values: List<Pair<String,String>>) =
+    label.contains(term,true) || values.any { it.second.contains(term,true) }
 
 @Composable
 internal fun StudioPanel(start: String, close: () -> Unit) {
     val context = LocalContext.current
-    val store = remember { context.getSharedPreferences(HostHooks.OPTIONS, Context.MODE_PRIVATE) }
+    val store = remember { context.getSharedPreferences(HostHooks.OPTIONS,Context.MODE_PRIVATE) }
     val initial = remember { StudioCatalog.normalize(store.all) }
     var draft by rememberSaveable { mutableStateOf(initial) }
     val repo = remember { PreferencesRepository.getInstance(context.applicationContext) }
-    val language by repo.preferredSubtitleLanguage.collectAsState(initial="en")
-    var selectedLanguage by rememberSaveable { mutableStateOf<String?>(null) }
+    val pins by repo.playbackPins.collectAsState(initial=PlaybackPins())
+    var audioDraft by rememberSaveable { mutableStateOf<String?>(null) }
+    var captionDraft by rememberSaveable { mutableStateOf<String?>(null) }
+    var clearServer by rememberSaveable { mutableStateOf(false) }
     val fx = remember(draft) { Effects(draft) }
     val tint = fx.tint()
-    var term by rememberSaveable { mutableStateOf("") }
-    var group by rememberSaveable { mutableStateOf(start) }
+    var search by rememberSaveable { mutableStateOf<String?>(null) }
+    var group by rememberSaveable { mutableStateOf(start.takeIf { it in StudioCatalog.sections } ?: "Appearance") }
+    var picker by rememberSaveable { mutableStateOf<String?>(null) }
+    var pickerSearch by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     val scroll = rememberLazyListState()
+    val term = search.orEmpty().trim()
+    LaunchedEffect(term) { if (term.isNotEmpty()) scroll.scrollToItem(0) }
     val visible = remember(group,term) {
-        if (term.isBlank()) StudioCatalog.sections.getValue(group)
-        else StudioCatalog.all.values.filter { opt -> opt.title.contains(term.trim(),true) ||
-            opt.values.any { it.contains(term.trim(),true) } }
+        if (term.isEmpty()) StudioCatalog.sections.getValue(group)
+        else StudioCatalog.all.values.filter { opt -> opt.title.contains(term,true) ||
+            opt.values.any { it.contains(term,true) } || opt.hint.contains(term,true) }
     }
-    val captions = if (term.isBlank()) group=="Player" else
-        "english captions default subtitle language".contains(term.trim(),true)
-    LaunchedEffect(group,term) { scroll.scrollToItem(0) }
-    androidx.activity.compose.BackHandler { if (!saving) close() }
-    val save = {
-        if (!saving) {
-            saving = true
-            val changes = Bundle()
-            for ((key,value) in draft) if (initial[key] != value) {
-                if (value is Boolean) changes.putBoolean(key,value)
-                if (value is Int) changes.putInt(key,value)
-            }
-            scope.launch {
-                val ok = try {
-                    withContext(Dispatchers.IO) {
-                        val written = changes.isEmpty || HostHooks.save.apply(context.applicationContext,changes)
-                        if (written) {
-                            val edit = store.edit()
-                            for (key in changes.keySet()) when (val v = changes.get(key)) {
-                                is Boolean -> edit.putBoolean(key,v)
-                                is Int -> edit.putInt(key,v)
-                            }
-                            edit.apply()
-                            selectedLanguage?.let { repo.setPreferredSubtitleLanguage(it) }
-                        }
-                        written
-                    }
-                } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
-                  catch (_: Exception) { false }
-                saving = false
-                if (ok) close() else error = true
-            }
+    val showAudio = if (term.isEmpty()) group=="Player" else matchesLanguage(term,AUDIO,audio)
+    val showCaption = if (term.isEmpty()) group=="Player"
+        else matchesLanguage(term,"$CAPTION subtitles default subtitle language",captions)
+    val showServer = if (term.isEmpty()) group=="Player" else "$SERVER source stream".contains(term,true)
+    fun back() {
+        if (saving) return
+        when {
+            pickerSearch != null -> pickerSearch = null
+            picker != null -> picker = null
+            search != null -> search = null
+            else -> close()
         }
-        Unit
     }
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xff08090e)).safeDrawingPadding().imePadding(),
+    androidx.activity.compose.BackHandler { back() }
+    fun save() {
+        if (saving) return
+        saving = true
+        error = false
+        val changes = Bundle()
+        for ((key,value) in draft) if (initial[key] != value) {
+            if (value is Boolean) changes.putBoolean(key,value)
+            if (value is Int) changes.putInt(key,value)
+        }
+        val selectedAudio = audioDraft
+        val selectedCaption = captionDraft
+        val server = if (clearServer) "" else null
+        scope.launch {
+            val ok = try {
+                withContext(Dispatchers.IO) {
+                    val written = changes.isEmpty || HostHooks.save.apply(context.applicationContext,changes)
+                    if (written) {
+                        if (selectedAudio != null || selectedCaption != null || server != null) {
+                            repo.setPlaybackPins(selectedAudio,selectedCaption,server)
+                        }
+                        val edit = store.edit()
+                        for (key in changes.keySet()) when (val v = changes.get(key)) {
+                            is Boolean -> edit.putBoolean(key,v)
+                            is Int -> edit.putInt(key,v)
+                        }
+                        edit.apply()
+                    }
+                    written
+                }
+            } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+              catch (_: Exception) { false }
+            saving = false
+            if (ok) close() else error = true
+        }
+    }
+    val config = LocalConfiguration.current
+    val split = (config.screenWidthDp >= 590 && config.screenHeightDp <= 460) || config.screenWidthDp >= 840
+    Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding().imePadding(),
         contentAlignment=Alignment.TopCenter) {
-        val compact = maxHeight < 490.dp
-        Column(Modifier.widthIn(max=680.dp).fillMaxWidth().fillMaxHeight().padding(horizontal=16.dp)) {
-            Row(Modifier.fillMaxWidth().heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
-                TextButton(enabled=!saving,onClick=close) { Text("Cancel",color=muted) }
-                Text("Customize My OTT",modifier=Modifier.weight(1f),fontSize=if(compact)15.sp else 17.sp,
-                    textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontWeight=FontWeight.Bold,color=Color.White)
-                TextButton(enabled=!saving,onClick=save) { Text(if(saving)"Saving" else "Save",color=tint,fontWeight=FontWeight.Bold) }
+        Column(Modifier.widthIn(max=if (split) 920.dp else 680.dp).fillMaxSize().padding(horizontal=12.dp)) {
+            val pick = picker
+            if (pick != null) {
+                val title = StudioCatalog.all[pick]?.title ?: pick
+                val selected = when (pick) {
+                    AUDIO -> audioDraft ?: pins.audio
+                    CAPTION -> captionDraft ?: pins.caption
+                    else -> draft.getValue(pick).toString()
+                }
+                Toolbar(title,tint,pickerSearch,true,false,::back,::save) { pickerSearch = it }
+                Picker(pick,selected,pickerSearch.orEmpty(),tint) { code ->
+                    when (pick) {
+                        AUDIO -> audioDraft=code
+                        CAPTION -> captionDraft=code
+                        else -> draft = draft + (pick to StudioCatalog.all.getValue(pick).checked(code.toInt()))
+                    }
+                    pickerSearch = null
+                    picker = null
+                }
+                return@Column
             }
-            if (!compact || term.isNotEmpty()) {
-                BasicTextField(value=term,onValueChange={ term=it.take(60) },singleLine=true,
-                    modifier=Modifier.fillMaxWidth().clip(pill).background(rowFill).padding(horizontal=18.dp,vertical=13.dp)
-                        .semantics { contentDescription="Find a customization" },
-                    cursorBrush=SolidColor(tint),textStyle=TextStyle(color=Color.White,fontSize=15.sp),
-                    decorationBox={ inner -> Box { if (term.isEmpty()) Text("Find a customization",color=muted,fontSize=15.sp); inner() } })
-                Spacer(Modifier.height(6.dp))
-            }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                StudioCatalog.sections.keys.forEach { name ->
-                    Chip(name,group==name && term.isBlank(),tint) { term=""; group=name }
+            Toolbar("Customize My OTT",tint,search,!saving,true,::back,::save) { search=it }
+            if (search == null) SectionTabs(group,tint) { name ->
+                if (!saving && group != name) {
+                    group = name
+                    scope.launch { scroll.scrollToItem(0) }
                 }
             }
             if (error) Text("Couldn’t save. Try again.",color=Color(0xffffaa93))
-            LazyColumn(state=scroll,modifier=Modifier.fillMaxWidth().weight(1f),
-                contentPadding=PaddingValues(vertical=10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                if (term.isBlank()) item("sample") {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(
-                        Brush.horizontalGradient(listOf(fx.back(Color(0xff161822)),androidx.compose.ui.graphics.lerp(rowFill,tint,.15f))))
-                        .padding(horizontal=16.dp,vertical=13.dp)) {
-                        Text(group,color=Color.White,fontWeight=FontWeight.Bold,fontSize=19.sp)
-                        val description = when (group) {
-                            "Player" -> "Choose your main buttons. The arrow reveals everything else."
-                            "Timeline" -> "Drag with a trail, a glow or both. Reduced motion takes priority."
-                            "Effects" -> "Snow, petals and stars stay off the video."
-                            "Lighting" -> "Use Fit in landscape. Each side follows the nearest edge."
-                            "Posters" -> "Choose what appears on catalog posters."
-                            else -> "These settings apply to My OTT only."
+            Row(Modifier.fillMaxWidth().weight(1f)) {
+                val card = Modifier.clip(RoundedCornerShape(20.dp)).background(overviewBackground).padding(15.dp)
+                if (split && term.isEmpty()) {
+                    Column(Modifier.fillMaxWidth(.33f).padding(end=12.dp,top=9.dp,bottom=9.dp)
+                        .verticalScroll(rememberScrollState()).then(card)) {
+                        SectionArt(group,fx,Modifier.fillMaxWidth().height(81.dp))
+                        OverviewLabel(group,Modifier.padding(top=10.dp))
+                    }
+                }
+                LazyColumn(state=scroll,modifier=Modifier.weight(1f),
+                    contentPadding=PaddingValues(top=9.dp,bottom=24.dp)) {
+                    if (!split && term.isEmpty()) item("sample") {
+                        Row(Modifier.fillMaxWidth().padding(bottom=8.dp).then(card),
+                            verticalAlignment=Alignment.CenterVertically) {
+                            OverviewLabel(group,Modifier.weight(1f).padding(end=12.dp))
+                            SectionArt(group,fx,Modifier.fillMaxWidth(.38f).height(81.dp))
                         }
-                        Text(description,color=Color(0xffd4d5dd),fontSize=13.sp,lineHeight=18.sp)
                     }
-                }
-                if (captions) item("captions") {
-                    val options = PlaybackLanguageOptions.subtitleLanguages
-                    ChoiceRow("Default subtitle language",options.map { it.second },
-                        options.indexOfFirst { it.first == (selectedLanguage ?: language) }.coerceAtLeast(0),tint) {
-                        selectedLanguage = options[it].first
+                    if (showCaption) item("captions") {
+                        val selected = captionDraft ?: pins.caption
+                        ChoiceRow(CAPTION,CAPTION,PlaybackLanguageOptions.labelForSubtitle(selected),tint,!saving) { picker=CAPTION }
                     }
-                }
-                items(visible,key={ it.id },contentType={ it.initial is Boolean }) { option ->
-                    val value = draft.getValue(option.id)
-                    fun update(next: Any) { if (!saving) draft = draft + (option.id to option.checked(next)) }
-                    if (value is Boolean) {
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(rowFill)
-                            .heightIn(min=56.dp).toggleable(value=value,enabled=!saving,role=Role.Switch) { update(it) }
-                            .padding(horizontal=16.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
-                            if (!compact) {
-                                Tile(option.id, if (value) tint else muted, value)
-                                Spacer(Modifier.width(12.dp))
+                    if (showAudio) item("audio") {
+                        val selected = audioDraft ?: pins.audio
+                        ChoiceRow(AUDIO,AUDIO,PlaybackLanguageOptions.labelForAudio(selected),tint,!saving) { picker=AUDIO }
+                    }
+                    if (showServer) item("server") {
+                        val saved = pins.server
+                        val pinned = saved.isNotEmpty() && !clearServer
+                        StudioRow(SERVER,SERVER,if (pinned) PlaybackPins.serverLabel(saved) else null,tint,pinned,
+                            Modifier,if (pinned) "" else "Pin a server in the player’s Sources menu.") {
+                            if (saved.isNotEmpty()) TextButton(enabled=!saving,onClick={ clearServer=!clearServer }) {
+                                Text(if (clearServer) "Undo" else "Clear",color=tint)
                             }
-                            Text(option.title,Modifier.weight(1f).padding(end=12.dp),color=Color.White,fontSize=15.sp)
-                            Switch(checked=value,onCheckedChange=null,
-                                colors=SwitchDefaults.colors(checkedThumbColor=Color.White,checkedTrackColor=tint,
-                                    uncheckedThumbColor=Color.White,uncheckedTrackColor=Color(0xff515260)))
                         }
-                    } else ChoiceRow(option.title,option.values,value as Int,tint) { update(it) }
+                    }
+                    items(visible,key={ it.id },contentType={ it.initial is Boolean }) { option ->
+                        val value = draft.getValue(option.id)
+                        if (value is Boolean) {
+                            StudioRow(option.id,option.title,null,tint,value,Modifier.toggleable(
+                                value=value,enabled=!saving,role=Role.Switch) {
+                                    draft = draft + (option.id to it)
+                                },option.hint) {
+                                Switch(checked=value,onCheckedChange=null,enabled=!saving,
+                                    colors=SwitchDefaults.colors(checkedThumbColor=Color.White,checkedTrackColor=tint,
+                                        uncheckedThumbColor=Color.White,uncheckedTrackColor=Color(0xff48484d),
+                                        uncheckedBorderColor=Color.Transparent))
+                            }
+                        } else ChoiceRow(option.id,option.title,option.values[value as Int],tint,!saving) {
+                            picker=option.id
+                        }
+                    }
+                    if (visible.isEmpty() && !showCaption && !showAudio && !showServer) item("empty") { EmptySearch() }
+                    if (term.isEmpty()) item("reset") {
+                        TextButton(enabled=!saving,onClick={
+                            draft = draft + visible.associate { it.id to it.initial }
+                            if (group=="Player") {
+                                captionDraft="en"
+                                audioDraft="en"
+                                clearServer=true
+                            }
+                        }) { Text("Reset this section",color=tint) }
+                    }
                 }
-                if (visible.isEmpty() && !captions) item("empty") {
-                    Text("No matching settings",color=muted,modifier=Modifier.padding(20.dp))
-                }
-                if (term.isBlank()) item("reset") {
-                    TextButton(onClick={
-                        draft = draft + visible.associate { it.id to it.initial }
-                        if(group=="Player") selectedLanguage="en"
-                    }) { Text("Reset this section",color=tint) }
-                }
-            }
-        }
-    }
-}
-
-// Small, static previews keep a long settings list cheap to scroll.
-@Composable
-private fun Tile(id: String, tint: Color, enabled: Boolean) {
-    Canvas(Modifier.size(49.dp,36.dp).background(Color(0xff08090e),RoundedCornerShape(11.dp))) {
-        val w=size.width
-        val h=size.height
-        val mid=center
-        val unit=w*.045f
-        val ink=if(enabled) tint else tint.copy(alpha=.5f)
-        when (id) {
-            "edges","left","right","corners","gradient","sparkle","brightness","cuts" -> {
-                drawRoundRect(Brush.horizontalGradient(listOf(ink.copy(alpha=.12f),ink,Color(0xff4488aa),
-                    ink,ink.copy(alpha=.12f))),Offset(0f,h*.2f),Size(w,h*.6f),CornerRadius(unit))
-                drawRect(Color(0xff1c2333),Offset(w*.22f,h*.2f),Size(w*.56f,h*.6f))
-                drawCircle(Color.White,w*.061f,mid)
-            }
-            "sound","haptic","transport","motion","tabMotion","refresh","adaptive" -> {
-                for (i in 0..4) {
-                    val x=w*(.22f+i*.14f)
-                    val d=h*(.12f+.084f*(2-kotlin.math.abs(2-i)))
-                    drawLine(ink,Offset(x,mid.y-d),Offset(x,mid.y+d),unit*1.4f,StrokeCap.Round)
-                }
-            }
-            "typing","search","glass","blur","black","fixed","fixedTop","labels","outlines" -> {
-                drawRoundRect(ink.copy(alpha=.33f),Offset(w*.11f,h*.19f),Size(w*.78f,h*.62f),CornerRadius(unit*3))
-                drawCircle(ink,unit*3,Offset(w*.35f,mid.y))
-                drawCircle(Color.White,unit*2,Offset(w*.68f,mid.y))
-            }
-            else -> {
-                val end=Offset(.64f*w,mid.y)
-                drawLine(Color.DarkGray,Offset(.15f*w,mid.y),Offset(.85f*w,mid.y),unit,StrokeCap.Round)
-                drawLine(ink,Offset(.15f*w,mid.y),end,unit,StrokeCap.Round)
-                drawCircle(Brush.radialGradient(listOf(ink,Color.Transparent),end,unit*5),unit*5,end)
-                drawCircle(Color.White,unit*1.4f,end)
             }
         }
     }

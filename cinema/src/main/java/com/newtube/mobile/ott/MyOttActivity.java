@@ -348,7 +348,7 @@ public final class MyOttActivity extends Activity {
         list.setPadding(dp(16),dp(10),dp(16),dp(15));
         scroll.addView(list);
         AlertDialog dialog = new AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle("Customize My OTT").setView(scroll).setPositiveButton("Done",null).create();
+                .setTitle("Local video settings").setView(scroll).setPositiveButton("Done",null).create();
         if (LightingRelease.PACKAGE.equals(getPackageName())) {
             list.addView(button("Lighting updates",false,() -> {
                 dialog.dismiss();
@@ -374,7 +374,13 @@ public final class MyOttActivity extends Activity {
         select(list,"Haptic strength","touch",1,"Light","System","Firm");
         heading(list,"Playback");
         select(list,"Local video captions","captions",0,OttPlayer.LABELS);
-        list.addView(label("For streaming, choose Default subtitle language in Playback settings. English is preferred when available.",13,0xffbfc5dc,false));
+        if (new Intent().setClassName(this, "com.euthopiar.StudioActivity")
+                .resolveActivityInfo(getPackageManager(), 0) != null) {
+            list.addView(button("Streaming • captions, audio and server pins", false, () -> {
+                dialog.dismiss();
+                studio(this);
+            }));
+        }
         heading(list,"Sakuga");
         toggle(list,"Sakuga motion","motion",true);
         toggle(list,"Animate timeline while dragging","timeline",true);

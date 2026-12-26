@@ -5,6 +5,8 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
 import android.widget.ImageView;
 import androidx.activity.ComponentActivity;
 import com.liskovsoft.smartyoutubetv2.tv.R;
@@ -24,6 +26,125 @@ import static org.junit.Assert.*;
 @ConscryptMode(ConscryptMode.Mode.OFF)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class JoiEditorTest {
+    private static View label(View root, String name) {
+        if (root instanceof TextView && name.contentEquals(((TextView)root).getText())) return root;
+        if (root instanceof ViewGroup) {
+            ViewGroup group=(ViewGroup)root;
+            for (int i=0;i<group.getChildCount();i++) {
+                View found=label(group.getChildAt(i),name);
+                if (found!=null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static void tap(View root, String name) {
+        View v=label(root,name);
+        assertNotNull(name,v);
+        while (!v.isClickable() && v.getParent() instanceof View) v=(View)v.getParent();
+        assertTrue(name,v.isEnabled() && v.performClick());
+    }
+
+    @Test public void editorIsReachableFromAllSettingsEvenWithJoiOff() {
+        try (var controller=Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a=controller.get();
+            a.setTheme(R.style.Theme_NewTube);
+            for (int enabled : new int[]{0,1}) {
+                Joi.Option.ENABLE.set(a,enabled);
+                for (int which : new int[]{MeeTuneSettings.SETTINGS,MeeTuneSettings.CUSTOMIZE,MeeTuneSettings.JOI}) {
+                    int[] opened={0};
+                    View root=MeeTuneSettings.page(a,which,id->opened[0]=id);
+                    tap(root,"Joi editor");
+                    assertEquals(MeeTuneSettings.JOI_EDITOR,opened[0]);
+                    assertEquals(enabled,Joi.Option.ENABLE.value(a));
+                }
+            }
+        }
+    }
+
+    @Test public void defaultsEditorNeedsNoPlaybackAndRespectsPlaylistOverrides() {
+        try (var controller=Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a=controller.get();
+            a.setTheme(R.style.Theme_NewTube);
+            Joi.Option.MOTION.set(a,0);
+            String local=MeeTuneLibrary.PLAYLIST+"saved";
+            JoiStyle style=new JoiStyle();
+            style.put("crop",3);
+            style.save(a,local,false,false);
+            MeeTuneAdapter.Host host=(MeeTuneAdapter.Host)Proxy.newProxyInstance(getClass().getClassLoader(),
+                    new Class[]{MeeTuneAdapter.Host.class},(o,m,args)->{ throw new AssertionError(m); });
+            int[] saves={0};
+            MeeTuneAdapter.Row sample=JoiEditor.defaultsPreview(a);
+            assertTrue(sample.item.art.startsWith("android.resource://"));
+            android.graphics.drawable.Drawable cover=a.getDrawable(R.drawable.joi_afterglow);
+            assertTrue(cover.getIntrinsicWidth()>0);
+            Bitmap frame=Bitmap.createBitmap(256,256,Bitmap.Config.ARGB_8888);
+            cover.setBounds(0,0,256,256);
+            cover.draw(new Canvas(frame));
+            assertNotEquals(frame.getPixel(132,90),frame.getPixel(132,248));
+            frame.recycle();
+            JoiEditor dialog=new JoiEditor(a,host,sample,null,
+                    logo->fail("Unexpected picker"),()->saves[0]++);
+            dialog.show();
+            View root=ReflectionHelpers.getField(dialog,"root");
+            assertNotNull(label(root,"Joi defaults"));
+            assertNull(label(root,"Photo"));
+            tap(root,"Framed");
+            tap(root,"TITLE");
+            assertNull(label(root,"Logo"));
+            tap(root,"Two lines");
+            assertFalse(MeeTune.prefs(a).contains(JoiStyle.DEFAULT));
+            tap(root,"Done");
+            assertEquals(1,saves[0]);
+            assertEquals(1,JoiStyle.read(a,"MPREnew").get("crop"));
+            assertEquals(1,JoiStyle.read(a,"VLnew").get("wrap"));
+            assertEquals(3,JoiStyle.read(a,local).get("crop"));
+            assertFalse(MeeTune.prefs(a).contains("joi_design:null"));
+            assertFalse(MeeTune.prefs(a).contains("joi_cover:null"));
+            JoiEditor cancelled=new JoiEditor(a,host,JoiEditor.defaultsPreview(a),null,
+                    logo->fail("Unexpected picker"),()->saves[0]++);
+            cancelled.show();
+            View second=ReflectionHelpers.getField(cancelled,"root");
+            tap(second,"Square");
+            tap(second,"Cancel");
+            assertEquals(1,saves[0]);
+            assertEquals(1,JoiStyle.read(a,null).get("crop"));
+        }
+    }
+
+    @Test public void albumsAndPlaylistsHaveAnIndependentEditorShortcut() {
+        try (var controller=Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a=controller.get();
+            a.setTheme(R.style.Theme_NewTube);
+            Joi.Option.MOTION.set(a,0);
+            assertFalse(MeeTuneActivity.designPage(null));
+            assertFalse(MeeTuneActivity.designPage("UCartist"));
+            int[] opened={0};
+            for (String id:new String[]{"MPREa","VLb","PLc",MeeTuneLibrary.PLAYLIST+"empty"}) {
+                assertTrue(MeeTuneActivity.designPage(id));
+                MeeTuneAdapter.Row row=JoiEditor.defaultsPreview(a);
+                row.siblings=java.util.Collections.emptyList();
+                JoiAlbum album=new JoiAlbum(a,null,row,id,new JoiAlbum.Actions() {
+                    public int height() { return 600; }
+                    public int bottom() { return 145; }
+                    public void tracks() { fail(); }
+                    public void library() { fail(); }
+                    public void artwork() { fail(); }
+                    public void more(View view) { fail(); }
+                    public void theme(JoiAlbum source,Joi.Palette colors) {}
+                });
+                assertNull(label(album,"Joi editor"));
+                album.onEdit(()->opened[0]++);
+                album.measure(View.MeasureSpec.EXACTLY|320, View.MeasureSpec.EXACTLY|600);
+                album.layout(0,0,320,600);
+                View button=label(album,"Joi editor");
+                assertTrue(button.getLeft()>=0 && button.getRight()<=320 && button.getHeight()>=48);
+                tap(album,"Joi editor");
+            }
+            assertEquals(4,opened[0]);
+        }
+    }
+
     @Test public void defaultsDoNotCopyTitlesOrLogos() {
         Application a=org.robolectric.RuntimeEnvironment.getApplication();
         JoiStyle s=new JoiStyle();
@@ -40,6 +161,11 @@ public class JoiEditorTest {
         assertEquals(0xff3399ff,JoiStyle.read(a,"album").color(0,0));
         s.save(a,"playlist",false,true);
         assertEquals(0xff3399ff,JoiStyle.read(a,"playlist").color(0,0));
+        s.put("useLogo",1);
+        s.save(a,null,false,false);
+        assertEquals("",JoiStyle.read(a,null).string("title"));
+        assertEquals("",JoiStyle.read(a,null).string("logo"));
+        assertEquals(0,JoiStyle.read(a,null).get("useLogo"));
         assertEquals(0,new JoiStyle("broken").get("filter"));
     }
 

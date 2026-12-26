@@ -49,7 +49,8 @@ final class JoiAlbum extends FrameLayout {
     private final MeeTuneAdapter.Host host;
     private final int edge;
     private Joi.Palette palette;
-    private boolean playing;
+    private boolean playing, pinned;
+    private TextView editor;
     private int lastFade;
 
     JoiAlbum(Context c, MeeTuneAdapter.Host host, MeeTuneAdapter.Row row, String albumId, Actions actions) {
@@ -59,6 +60,7 @@ final class JoiAlbum extends FrameLayout {
         this.row = row;
         this.host = host;
         edge = dp(20);
+        pinned = MeeTuneLibrary.isPinned(c, id);
         design = JoiStyle.read(c,id);
         MusicApi.Item item = row.item;
         strip = new JoiArtwork.Detail(c);
@@ -134,6 +136,27 @@ final class JoiAlbum extends FrameLayout {
         if (Option.DOCK.on(c)) more.setVisibility(GONE);
         addView(divider = new View(c));
         design(design);
+    }
+
+    /** Shared by the full-bleed header and the compact toolbar on classic pages. */
+    static TextView editorButton(Context c, Runnable open) {
+        TextView label = Joi.label(c, 13, true);
+        label.setText("Joi editor");
+        label.setTextColor(0xfffafafa);
+        label.setGravity(Gravity.CENTER);
+        GradientDrawable surface = new GradientDrawable();
+        surface.setColor(0xbd17171a);
+        surface.setCornerRadius(Joi.dp(c, 26));
+        surface.setStroke(Math.max(1, Joi.dp(c, .8f)), 0x52ffffff);
+        label.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x44ffffff), surface, null));
+        label.setOnClickListener(v -> { Joi.feedback(v); open.run(); });
+        return label;
+    }
+
+    void onEdit(Runnable open) {
+        editor = editorButton(getContext(), open);
+        addView(editor);
     }
 
     void design(JoiStyle style) {
@@ -217,7 +240,11 @@ final class JoiAlbum extends FrameLayout {
     ImageView saveIcon() { return save; }
 
     void showPin() {
-        boolean pinned = MeeTuneLibrary.isPinned(getContext(), id);
+        pinned = MeeTuneLibrary.isPinned(getContext(), id);
+        paintPin();
+    }
+
+    private void paintPin() {
         star.icon(pinned ? Icon.STARRED : Icon.STAR);
         star.setContentDescription(pinned ? "Unpin from phone library" : "Pin in phone library");
         star.style(palette, pinned, true);
@@ -272,7 +299,8 @@ final class JoiAlbum extends FrameLayout {
         ((JoiRail)source).select(library, palette.ink);
         library.setTextColor(palette.base);
         music.setTextColor(palette.ink);
-        showPin();
+        // Slider drags recolor every frame. Read the library only when the pin actually changes.
+        paintPin();
         save.setColorFilter(palette.ink);
         save.setBackground(palette.pill(c, false));
         shuffle.style(palette, false, false);
@@ -353,6 +381,10 @@ final class JoiAlbum extends FrameLayout {
             at(fade, 0, base - feather, w, feather);
         }
         at(more, w-edge-dp(44), dp(42), dp(44), dp(44));
+        if (editor != null) {
+            int end = w - edge - (more.getVisibility() == VISIBLE ? dp(52) : 0);
+            at(editor, end-dp(100), dp(42), dp(100), dp(48));
+        }
         super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
     }
 }

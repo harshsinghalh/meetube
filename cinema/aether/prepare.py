@@ -57,29 +57,121 @@ def prepare(repo, apk):
         for node in list(app):
             if node.tag=="meta-data": continue
             name=node.get(ns+"name")
-            if name==".update.UpdateInstallReceiver":
+            if name in (".MainActivity", ".update.UpdateInstallReceiver"):
                 app.remove(node)
                 continue
             if name.startswith("."): node.set(ns+"name","app.aether"+name)
-            node.set(ns+"process",":aether")
             node.set(ns+"exported","false")
             if node.tag=="activity":
                 node.set(ns+"theme","@style/Theme.Aether")
                 for child in node.findall("intent-filter"): node.remove(child)
-                if name==".MainActivity": node.set(ns+"launchMode","singleTop")
             if node.tag=="provider":
                 node.set(ns+"name","com.newtube.mobile.aether.ArtProvider")
                 node.set(ns+"authorities","${applicationId}.aether.card")
         manifest.write(file,encoding="unicode")
     app=root/"app/src/main/kotlin/app/aether"
-    change(root/"player/src/main/kotlin/app/aether/player/PlaybackConnection.kt","    fun toggle() = with { c ->",
-           "    fun pauseForLighting() = with { it.pause() }\n\n    fun toggle() = with { c ->")
-    change(app/"ui/settings/Settings.kt", '                Way("Sound",', '''                Way("MeeTune", "Pause AETHER and return to your music in Lighting.", "Switch") {
-                    container.playback.pauseForLighting()
-                    context.startActivity(android.content.Intent().setClassName(context,
-                        "com.newtube.mobile.ui.meetune.MeeTuneActivity").addFlags(
-                        android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP))
-                    (context as? android.app.Activity)?.finish()
+    player=root/"player/src/main/kotlin/app/aether/player"
+    here=Path(__file__).resolve().parent
+    (app/"MainActivity.kt").unlink()
+    shutil.copyfile(here/"LightingPane.kt",app/"LightingPane.kt")
+    test=root/"player/src/test/kotlin/app/aether/player/PlaybackHostTest.kt"
+    test.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(here/"PlaybackHostTest.kt",test)
+    shell=app/"ui/Shell.kt"
+    shell.write_text(shell.read_text().replace("app.aether.MainActivity.NowPlayingAsked","app.aether.LightingPane.NowPlayingAsked"))
+    for path, context in [(app/"AetherApp.kt","this"),(app/"widget/MediaWidget.kt","context")]:
+        s=path.read_text().replace("import app.aether.MainActivity\n","")
+        s=s.replace(f"Intent({context}, MainActivity::class.java)",
+            f'Intent().setClassName({context}, "com.newtube.mobile.ui.meetune.MeeTuneActivity")')
+        s=s.replace("Intent.FLAG_ACTIVITY_SINGLE_TOP","Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT")
+        path.write_text(s.replace("MainActivity.EXTRA_NOW_PLAYING", '"lighting.now"'))
+    runtime=app/"AetherApp.kt"
+    change(runtime, "class AetherApp : Application(),", """class AetherApp private constructor(private val host: Application) :
+    android.content.ContextWrapper(host),""")
+    s=runtime.read_text()
+    runtime.write_text(s[:s.index("    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi")] + """
+    companion object {
+        @Volatile var existing: AetherApp? = null
+            private set
+        @JvmStatic @Synchronized fun of(context: Context): AetherApp {
+            existing?.let { return it }
+            val runtime = AetherApp(context.applicationContext as Application)
+            existing = runtime // Downloads can ask for the environment while building its data sources.
+            try { runtime.start() } catch (failure: Throwable) {
+                existing = null
+                throw failure
+            }
+            return runtime
+        }
+    }
+
+    private fun start() {
+        container = Container(host)
+        coil3.SingletonImageLoader.setSafe(this)
+""" + s[s.index("        keepCoversOffline()"):])
+    change(runtime, "fun of(context: Context)", "fun of(context: android.content.Context)")
+    change(runtime,"maxSizePercent(context, 0.33)","maxSizePercent(context, 0.15)")
+    change(app/"ui/account/SignInActivity.kt", "(application as AetherApp)", "AetherApp.of(application)")
+    change(app/"update/UpdateInstaller.kt", "(context.applicationContext as? AetherApp)", "AetherApp.existing")
+    service=player/"PlaybackService.kt"
+    change(service, "application as PlaybackEnvironment","lightingEnvironment(application)")
+    with service.open("a") as dest:
+        dest.write("""
+internal fun lightingEnvironment(context: android.content.Context) =
+    Class.forName("app.aether.AetherApp").getMethod("of", android.content.Context::class.java)
+        .invoke(null, context) as PlaybackEnvironment
+""")
+    downloads=player/"Downloads.kt"
+    downloads.write_text(downloads.read_text().replace("context.applicationContext as PlaybackEnvironment", "lightingEnvironment(context)"))
+    conn=player/"PlaybackConnection.kt"
+    change(conn, "    fun connect() {", (here/"PlaybackHost.inc").read_text()+"\n    fun connect() {")
+    change(conn, "if (controller != null) return", "if (controller != null || connecting) return\n        connecting = true")
+    change(conn, "}.getOrNull() ?: return@launch", "}.getOrNull()\n            connecting = false\n            if (c == null) { pending.clear(); return@launch }")
+    change(conn, "    fun release() {", "    fun release() {\n        detachInherited()")
+    change(conn, "private var route: Bundle = Bundle.EMPTY", "private var route: Bundle = Bundle()")
+    change(conn, "        seeking = true", "        seeking = !inherited")
+    change(conn, "fun positionNow(): Long = controller?", "fun positionNow(): Long = (host ?: controller)?")
+    change(conn, "        if (tracks.isEmpty()) return@with", """        if (tracks.isEmpty()) return@with
+        val old = host
+        detachInherited()
+        old?.pause()""")
+    for command in ("toggle()", "next()", "previous()", "seekTo(positionMs: Long)", "cycleRepeat()",
+                    "setShuffle(on: Boolean)", "setRepeat(mode: app.aether.core.model.RepeatMode)"):
+        change(conn, "fun "+command+" = with { c ->", "fun "+command+" = transport { c ->")
+    for cmd in ("next","previous"):
+        call = f"c.seekTo{cmd.capitalize()}()"
+        change(conn, call, f'if (c === host) hostCommand?.accept("{cmd}") else {call}')
+    for cmd in ("move","remove","clearUpcoming","playNext","addToQueue","skipTo"):
+        s=conn.read_text()
+        start=s.index(" = with { c ->", s.index("    fun "+cmd+"("))
+        conn.write_text(s[:start]+s[start:].replace(" = with { c ->", " = editQueue { c ->",1))
+    change(conn,"    // --- Commands ---", """    private fun editQueue(edit: (MediaController) -> Unit) {
+        takeQueue()
+        with(edit)
+    }
+
+    // --- Commands ---""")
+    s=conn.read_text().replace("return@with play(tracks)","return@editQueue play(tracks)")
+    for fn in ("extend","mend"):
+        start=s.index(" = with { c ->",s.index("    fun "+fn+"("))
+        s=s[:start]+s[start:].replace(" = with { c ->"," = if (inherited) Unit else with { c ->",1)
+    start=s.index("    private fun publish()")
+    end=s.index("    private fun describe(", start)
+    p=s[start:end].replace("val c = controller ?: return", """val c = host ?: controller ?: return
+        val tracks = if (inherited) hostTracks else queue
+        val index = if (inherited) 0 else c.currentMediaItemIndex""")
+    p=p.replace("empty = c.mediaItemCount == 0","empty = tracks.isEmpty()").replace("queue = queue","queue = tracks")
+    p=p.replace("if (c.mediaItemCount == 0) -1 else c.currentMediaItemIndex","if (tracks.isEmpty()) -1 else index")
+    p=p.replace("queue.getOrNull(c.currentMediaItemIndex)", "tracks.getOrNull(index)")
+    p=p.replace("seeking = seeking","seeking = !inherited && seeking").replace("ensureTicker(c: MediaController)","ensureTicker(c: Player)")
+    p=p.replace("controller?.isPlaying == true", "c.isPlaying").replace("val cc = controller ?: break", "val cc = host ?: controller ?: break")
+    p=p.replace("route.getBundle", "(if (inherited) null else route)?.getBundle").replace("outputDevice = route", "outputDevice = if (inherited) null else route").replace("bitPerfect = route","bitPerfect = !inherited && route")
+    conn.write_text(s[:start]+p+s[end:])
+    change(app/"ui/settings/Settings.kt", '                Way("Sound",', '''                Way("MeeTune", "Return to your previous page and keep listening.", "Switch") {
+                    app.aether.LightingPane.command("back")
+                }
+                Way("MeeTune customizations", "Music style, effects and mixing.", "Edit") {
+                    app.aether.LightingPane.command("settings")
                 }
                 Way("Lighting updates", "Check for a signed release of the complete app.", "Check") {
                     context.startActivity(android.content.Intent().setClassName(context,
@@ -87,30 +179,6 @@ def prepare(repo, apk):
                 }
                 Way("Sound",''')
     change(app/"ui/profile/MemberCard.kt",'${context.packageName}.fileprovider','${context.packageName}.aether.card')
-    change(app/"AetherApp.kt","        CrashNote.keep(this)",'''        android.webkit.WebView.setDataDirectorySuffix("aether")
-        CrashNote.keep(this)''')
-    change(app/"MainActivity.kt","        super.onCreate(savedInstanceState)",'''        super.onCreate(savedInstanceState)
-        if (getSharedPreferences("aether_host",0).getBoolean("fast",true)) {
-            val display = getSystemService(android.hardware.display.DisplayManager::class.java)
-                .getDisplay(android.view.Display.DEFAULT_DISPLAY)
-            val power = getSystemService(android.os.PowerManager::class.java)
-            if (display != null && !power.isPowerSaveMode) {
-                val mode = display.mode
-                window.attributes = window.attributes.apply {
-                    preferredRefreshRate = display.supportedModes.filter { it.physicalWidth == mode.physicalWidth &&
-                        it.physicalHeight == mode.physicalHeight }.maxOfOrNull { it.refreshRate } ?: 0f
-                }
-            }
-        }''')
-    change(app/"MainActivity.kt","val coldStart = savedInstanceState == null && !booted",
-           'val coldStart = savedInstanceState == null && !booted && getSharedPreferences("aether_host",0).getBoolean("intro",true)')
-    change(app/"MainActivity.kt","        enableEdgeToEdge(",'''        val host = getSharedPreferences("aether_host",0)
-        if (intent.hasExtra("lighting.intro")) host.edit()
-            .putBoolean("intro",intent.getBooleanExtra("lighting.intro",true))
-            .putBoolean("fast",intent.getBooleanExtra("lighting.fast",true))
-            .putBoolean("reduce",intent.getBooleanExtra("lighting.reduce",false)).apply()
-        enableEdgeToEdge(''')
-    change(app/"MainActivity.kt","val systemReducesMotion = SystemSettings.","val systemReducesMotion = host.getBoolean(\"reduce\",false) || SystemSettings.")
     change(app/"update/Updates.kt","val release = app.packageName == RELEASE_PACKAGE","val release = false")
     change(app/"update/Updates.kt","current = Version.of(name)","current = Version.of(\"3.2.0\")")
     change(root/"core/data/src/main/kotlin/app/aether/core/data/Account.kt",'getSharedPreferences("account",','getSharedPreferences("aether_account",')

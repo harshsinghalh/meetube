@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -eu
 cd "$(dirname "$0")/../build/aether"
-bash gradlew --no-configuration-cache --max-workers=3 -Dorg.gradle.jvmargs=-Xmx6g \
+bash gradlew --no-configuration-cache --max-workers=2 -Dorg.gradle.jvmargs=-Xmx6g \
     -Pkotlin.compiler.execution.strategy=in-process \
     :app:assembleRelease :core:data:assembleRelease :core:designsystem:assembleRelease :player:assembleRelease \
     :ytmusic:jar :core:model:jar :core:lyrics:jar :core:transfer:jar :core:automix:jar \

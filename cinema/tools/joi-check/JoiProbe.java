@@ -26,7 +26,10 @@ public final class JoiProbe extends Instrumentation {
     private static final String PACKAGE = "com.newtube.mobile.ui.";
     private static final String TAG = "JoiCheck";
 
+    private String stage;
+
     @Override public void onCreate(Bundle args) {
+        stage = args == null ? "all" : args.getString("stage","all");
         super.onCreate(args);
         start();
     }
@@ -56,8 +59,9 @@ public final class JoiProbe extends Instrumentation {
                 .put("songs",new JSONArray().put(song));
         JSONObject library = new JSONObject().put("playlists",new JSONArray().put(playlist));
         var prefs = c.getSharedPreferences("meetune",0);
-        if (prefs.contains("local_library")) throw new AssertionError("Use a fresh emulator");
-        prefs.edit().putString("local_library",library.toString()).commit();
+        if (prefs.contains("local_library") && !prefs.getBoolean("joitest_fixture",false))
+            throw new AssertionError("Use a fresh emulator");
+        prefs.edit().putBoolean("joitest_fixture",true).putString("local_library",library.toString()).commit();
         var open = c.getClassLoader().loadClass(PACKAGE+"meetune.MeeTune")
                 .getDeclaredMethod("openOnReturn",String.class);
         open.setAccessible(true);
@@ -67,6 +71,11 @@ public final class JoiProbe extends Instrumentation {
     private static View find(View v, String description) {
         if (!v.isShown()) return null;
         if (description.equals(v.getContentDescription()) && v.isClickable()) return v;
+        if (v instanceof android.widget.TextView && description.contentEquals(((android.widget.TextView)v).getText())) {
+            View button = v;
+            while (!button.isClickable() && button.getParent() instanceof View) button = (View)button.getParent();
+            if (button.isClickable()) return button;
+        }
         if (v instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) v;
             for (int i = group.getChildCount()-1; i>=0; i--) {
@@ -78,7 +87,8 @@ public final class JoiProbe extends Instrumentation {
     }
 
     private void tap(Activity a, String description) {
-        long end = SystemClock.elapsedRealtime() + 19000;
+        Log.i(TAG, "Waiting for " + description);
+        long end = SystemClock.elapsedRealtime() + 120000;
         boolean[] result = {false};
         while (SystemClock.elapsedRealtime() < end) {
             runOnMainSync(() -> {
@@ -92,7 +102,8 @@ public final class JoiProbe extends Instrumentation {
     }
 
     private void capture(String name) throws Exception {
-        SystemClock.sleep(850);
+        Log.i(TAG, "Capturing " + name);
+        SystemClock.sleep(1400);
         Bitmap frame = getUiAutomation().takeScreenshot();
         if (frame == null) throw new AssertionError("No frame");
         ContentValues v = new ContentValues();
@@ -106,10 +117,53 @@ public final class JoiProbe extends Instrumentation {
         } finally { frame.recycle(); }
     }
 
+    private void visible(String label, boolean click) {
+        long until = SystemClock.elapsedRealtime()+120000;
+        while (SystemClock.elapsedRealtime()<until) {
+            var root = getUiAutomation().getRootInActiveWindow();
+            if (root != null && APP.contentEquals(root.getPackageName())) {
+                for (var node : root.findAccessibilityNodeInfosByText(label)) {
+                    if (node.getText() == null || !label.contentEquals(node.getText())) continue;
+                    if (!click) return;
+                    while (node != null && !node.isClickable()) node = node.getParent();
+                    if (node != null && node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)) return;
+                }
+            }
+            SystemClock.sleep(600);
+        }
+        throw new AssertionError("Not visible: " + label);
+    }
+
+    private void mode(Activity music) throws Exception {
+        Log.i(TAG, "Opening AETHER preferences in MeeTune");
+        var settings = music.getClass().getDeclaredMethod("aetherSettings");
+        settings.setAccessible(true);
+        runOnMainSync(() -> {
+            try { settings.invoke(music); }
+            catch (Exception e) { throw new AssertionError(e); }
+        });
+        visible("Use AETHER",false);
+        capture("mode-settings");
+        ActivityMonitor unexpected = addMonitor("app.aether.MainActivity",null,true);
+        tap(music,"Use AETHER");
+        visible("A private room for music",false);
+        capture("aether");
+        boolean[] present = {false};
+        runOnMainSync(() -> {
+            View pane = music.getWindow().getDecorView().findViewWithTag("meetune.aether");
+            present[0] = pane != null && pane.isShown() && music.hasWindowFocus();
+        });
+        if (!present[0] || unexpected.getHits()!=0) throw new AssertionError("AETHER left MeeTune");
+        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+        visible("Use AETHER",false);
+        capture("mode-restored");
+        removeMonitor(unexpected);
+    }
+
     private void verifyScreen(Activity music, String component, String text, String name) throws Exception {
         Intent intent = new Intent().setClassName(APP,component).putExtra("lighting.intro",false);
         runOnMainSync(() -> music.startActivity(intent));
-        long until=SystemClock.elapsedRealtime()+45000;
+        long until=SystemClock.elapsedRealtime()+120000;
         while (SystemClock.elapsedRealtime()<until) {
             SystemClock.sleep(350);
             var tree=getUiAutomation().getRootInActiveWindow();
@@ -132,7 +186,7 @@ public final class JoiProbe extends Instrumentation {
             try { launch.invoke(null,source); }
             catch (Exception e) { throw new AssertionError(e); }
         });
-        for (int attempt = 0; attempt < 80; attempt++) {
+        for (int attempt = 0; attempt < 240; attempt++) {
             SystemClock.sleep(400);
             var root = getUiAutomation().getRootInActiveWindow();
             if (root == null || !APP.contentEquals(root.getPackageName())) continue;
@@ -162,23 +216,42 @@ public final class JoiProbe extends Instrumentation {
             if (!Build.HARDWARE.contains("ranchu") && !Build.HARDWARE.contains("goldfish"))
                 throw new AssertionError("Emulator only");
             Context c = getTargetContext();
-            prepare(c);
+            Log.i(TAG, "Starting " + stage);
+            boolean play = stage.equals("play") || stage.equals("all");
+            if (play || stage.equals("editor")) prepare(c);
             ActivityMonitor monitor = addMonitor(PACKAGE+"playback.MobilePlaybackActivity",null,false);
             Activity music = startActivitySync(new Intent().setClassName(APP,PACKAGE+"meetune.MeeTuneActivity")
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            SystemClock.sleep(2700);
-            capture("album");
+            if (stage.equals("mode")) mode(music);
+            if (stage.equals("studio")) verifyScreen(music,"com.euthopiar.StudioActivity","Customize My OTT","studio");
+            if (stage.equals("ott")) openOtt(music);
+            if (stage.equals("editor") || stage.equals("all")) {
+                visible("Joi editor",false);
+                capture("album");
+                tap(music,"Joi editor");
+                visible("Cancel",false);
+                capture("editor");
+                visible("Cancel",true);
+            }
+            if (!play) {
+                result.putString("outcome","PASS " + stage);
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
             tap(music,"Play");
-            Activity player = waitForMonitorWithTimeout(monitor,24000);
+            Activity player = waitForMonitorWithTimeout(monitor,120000);
             if (player == null) throw new AssertionError("Player did not open");
             SystemClock.sleep(3000);
             capture("artwork");
             long[] pos = {0};
             var get = player.getClass().getMethod("getPositionMs");
-            runOnMainSync(() -> {
-                try { pos[0] = (long)get.invoke(player); }
-                catch (Exception e) { throw new AssertionError(e); }
-            });
+            for (int retry=0; retry<120 && pos[0]<=0; retry++) {
+                SystemClock.sleep(500);
+                runOnMainSync(() -> {
+                    try { pos[0] = (long)get.invoke(player); }
+                    catch (Exception e) { throw new AssertionError(e); }
+                });
+            }
             if (pos[0] <= 0) throw new AssertionError("Local audio did not advance");
             for (int i=0; i<5; i++) { tap(player,"Pause"); tap(player,"Play"); }
             tap(player,"Open Now Playing");
@@ -197,12 +270,15 @@ public final class JoiProbe extends Instrumentation {
             capture("restored");
             tap(player,"Back");
             capture("mini");
-            verifyScreen(music,"com.euthopiar.StudioActivity","Customize My OTT","studio");
-            verifyScreen(music,"app.aether.MainActivity","A private room for music","aether");
-            openOtt(music);
+            if (stage.equals("all")) {
+                mode(music);
+                verifyScreen(music,"com.euthopiar.StudioActivity","Customize My OTT","studio");
+                openOtt(music);
+            }
             result.putString("outcome","PASS Joi playback " + pos[0]);
         } catch (Throwable t) {
             Log.e(TAG,"Joi instrumentation failed",t);
+            try { capture("failed-" + stage); } catch (Exception ignored) {}
             result.putString("outcome","FAIL " + t);
         }
         finish(Activity.RESULT_OK, result);

@@ -60,6 +60,7 @@ internal object StudioCatalog {
             toggle("years","Year badge",false)
         ),
         "Player" to listOf(
+            toggle("alwaysCaption","Always show caption button",false,"Keep a CC shortcut on screen when playback controls hide. Hidden while locked or in picture-in-picture."),
             pick("hide","Hide controls after",0,"3.5 seconds","2 seconds","5 seconds","8 seconds","Manual"),
             pick("buttonSize","Glass button size",1,"Compact","Standard","Large"),
             pick("buttonShape","Glass button shape",0,"Circle","Rounded","Soft square"),

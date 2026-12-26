@@ -74,6 +74,8 @@ final class MeeTuneSettings {
     static final int CUSTOMIZE_HOME = 16;
     static final int CUSTOMIZE_EFFECTS = 17;
     static final int JOI = 18;
+    static final int JOI_EDITOR = 19;
+    static final int AETHER = 20;
 
     interface Host {
         /** Pushes the page {@code which}. */
@@ -121,6 +123,7 @@ final class MeeTuneSettings {
     static String title(Context context, int which) {
         switch (which) {
             case EQUALIZER: return context.getString(R.string.meetune_eq);
+            case AETHER: return "AETHER";
             case JOI: return "Joi";
             case CUSTOMIZE: return context.getString(R.string.meetune_set_customize);
             case SOUND: return context.getString(R.string.meetune_set_sound_playback);
@@ -148,6 +151,7 @@ final class MeeTuneSettings {
     private void build() {
         switch (mWhich) {
             case EQUALIZER: equalizer(); break;
+            case AETHER: aether(); break;
             case JOI: joi(); break;
             case CUSTOMIZE: customize(); break;
             case SOUND: sound(); break;
@@ -175,8 +179,8 @@ final class MeeTuneSettings {
         header(R.string.mobile_settings_group_app);
         LinearLayout card = card();
         section(card, R.drawable.ic_settings_customize, CUSTOMIZE);
-        if (AetherMode.installed(mActivity)) row(card, R.drawable.ic_meetune_appearance, "AETHER",
-                "Music player, launch mode and motion", null, true, v -> AetherMode.show(mActivity));
+        editor(card);
+        musicStyle(card);
         section(card, R.drawable.ic_meetune_appearance, JOI);
         if ("io.github.harshsinghalh.meetube.lighting".equals(mActivity.getPackageName()))
             row(card, R.drawable.ic_settings_about, "Lighting updates", "All players and original projects",
@@ -1034,7 +1038,74 @@ final class MeeTuneSettings {
      * Customization as MeeTube has it: a page per topic (it was one page of 25 rows), each a row
      * with what it holds under its name.
      */
+    private void editor(LinearLayout card) {
+        row(card, R.drawable.ic_meetune_appearance, "Joi editor",
+                "Design album and playlist defaults. Open a collection to edit just that page.",
+                null, true, v -> mHost.open(JOI_EDITOR));
+    }
+
+    private void musicStyle(LinearLayout card) {
+        if (AetherMode.installed(mActivity))
+            row(card, R.drawable.ic_meetune_appearance, "AETHER",
+                    "Monochrome, glass, artwork and mixing", null, true, v -> mHost.open(AETHER));
+    }
+
+    private void aether() {
+        android.os.Bundle values = AetherMode.settings(mActivity, null);
+        if (values == null) {
+            row(card(), 0, "AETHER unavailable", "Try the complete Lighting build.", null, false, v -> {});
+            return;
+        }
+        LinearLayout style = card();
+        row(style, R.drawable.ic_meetune_appearance, "Use AETHER",
+                "Switch here. Back returns to this page.", null, true, v -> AetherMode.open(mActivity));
+        aetherToggle(style, values, "preferred", "Start MeeTune in AETHER", "Keep your Joi and classic settings", false);
+        aetherToggle(style, values, "intro", "Opening film", "Once per app launch", false);
+        aetherToggle(style, values, "fast", "High refresh rate", "Use the display’s fastest mode outside power saving", true);
+        header(R.string.meetune_cust_player);
+        LinearLayout visuals = card();
+        aetherToggle(visuals, values, "glass", "Lightweight glass", "Turn off for full liquid refraction", true);
+        aetherToggle(visuals, values, "motion", "Reduce motion", "Limit transitions and skip the film", false);
+        aetherToggle(visuals, values, "haptic", "Haptics", null, true);
+        aetherToggle(visuals, values, "screen", "Full screen", "Swipe from the edge to reveal system bars", false);
+        aetherToggle(visuals, values, "artist", "Artist artwork", null, true);
+        aetherToggle(visuals, values, "words", "Text on cover", null, true);
+        aetherToggle(visuals, values, "light", "Cover lighting", null, true);
+        header(R.string.meetune_set_group_music);
+        LinearLayout audio = card();
+        aetherToggle(audio, values, "data", "Save data", "Prefer lighter streams", false);
+        aetherToggle(audio, values, "mix", "Automix", "Blend compatible tracks automatically", false);
+        int fade = values.getInt("fade");
+        String[] options = new String[13];
+        for (int i = 0; i < options.length; i++) options[i] = i == 0 ? "Off" : i + " s";
+        row(audio, 0, "Crossfade", fade == 0 ? "Off" : fade + " s", null, true,
+                v -> choose("Crossfade", options, null, fade, seconds -> {
+                    android.os.Bundle patch = new android.os.Bundle();
+                    patch.putInt("fade", seconds);
+                    AetherMode.settings(mActivity, patch);
+                }));
+        if (!AetherModels.available(mActivity))
+            row(audio, 0, "Offline Automix models", "Optional download · 31 MB", null, true,
+                    v -> AetherModels.offer(mActivity));
+    }
+
+    private void aetherToggle(LinearLayout group, android.os.Bundle values, String key,
+                              String title, String detail, boolean fallback) {
+        boolean local = !values.containsKey(key);
+        boolean on = local ? MeeTune.prefs(mActivity).getBoolean("aether." + key, fallback) : values.getBoolean(key);
+        row(group, 0, title, detail, on, false, v -> {
+            CompoundButton button = v.findViewById(R.id.settings_row_switch);
+            if (local) MeeTune.prefs(mActivity).edit().putBoolean("aether." + key, button.isChecked()).apply();
+            else {
+                android.os.Bundle patch = new android.os.Bundle();
+                patch.putBoolean(key, button.isChecked());
+                if (AetherMode.settings(mActivity, patch) == null) button.toggle();
+            }
+        });
+    }
+
     private void joi() {
+        editor(card());
         if (mActivity instanceof MeeTuneActivity) {
             row(card(), R.drawable.ic_meetune_video, "Default artwork strip",
                     "Choose a photo or silent video for songs without a custom strip.",
@@ -1085,6 +1156,8 @@ final class MeeTuneSettings {
         LinearLayout card = card();
         row(card, R.drawable.ic_settings_customize, "Joi", "Album artwork, glass controls, player and lyrics",
                 null, true, v -> mHost.open(JOI));
+        editor(card);
+        musicStyle(card);
         topic(card, R.drawable.ic_meetune_play, CUSTOMIZE_PLAYER, R.string.meetune_cust_player_summary);
         topic(card, R.drawable.ic_settings_font, CUSTOMIZE_BRAND, R.string.meetune_cust_brand_summary);
         topic(card, R.drawable.ic_nav_home_outline, CUSTOMIZE_HOME, R.string.meetune_cust_home_summary);

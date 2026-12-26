@@ -28,7 +28,8 @@ def check(mode):
         (fork/'player').write_text('custom\n')
         for name in ['settings.gradle','build.gradle','cinema/ott/prepare.py',
                 'cinema/ott/app/src/main/AndroidManifest.xml',
-                'cinema/aether/prepare.py','cinema/aether/AndroidManifest.xml',
+                'cinema/aether/prepare.py','cinema/aether/LightingPane.kt','cinema/aether/PlaybackHost.inc',
+                'mobile/src/stmobile/java/com/newtube/mobile/ui/meetune/MeeTuneSettings.java',
                 'mobile/src/stmobile/java/com/newtube/mobile/ui/meetune/MeeTuneActivity.java',
                 'cinema/ott/host/com/newtube/mobile/ott/EmbeddedOtt.java',
                 'cinema/ott/host/com/newtube/mobile/ott/OttStyleProvider.java',

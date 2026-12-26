@@ -130,6 +130,8 @@ def adapt(root):
     install(code, change)
     import studio
     studio.install(code, change)
+    import pins
+    pins.install(code, change)
 
 def prepare(repo):
     ROOT.mkdir(parents=True, exist_ok=True)

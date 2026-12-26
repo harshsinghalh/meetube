@@ -37,6 +37,24 @@ final class JoiEditor extends Dialog {
     private boolean video;
     private int accent = 0xffbaadff;
 
+    /** A stand-alone preview. Never mutate a live queue entry or start playback. */
+    static MeeTuneAdapter.Row defaultsPreview(Activity context) {
+        var video=com.newtube.mobile.ui.playback.MiniPlayerBridge.getVideo();
+        boolean playing=video!=null && video.videoId!=null && MeeTune.isMusic(video);
+        MusicApi.Item item=new MusicApi.Item();
+        item.title=playing && !TextUtils.isEmpty(video.title) ? video.title : "Afterglow";
+        item.artist=playing && !TextUtils.isEmpty(video.author) ? video.author : "MeeTune";
+        item.art=playing ? MeeTune.art(video) : "android.resource://"+context.getPackageName()+"/"
+                +com.liskovsoft.smartyoutubetv2.tv.R.drawable.joi_afterglow;
+        item.meta=playing ? "Album • Now playing" : "Album • Preview";
+        item.phoneSave=true;
+        MeeTuneAdapter.Row row=new MeeTuneAdapter.Row(MeeTuneAdapter.HEADER);
+        row.item=item;
+        row.siblings=java.util.Collections.singletonList(item);
+        return row;
+    }
+
+    /** A null id edits the reusable defaults, never the preview's content. */
     JoiEditor(Activity context, MeeTuneAdapter.Host host, MeeTuneAdapter.Row row, String id,
               java.util.function.Consumer<Boolean> choose, Runnable saved) {
         super(context, android.R.style.Theme_Material_NoActionBar);
@@ -47,8 +65,8 @@ final class JoiEditor extends Dialog {
         this.saved=saved;
         draft=JoiStyle.read(a,id);
         original=draft.toString();
-        photo=initialPhoto=MeeTune.prefs(a).getString("joi_cover:"+id,null);
-        video=MeeTune.prefs(a).getBoolean("joi_video:"+id,false);
+        photo=initialPhoto=id==null ? null : MeeTune.prefs(a).getString("joi_cover:"+id,null);
+        video=id!=null && MeeTune.prefs(a).getBoolean("joi_video:"+id,false);
         width=Math.max(dp(320),Math.min(dp(480),a.getResources().getDisplayMetrics().widthPixels));
         height=Math.max(Math.round(width*1.84f),Math.min(Math.round(width*2.24f),a.getResources().getDisplayMetrics().heightPixels));
         root=column();
@@ -70,7 +88,8 @@ final class JoiEditor extends Dialog {
         LinearLayout top=line();
         root.addView(top,lp(-1,dp(44)));
         top.addView(button("Cancel",this::cancel),lp(dp(74),dp(38)));
-        top.addView(new View(a),new LinearLayout.LayoutParams(0,1,1));
+        TextView scope=text(id==null?"Joi defaults":"Joi editor",14,WHITE);
+        top.addView(scope,new LinearLayout.LayoutParams(0,-1,1));
         done=button("Done",this::commit);
         top.addView(done,lp(dp(68),dp(38)));
 
@@ -110,7 +129,7 @@ final class JoiEditor extends Dialog {
         trackList.setPadding(0,0,0,dp(155));
         now=text("",14,WHITE);
         now.setGravity(Gravity.CENTER_VERTICAL);
-        album=new JoiAlbum(a,host,row,id,new JoiAlbum.Actions() {
+        album=new JoiAlbum(a,host,row,id==null?Joi.GLOBAL_STRIP:id,new JoiAlbum.Actions() {
             public int height() { return height; }
             public int bottom() { return dp(161); }
             public void tracks() {}
@@ -155,8 +174,7 @@ final class JoiEditor extends Dialog {
         for (int i=0;i<TABS.length;i++) {
             int k=i;
             TextView tab=button(TABS[i].toUpperCase(java.util.Locale.ROOT),()->showPage(k));
-            tab.setTextSize(11);
-            tabs.addView(tab,lp(dp(i==4?110:78),dp(42)));
+            tabs.addView(tab,lp(dp(78),dp(42)));
         }
         HorizontalScrollView rail=scroller(tabs);
         rail.setBackground(round(SURFACE,28,true));
@@ -239,6 +257,31 @@ final class JoiEditor extends Dialog {
         HorizontalScrollView scroll=new HorizontalScrollView(a) {
             private View focusedChoice;
             private int viewport;
+            private int sizedFor;
+            @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                int width = MeasureSpec.getSize(widthSpec);
+                if (width > 0 && sizedFor != width) {
+                    sizedFor = width;
+                    // The editor can be narrower than the configuration in split screen.
+                    boolean rail = line == tabs;
+                    boolean compact = width < dp(rail ? 222 : 366);
+                    for (int i = 0; i < line.getChildCount(); i++) {
+                        View child = line.getChildAt(i);
+                        TextView label;
+                        if (rail) label = (TextView)child;
+                        else if (child instanceof LinearLayout && ((LinearLayout)child).getChildCount()==2
+                                && ((LinearLayout)child).getChildAt(0) instanceof TextView
+                                && ((LinearLayout)child).getChildAt(1) instanceof TextView) {
+                            label = (TextView)((LinearLayout)child).getChildAt(1);
+                        } else continue;
+                        label.setTextSize(compact ? 10 : 11);
+                        int minimum = rail ? (compact ? 55 : 78) : (compact ? 57 : 69);
+                        int text = (int)Math.ceil(label.getPaint().measureText(label.getText().toString()));
+                        child.getLayoutParams().width = Math.max(dp(minimum), text+dp(rail ? 8 : 4));
+                    }
+                }
+                super.onMeasure(widthSpec, heightSpec);
+            }
             @Override protected void onLayout(boolean changed,int l,int t,int r,int b) {
                 super.onLayout(changed,l,t,r,b);
                 for (int i=0;i<line.getChildCount();i++) {
@@ -254,6 +297,8 @@ final class JoiEditor extends Dialog {
             }
         };
         scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setHorizontalFadingEdgeEnabled(line != tabs);
+        scroll.setFadingEdgeLength(dp(10));
         scroll.addView(line,new FrameLayout.LayoutParams(-2,-1,Gravity.CENTER_VERTICAL));
         return scroll;
     }
@@ -304,7 +349,7 @@ final class JoiEditor extends Dialog {
         group.setContentDescription(name);
         group.setSelected(selected);
         group.setOnClickListener(v->{ Joi.feedback(v); action.run(); });
-        target.addView(group,lp(dp(name.length()>8?81:69),dp(74)));
+        target.addView(group,lp(dp(69),dp(74)));
     }
     private void choices(String key,String... names) {
         LinearLayout row=strip(65);
@@ -400,11 +445,13 @@ final class JoiEditor extends Dialog {
         String[] icons=page==0 ? new String[]{"▯","◑","☷","≈","◇","＋"}
                 : page==1 ? new String[]{"Aa","✒","Aa","ᴀA","A↔","✦","◐","≡","◉"}
                 : new String[]{"◒","≋","◎","＋","✦"};
+        if (id==null && page==1) names[0]="Wrap";
         for (int i=0;i<names.length;i++) {
+            if (id==null && (page==0 && i==5 || page==1 && i==1)) continue;
             int k=i;
             circle(row,names[i],icons[i],sub==i?0xff38383d:SURFACE,sub==i,()->{
                 if (page==0 && k==5) choose.accept(false);
-                else if (page==1 && k==0) title();
+                else if (page==1 && k==0 && id!=null) title();
                 else if (page==1 && k==1) choose.accept(true);
                 else if (page==4 && k==4) automatic();
                 else { sub=k; controls(); }
@@ -418,7 +465,10 @@ final class JoiEditor extends Dialog {
             case 4: choices("spatial","Flat","Depth"); break;
         }
         if (page==1) switch (sub) {
-            case 0: choices("useLogo","Text","Logo"); choices("wrap","One line","Two lines"); break;
+            case 0:
+                if (id!=null) choices("useLogo","Text","Logo");
+                choices("wrap","One line","Two lines");
+                break;
             case 2: choices("f0",JoiStyle.FONTS); break;
             case 3: adjust("size","Size offset",-6,21); break;
             case 4: adjust("spacing","Spacing",-8,20); break;
@@ -447,6 +497,14 @@ final class JoiEditor extends Dialog {
     }
 
     private void menu() {
+        if (id==null) {
+            new AlertDialog.Builder(a).setTitle("Joi defaults").setItems(new String[]{
+                    "Automatic colors and animation","Reset default design"},(dialog,index)->{
+                if (index==0) automatic();
+                else { checkpoint(); draft=new JoiStyle(); refresh(); controls(); }
+            }).show();
+            return;
+        }
         new AlertDialog.Builder(a).setTitle("Joi editor").setItems(new String[]{
                 "Automatic colors and animation",defaults?"Save only here":"Also set as default",
                 "Use current defaults","Reset design","Remove logo","Restore original cover"},(d,i)->{
@@ -470,6 +528,7 @@ final class JoiEditor extends Dialog {
         refresh(); controls();
     }
     void photo(String uri,boolean logo) {
+        if (id==null) return;
         checkpoint();
         if (logo) { draft.put("logo",uri); draft.put("useLogo",1); draft.put("visibility",1); sub=0; }
         else { photo=uri; video=false; album.load(uri,false); }
@@ -523,7 +582,7 @@ final class JoiEditor extends Dialog {
         undo.setAlpha(undo.isEnabled()?1:.4f); redo.setAlpha(redo.isEnabled()?1:.4f);
     }
     private void commit() {
-        if (!TextUtils.equals(photo,initialPhoto)) MeeTune.prefs(a).edit().putString("joi_cover:"+id,photo)
+        if (id!=null && !TextUtils.equals(photo,initialPhoto)) MeeTune.prefs(a).edit().putString("joi_cover:"+id,photo)
                 .putBoolean("joi_video:"+id,video).apply();
         draft.save(a,id,defaults,inherit);
         dismiss();

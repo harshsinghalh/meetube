@@ -15,13 +15,21 @@ Open **Settings → Customize My OTT** or tap the chevron in the player action r
 | Appearance | Background, accent, sheets, blur, navigation style, labels, header, tab motion and glow |
 | Effects | Home animation, where it appears, density, speed, liquid glass, progress, search, typing, history, sound and haptics |
 | Posters | Size, corners, borders, titles, ratings and badges |
-| Player | Default subtitle language, timeout, button size and shape, tooltips, time display, motion, refresh and ten main-row choices |
+| Player | Caption, audio and server pins, always-visible CC shortcut, timeout, button size and shape, tooltips, time display, motion, refresh and ten main-row choices |
 | Timeline | Color, thickness, playhead, buffer, tap to seek, time bubble, offset and Sakuga effects |
 | Lighting | Independent edges, gradients, spread, precision, brightness, cuts, corners, sparkles, intensity, color, response, falloff and sampling |
 
 The chevron stays outside the scrolling controls. Moving an action off the main row sends it to the expanded row. Actions still depend on the capabilities of the stream, player and device. Snow, Sakura and Stars default to Home only when enabled. **All browsing screens** extends the effect to discovery, details, search, library, downloads and profile. Playback stays clear.
 
-The 78 display and interaction settings belong to My OTT. It does not import preferences from MeeTube or MeeTune. Streaming caption language remains in Euthopiar's own DataStore. A private same-app provider accepts only changed, validated settings from the embedded process and persists them to the My OTT style store. Some options are shared with the My OTT local player. Catalog styles and dock customization target the embedded UI.
+The display and interaction settings belong to My OTT. It does not import preferences from MeeTube or MeeTune. Streaming pins stay in Euthopiar's DataStore. A private same-app provider accepts only changed, validated settings from the embedded process and persists them to the My OTT style store. Some options are shared with the My OTT local player. Catalog styles and dock customization target the embedded UI.
+
+## Playback pins
+
+1. Open the audio, captions or sources drawer during playback. Tap a row to use it now, or tap **Pin** beside the row to make it the preference for future playback. Tap **Pinned** to clear it. You can also pin captions off.
+2. Open **Customize My OTT → Player** to search for a language, change either language, remove a saved server, or enable **Always show caption button**. Choose **Save**. The shortcut remains accessible when playback controls fade. It hides while locked, in picture-in-picture, or when other overlays need the space.
+3. A fresh installation prefers English captions when available. **Stream default** clears the language preference. Pins are independent and apply across titles in this installation. Starting an episode resets temporary selections and reads the saved preferences together.
+
+Pick a server from an actual stream. My OTT stores a stable provider name and subserver when available. Ephemeral URLs, unlabeled servers, cloud streams and cached files are excluded. If the preferred option is missing or unhealthy, normal fallback applies. A late preferred server does not interrupt a fallback that has already shown its first frame.
 
 ## What runs on the phone
 

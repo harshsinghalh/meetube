@@ -289,9 +289,8 @@ public final class MeeTune {
     /** MeeTube to MeeTune: MeeTube blurs and dims away, MeeTune comes in out of the blur. */
     public static void open(Activity from) {
         if (off(from)) return;
-        if (AetherMode.preferred(from)) { AetherMode.open(from); return; }
         closeHomeHint(from); // switched once: the "tap the icon" hint has done its job
-        prefetch(from); // Home loads while MeeTube blurs away
+        if (!AetherMode.preferred(from)) prefetch(from); // Home loads while MeeTube blurs away
         pausePlaying(false); // a MeeTube video doesn't play on into MeeTune
         blurAway(from, () -> {
             from.startActivity(new Intent(from, MeeTuneActivity.class));
@@ -693,6 +692,7 @@ public final class MeeTune {
     static void play(Context context, MusicApi.Item item, long positionMs, @Nullable List<MusicApi.Item> then) {
         if (item.videoId == null) return;
         sSongRequest++;
+        AetherMode.hostPlaying();
         Video video = prepare(context, item, positionMs);
         if (then != null) {
             com.liskovsoft.smartyoutubetv2.common.app.models.data.Playlist playlist =

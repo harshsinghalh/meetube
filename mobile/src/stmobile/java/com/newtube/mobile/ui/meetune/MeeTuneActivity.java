@@ -106,6 +106,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
     private View mSettings;
     private View mSort;
     private View mTitleSpace;
+    private View mEditorButton;
     private GlassNavBar mNavBar;
     private BottomNavigationView mNav;
     private MobileMiniPlayerController mMiniPlayer;
@@ -141,6 +142,11 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         mSettings = findViewById(R.id.meetune_settings);
         mSort = findViewById(R.id.meetune_sort);
         mTitleSpace = findViewById(R.id.meetune_title_space);
+        android.widget.LinearLayout top = findViewById(R.id.meetune_top);
+        mEditorButton = JoiAlbum.editorButton(this, () -> editDesign(current()));
+        mEditorButton.setVisibility(View.GONE);
+        top.addView(mEditorButton, top.indexOfChild(mSort),
+                new android.widget.LinearLayout.LayoutParams(Joi.dp(this, 100), Joi.dp(this, 48)));
         mNav = findViewById(R.id.meetune_nav);
 
         View source = findViewById(R.id.meetune_blur);
@@ -351,8 +357,15 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
             }
             restoredQuery = com.newtube.mobile.ui.common.LastSession.meeTuneSearchQuery(this);
         }
-        show(current(), false);
-        if ((state != null || restorePending) && mTab == SEARCH && mStack.isEmpty()
+        boolean now = state == null && getIntent().getBooleanExtra("lighting.now", false);
+        deferredPage = state != null ? state.getBoolean("lighting.mode") :
+                now || getIntent().getBooleanExtra("lighting.mode", false) || AetherMode.preferred(this);
+        if (deferredPage && AetherMode.installed(this)) aether.mount(now);
+        else {
+            deferredPage = false;
+            show(current(), false);
+        }
+        if (!deferredPage && (state != null || restorePending) && mTab == SEARCH && mStack.isEmpty()
                 && restoredQuery != null && !restoredQuery.isEmpty()) {
             mSearchField.setText(restoredQuery);
             mSearchField.removeCallbacks(mSuggestReload);
@@ -375,6 +388,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
     @Override
     protected void onSaveInstanceState(@androidx.annotation.NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
+        outState.putBoolean("lighting.mode", aether.visible());
         outState.putString("joi_artwork_id", mArtworkId);
         outState.putBoolean("joi_choosing_strip", mChoosingStrip);
         outState.putInt(STATE_TAB, mTab);
@@ -704,7 +718,15 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         View librarySearch = librarySearch();
         if (!library && librarySearch.hasFocus()) hideKeyboard(librarySearch);
         librarySearch.setVisibility(library ? View.VISIBLE : View.GONE);
-        mTitleSpace.setVisibility(search || library ? View.GONE : View.VISIBLE);
+        boolean design = designPage(page.browseId);
+        mEditorButton.setVisibility(View.GONE); // the current page must finish loading first
+        // Give long playlist names only the space left by the actions, even on narrow screens.
+        android.widget.LinearLayout.LayoutParams titleParams =
+                (android.widget.LinearLayout.LayoutParams) mTitle.getLayoutParams();
+        titleParams.width = design ? 0 : ViewGroup.LayoutParams.WRAP_CONTENT;
+        titleParams.weight = design ? 1f : 0f;
+        mTitle.setLayoutParams(titleParams);
+        mTitleSpace.setVisibility(search || library || design ? View.GONE : View.VISIBLE);
         mTitle.setText(pushed ? (page.title != null ? page.title : "") : getString(tabTitle(page.tab)));
         boolean home = !pushed && page.tab == HOME;
         syncHomeEffect(!pushed, home);
@@ -1367,6 +1389,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
             @Override public void artwork() { chooseArtwork(id); }
             @Override public void more(View v) { pageMenu(v, header.item, header.siblings); }
         });
+        if (mJoiDock != null) mAlbum.onEdit(() -> editDesign(page));
         mPill.album(mAlbum, mJoiDock);
         mPill.tint(mAlbumPalette);
         mAlbum.syncPlay();
@@ -1388,15 +1411,41 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
                             android.widget.Toast.LENGTH_LONG).show();
                 }
             });
-    private void editDesign(Page page) {
-        MeeTuneAdapter.Row header=head(page.rows);
-        if (header==null || editor!=null) return;
-        editor = new JoiEditor(this,this,header,page.browseId,logo -> {
-            choosingLogo=logo;
+    static boolean designPage(@Nullable String id) {
+        return id != null && (id.startsWith("MPRE") || id.startsWith("VL") || id.startsWith("PL")
+                || MeeTuneLibrary.isPlaylist(id));
+    }
+
+    private void editDesign(@Nullable Page page) {
+        if (editor != null || (page != null && (page.rows == null || !designPage(page.browseId)))) return;
+        MeeTuneAdapter.Row header = page == null ? JoiEditor.defaultsPreview(this) : head(page.rows);
+        // Local playlists in classic mode and empty playlists have no rendered header.
+        if (header == null) header = collectionHeader(page);
+        editor = new JoiEditor(this, this, header, page == null ? null : page.browseId, logo -> {
+            choosingLogo = logo;
             chooseDesignImage.launch(new String[]{"image/*"});
-        },()->{ if (page==current()) render(page); });
-        editor.setOnDismissListener(dialog -> editor=null);
+        }, () -> designSaved(page));
+        editor.setOnDismissListener(dialog -> editor = null);
         editor.show();
+    }
+
+    private void designSaved(@Nullable Page page) {
+        if (isFinishing() || isDestroyed()) return;
+        if (!Joi.enabled(this, Joi.Option.ALBUM)) {
+            new android.app.AlertDialog.Builder(this).setTitle("Design saved")
+                    .setMessage("Turn on the Joi interface and album pages to see your design?")
+                    .setNegativeButton("Keep off", null)
+                    .setPositiveButton("Turn on", (dialog, which) -> {
+                        MeeTune.prefs(this).edit().putInt(Joi.Option.ENABLE.key(), 1)
+                                .putInt(Joi.Option.ALBUM.key(), 1).apply();
+                        show(current(), false);
+                    }).show();
+        } else if (page == null) {
+            android.widget.Toast.makeText(this, "Saved Joi defaults for albums and playlists",
+                    android.widget.Toast.LENGTH_SHORT).show();
+        } else if (page == current() && page.rows != null) {
+            render(page);
+        }
     }
 
     private boolean mChoosingStrip;
@@ -1487,21 +1536,29 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
             return;
         }
         if (!enabled || head(page.rows) != null || page.rows.isEmpty()) return;
+        MeeTuneAdapter.Row header = collectionHeader(page);
+        if (header.siblings.isEmpty()) return;
+        page.localHeader = header;
+        page.queue = null;
+        page.rows.add(0, header);
+    }
+
+    private MeeTuneAdapter.Row collectionHeader(Page page) {
         MeeTuneAdapter.Row header = new MeeTuneAdapter.Row(MeeTuneAdapter.HEADER);
         header.item = new MusicApi.Item();
-        header.item.title = MeeTuneLibrary.playlistTitle(this, page.browseId, page.title);
+        header.item.meta = page.browseId.startsWith("MPRE") ? "Album" : "Playlist";
+        header.item.title = MeeTuneLibrary.isPlaylist(page.browseId)
+                ? MeeTuneLibrary.playlistTitle(this, page.browseId, page.title)
+                : page.title != null ? page.title : header.item.meta;
         header.item.artist = header.item.title;
-        header.item.meta = "Playlist";
+        header.item.art = page.art;
         header.siblings = new ArrayList<>();
         for (MeeTuneAdapter.Row row : page.rows) {
             if (row.type != MeeTuneAdapter.SONG) continue;
             if (header.item.art == null) header.item.art = row.item.art;
             header.siblings.add(row.item);
         }
-        if (header.siblings.isEmpty()) return;
-        page.localHeader = header;
-        page.queue = null;
-        page.rows.add(0, header);
+        return header;
     }
 
     private void render(Page page) {
@@ -1528,8 +1585,8 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         if (mAlbum != null || (!mStack.isEmpty() && page.settings == 0)) clearAlbum();
         MeeTuneAdapter.Row header = head(page.rows);
         String id = page.browseId;
-        if (id != null && header != null && !header.siblings.isEmpty()
-                && (id.startsWith("MPRE") || id.startsWith("VL") || id.startsWith("PL") || MeeTuneLibrary.isPlaylist(id))
+        mEditorButton.setVisibility(designPage(id) ? View.VISIBLE : View.GONE);
+        if (designPage(id) && header != null && !header.siblings.isEmpty()
                 && Joi.enabled(this, Joi.Option.ALBUM)) {
             showAlbum(page, header);
         }
@@ -1895,8 +1952,10 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         android.widget.LinearLayout content = new android.widget.LinearLayout(this);
         android.widget.PopupWindow popup = glassPopup(content, 250);
         Page page = current();
-        if (mAlbum != null) {
+        if (designPage(page.browseId)) {
             popupRow(content, "Joi editor", false, () -> { popup.dismiss(); editDesign(page); });
+        }
+        if (mAlbum != null) {
             popupRow(content, "Album artwork", false, () -> { popup.dismiss(); chooseArtwork(page.browseId); });
             popupRow(content, "Find in album", !page.find.isEmpty(), () -> { popup.dismiss(); findAlbum(page); });
             popupRow(content, "Customize Joi", false, () -> { popup.dismiss(); push(settingsPage(MeeTuneSettings.JOI)); });
@@ -2453,7 +2512,10 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         return page;
     }
 
-    private final MeeTuneSettings.Host mSettingsHost = which -> push(settingsPage(which));
+    private final MeeTuneSettings.Host mSettingsHost = which -> {
+        if (which == MeeTuneSettings.JOI_EDITOR) editDesign(null);
+        else push(settingsPage(which));
+    };
 
     /** "Tap the icon to switch to MeeTube" under Home's brand pill, until its X or the first switch back. */
     private void syncMeeTubeHint(boolean home) {
@@ -2854,10 +2916,45 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
 
     // ----------------------------------------------------------------------------- mini card
 
+    final AetherMode aether = new AetherMode(this);
+    private boolean deferredPage;
+
+    void aetherSettings() {
+        if (current().settings != MeeTuneSettings.AETHER) push(settingsPage(MeeTuneSettings.AETHER));
+    }
+
+    void setMusicPaneVisible(boolean visible) {
+        findViewById(R.id.meetune_root).setVisibility(visible ? View.GONE : View.VISIBLE);
+        if (visible) {
+            mPill.sleep();
+            mSwipe.removeCallbacks(mSyncPull);
+            if (mOfflineWatch != null) mOfflineWatch.stop();
+            ((com.newtube.mobile.ui.common.HomeEffect)findViewById(R.id.meetune_home_effect)).setPaused(true);
+        } else {
+            if (deferredPage) {
+                deferredPage = false;
+                show(current(), false);
+            }
+            if (getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
+                resumeMusicPage();
+        }
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent.getBooleanExtra("lighting.now", false)) aether.mount(true);
+        else if (intent.getBooleanExtra("lighting.mode", false)) aether.mount(false);
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
         com.newtube.mobile.ott.UpdateActivity.onForeground(this);
+        if (!aether.visible()) resumeMusicPage();
+    }
+
+    private void resumeMusicPage() {
+        mSwipe.removeCallbacks(mSyncPull);
         JoiStage.lastDestination = mTab;
         Joi.refresh(this, true);
         com.newtube.mobile.ui.playback.WatchLook.lightParty(this);
@@ -2908,6 +3005,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
 
     @Override
     protected void onPause() {
+        if (mPill != null) mPill.sleep();
         if (mMiniPlayer != null) mMiniPlayer.onHostPause();
         if (mOfflineWatch != null) mOfflineWatch.stop();
         // A second swipe down right after the one that closed the player landed here and reloaded Home.
@@ -2932,6 +3030,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
 
     @Override
     protected void onDestroy() {
+        aether.close(false);
         if (editor!=null) editor.dismiss();
         MiniPlayerBridge.unregisterMiniHost(this);
         if (MeeTune.sHistoryChanged == mHistoryChanged) MeeTune.sHistoryChanged = null;

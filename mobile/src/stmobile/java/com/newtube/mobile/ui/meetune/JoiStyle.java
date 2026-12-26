@@ -32,15 +32,17 @@ public final class JoiStyle {
     void save(Context c, String id, boolean defaults, boolean inherit) {
         SharedPreferences p = MeeTune.prefs(c);
         SharedPreferences.Editor edit = p.edit();
-        if (defaults) {
+        if (defaults || id == null) {
             JoiStyle reusable = new JoiStyle(toString());
             reusable.put("title",null);
             reusable.put("logo",null);
             reusable.put("useLogo",null);
             edit.putString(DEFAULT,reusable.toString());
         }
-        if (inherit) edit.remove(key(id));
-        else edit.putString(key(id),toString());
+        if (id != null) {
+            if (inherit) edit.remove(key(id));
+            else edit.putString(key(id),toString());
+        }
         edit.putLong("joi_revision",p.getLong("joi_revision",0)+1).apply();
     }
     String string(String key) { return data.optString(key,""); }

@@ -16,7 +16,8 @@ def guard(base):
     # Compose bridges share a few host classes outside cinema/. Require review
     # before replacing animation, artwork or touch-handling integration code.
     screen = 'mobile/src/stmobile/java/com/newtube/mobile/ui/'
-    for directory in ('cinema/', '.github/workflows/', screen+'meetune/Joi*.java', screen+'meetune/Aether*.java', screen+'meetune/MeeTuneActivity.java',
+    for directory in ('cinema/', '.github/workflows/', screen+'meetune/Joi*.java', screen+'meetune/Aether*.java', screen+'meetune/MeeTuneActivity.java', screen+'meetune/MeeTuneMiniPill.java',
+                      screen+'meetune/MeeTune.java', screen+'meetune/MeeTuneSettings.java',
                       screen+'playback/MobilePlaybackActivity.java', screen+'playback/LockPanel.java',
                       screen+'playback/Joi*.java', screen+'common/HomeEffect.java',
                       screen+'common/GlowProgressBar.java', screen+'common/HighRefresh.java',
@@ -103,8 +104,10 @@ for item in embedded:
             'Review possible My OTT intent collisions')
 print('Embedded source, process boundaries and playback wiring checked.')
 contains('cinema/aether/prepare.py', '5294b7e55a9c2df32bde2f5a671a8cff11730401',
-         'setDataDirectorySuffix("aether")', 'val release = false', 'pauseForLighting()')
-contains('cinema/aether/AndroidManifest.xml', 'com.newtube.mobile.aether.LightingFactory')
+         'val release = false', 'lightingEnvironment(application)', 'app/"MainActivity.kt").unlink()')
+contains('cinema/aether/LightingPane.kt', 'ComposeView(activity)', 'AetherRoot(container', 'playback.inherit(')
+contains('cinema/aether/PlaybackHost.inc', 'old.removeListener(hostListener)', 'fun pauseForLighting()')
+contains(ui/'ui/meetune/MeeTuneSettings.java','"Joi editor"', '"Use AETHER"')
 contains('cinema/cinema.gradle', "hasProperty('embeddedAether')", 'minSdk = 29')
 contains(ui/'ui/meetune/MeeTuneActivity.java','new JoiEditor(', 'mJoiDock.select(')
 contains(ui/'ui/playback/MobilePlaybackActivity.java','mLockPanel.up()', 'LockPanel.TIMEOUT_MS')

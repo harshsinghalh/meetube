@@ -20,8 +20,8 @@ android.sourceSets.androidTest.java.srcDir '../cinema/src/androidTest/java'
 // Standalone Lighting installs alongside Cinema and has its own signing key.
 if (project.hasProperty('lighting')) {
     android.productFlavors.stmobile {
-        versionCode 10012
-        versionName '1.0.12 Lighting'
+        versionCode 10013
+        versionName '1.0.13 Lighting'
     }
     android.buildTypes.release {
         applicationIdSuffix '.lighting'
@@ -49,7 +49,6 @@ if (project.hasProperty('embeddedOtt')) {
 if (project.hasProperty('embeddedAether')) {
     android.productFlavors.stmobile.minSdk = 29
     android.sourceSets.stmobile.java.srcDir '../cinema/aether/host'
-    android.sourceSets.maybeCreate('stmobileRelease').manifest.srcFile '../cinema/aether/AndroidManifest.xml'
     android.androidResources.noCompress += ['onnx']
     android.packaging.jniLibs.excludes += ['lib/x86*/libonnxruntime*.so']
     // Local AARs have no POM. Supply their runtime graph explicitly here.
