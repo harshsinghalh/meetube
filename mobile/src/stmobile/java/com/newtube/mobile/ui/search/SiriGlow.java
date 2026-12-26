@@ -53,9 +53,12 @@ public final class SiriGlow extends View {
 
     /** Play once over {@code activity}'s window. */
     public static void play(Activity activity) {
-        if (!enabled(activity)) {
-            return;
-        }
+        play(activity,enabled(activity));
+    }
+
+    /** The embedded player owns a separate preference. */
+    public static void play(Activity activity, boolean enabled) {
+        if (!enabled || activity.isFinishing() || activity.isDestroyed() || !ValueAnimator.areAnimatorsEnabled()) return;
         ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
         SiriGlow glow = new SiriGlow(activity);
         decor.addView(glow, new ViewGroup.LayoutParams(

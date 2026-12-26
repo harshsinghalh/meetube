@@ -184,8 +184,8 @@ public final class MyOttActivity extends Activity {
         theme = Math.max(0,Math.min(SakugaView.NAMES.length-1,prefs.getInt("theme",0)));
         accent = SakugaView.ACCENTS[theme];
         surface = androidx.core.graphics.ColorUtils.blendARGB(0xff181823,accent,.055f);
-        motion = prefs.getBoolean("motion",true) && Cinema.motion(this,"ott") && !Cinema.conserve(this);
-        HighRefresh.apply(this,prefs.getBoolean("refresh",true) && motion);
+        motion = prefs.getBoolean("motion",true) && Cinema.animations(this) && !Cinema.conserve(this);
+        HighRefresh.applyIndependent(this,prefs.getBoolean("refresh",true) && motion);
         scroll.setBackgroundColor(prefs.getBoolean("black",false) ? 0xff000000 : 0xff0c0c14);
         content.removeAllViews();
         LinearLayout top = row();

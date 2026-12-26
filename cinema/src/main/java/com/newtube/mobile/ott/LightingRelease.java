@@ -29,6 +29,12 @@ final class LightingRelease {
                 + version + "-" + match.group(3) + "/MeeTube-Lighting-" + version + ".apk";
     }
 
+    // Since 1.0.11 the ARM and Intel builds have identical versions and signatures.
+    String downloadUrl(String abi) {
+        return code >= 10011 && "x86_64".equals(abi)
+                ? url.substring(0,url.length()-4) + "-x86_64.apk" : url;
+    }
+
     static LightingRelease newer(JSONArray releases, long current) throws Exception {
         LightingRelease best = null;
         for (int i=0; i<releases.length(); i++) {
@@ -67,7 +73,7 @@ final class LightingRelease {
         boolean verified = false;
         try {
             try (FileOutputStream out = new FileOutputStream(file)) {
-                Euthopiar.fetch(url,out,160L*1024*1024);
+                Euthopiar.fetch(downloadUrl(Build.SUPPORTED_ABIS[0]),out,160L*1024*1024);
             }
             PackageManager pm = context.getPackageManager();
             PackageInfo apk = pm.getPackageArchiveInfo(file.getAbsolutePath(),Euthopiar.FLAGS);

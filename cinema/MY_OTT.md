@@ -1,10 +1,27 @@
-# My OTT in MeeTube Lighting 1.0.10
+# My OTT in MeeTube Lighting 1.0.11
 
-[View the Android test captures from this build](docs/lighting-1.0.10/README.md)
+[View the Android test captures from this build](docs/lighting-1.0.11/README.md)
 
 Tap **My OTT** in the top bar. The embedded version opens the original Euthopiar 1.9.9 Android interface. Choose **Continue as Guest** and follow the profile, region, appearance and playback setup. You can also reach My OTT from Settings or by holding the MeeTube logo.
 
-Hold the **My OTT** shortcut for **Customize**, local videos and the optional standalone companion. You can get to the same controls through the My OTT row inside Euthopiar Settings.
+Hold the **My OTT** shortcut for **Customize**, local videos and the optional standalone companion. You can get to the same controls through the Local videos and updates row inside Euthopiar Settings.
+
+## Customize inside the streaming app
+
+Open **Settings → Customize My OTT** or tap the chevron in the player action row and choose **Customize My OTT**. Swipe the section names horizontally. Search by a setting or a choice in portrait, for example “Sakura”. Choose **Save** to apply changes, **Cancel** to discard them or **Reset this section** to restore the section defaults before saving.
+
+| Section | Controls |
+| --- | --- |
+| Appearance | Background, accent, sheets, blur, navigation style, labels, header, tab motion and glow |
+| Effects | Home animation, where it appears, density, speed, liquid glass, progress, search, typing, history, sound and haptics |
+| Posters | Size, corners, borders, titles, ratings and badges |
+| Player | Default subtitle language, timeout, button size and shape, tooltips, time display, motion, refresh and ten main-row choices |
+| Timeline | Color, thickness, playhead, buffer, tap to seek, time bubble, offset and Sakuga effects |
+| Lighting | Independent edges, gradients, spread, precision, brightness, cuts, corners, sparkles, intensity, color, response, falloff and sampling |
+
+The chevron stays outside the scrolling controls. Moving an action off the main row sends it to the expanded row. Actions still depend on the capabilities of the stream, player and device. Snow, Sakura and Stars default to Home only when enabled. **All browsing screens** extends the effect to discovery, details, search, library, downloads and profile. Playback stays clear.
+
+The 78 display and interaction settings belong to My OTT. It does not import preferences from MeeTube or MeeTune. Streaming caption language remains in Euthopiar's own DataStore. A private same-app provider accepts only changed, validated settings from the embedded process and persists them to the My OTT style store. Some options are shared with the My OTT local player. Catalog styles and dock customization target the embedded UI.
 
 ## What runs on the phone
 
@@ -23,7 +40,7 @@ The public source runs in a dedicated Android process named `:myott`. The entry 
 
 ## Effects and captions
 
-Hold **My OTT → Customize** to open the display controls. Return to My OTT to apply changes. Playback uses the saved settings when you open a video.
+The long-press menu on the host shortcut remains available for local library settings and quick changes to shared effects.
 
 - **Home animation** adds Snow, Sakura or Stars. Pull past the top of Home to refresh a catalog with a hero banner. The sound switch uses MeeTube’s short refresh effect and follows Android’s ringer mode.
 - **Liquid glass** gives the player dock the same surface and touch response as its expansion arrow. The appearance settings, system version and GPU determine whether live refraction or the fallback material is used. Swipe the action row to reach additional controls on a small display.
@@ -48,6 +65,8 @@ python3 cinema/ott/prepare.py
 ./gradlew --max-workers=4 -Dorg.gradle.jvmargs=-Xmx10g -Pkotlin.compiler.execution.strategy=in-process -Plighting -PembeddedOtt -PemulatorAbi -Pksp.incremental=false :ottApp:testReleaseUnitTest :mobile:assembleStmobileRelease
 python3 cinema/ott/verify.py
 ```
+
+For ARM devices omit `-PemulatorAbi` to build the ARM universal package. Use the x86_64 split with that flag for emulators. Both packages use the same release signer and version.
 
 The adapter reads only the pinned [upstream commit](https://github.com/TheARCreactorGUY/Euthopiar/tree/21057f853bbbb8066ae6097751d5c221523ddc63). To build from a local Git mirror, pass `--repo /path/to/Euthopiar`. The extracted sources, bundled upstream libraries and scoped resources stay in the ignored `cinema/build/euthopiar` directory. The adapter does not execute upstream Gradle scripts or read private service keys. Review the pin, native binaries, permissions and source transformations together before changing the revision.
 

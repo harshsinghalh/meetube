@@ -1,6 +1,6 @@
 # Joi in MeeTune
 
-[Download MeeTube Lighting 1.0.10](https://github.com/harshsinghalh/meetube/raw/refs/tags/lighting-apk-1.0.10-1/MeeTube-Lighting-1.0.10.apk) · [Alternate download](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.10-1/MeeTube-Lighting-1.0.10.apk) · [SHA-256](https://github.com/harshsinghalh/meetube/blob/lighting-apk-1.0.10-1/SHA256SUMS)
+[Download MeeTube Lighting 1.0.11](https://github.com/harshsinghalh/meetube/raw/refs/tags/lighting-apk-1.0.11-1/MeeTube-Lighting-1.0.11.apk) · [Alternate download](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.11-1/MeeTube-Lighting-1.0.11.apk) · [SHA-256](https://github.com/harshsinghalh/meetube/blob/lighting-apk-1.0.11-1/SHA256SUMS)
 
 Install over **MeeTube Lighting** to keep your settings and phone playlists. Android treats MeeTube Cinema as a separate app. Lighting itself updates by installing a signed APK. [My OTT](MY_OTT.md) has a separate Euthopiar companion updater.
 
@@ -12,13 +12,13 @@ Install over **MeeTube Lighting** to keep your settings and phone playlists. And
 4. Tap the lyrics icon for lyrics. A tap on a timed line seeks to it. The list button opens Up next. Tap the right-hand time to switch between remaining and total time. In landscape the transport sits beside the art or list.
 5. The artwork screen has its own shortcuts. Swipe horizontally on the mini-player for another track or hold it for the queue. Hold the detail strip to customize Joi. Hold Home and tap a destination or slide to Home, Library or Search and release. Choose Explore as the alternate hold action in settings.
 
-Choosing a new song from a list opens your preferred starting screen. Track advances preserve the screen you are on. Video songs use the transport with their video. Ordinary MeeTube videos keep their watch page.
+Choosing a new song from a list opens your preferred starting screen. Track advances preserve the screen you are on. Video songs can show both the video and the reactive strip in portrait. Tap the strip to open the transport. Ordinary MeeTube videos keep their watch page.
 
 ## Change the look
 
 Open **MeeTune → Settings → Customizations → Joi**, use the sliders button in the floating navigation or open **Customize Joi** from the player's menu. Choose one of five artwork presets or mix your own settings. A preset changes the starting layout, colours, strip and controls. It preserves custom files, text size, contrast and motion preferences.
 
-**If you still see the classic player**, check Android App info for **MeeTube Lighting 1.0.10**. In the player's menu choose **Player appearance → Open songs in → Joi artwork**. This also re-enables Joi if you switched it off earlier. Alternatively, enable **Joi interface** and **Now Playing** in Joi settings and choose **Open songs in → Artwork and mini-player**. Start a song from a list in portrait.
+**If you still see the classic player**, check Android App info for **MeeTube Lighting 1.0.11**. In the player's menu choose **Player appearance → Open songs in → Joi artwork**. This also re-enables Joi if you switched it off earlier. Alternatively, enable **Joi interface** and **Now Playing** in Joi settings and choose **Open songs in → Artwork and mini-player**. Start a song from a list in portrait.
 
 | Area | Choices |
 | --- | --- |
@@ -36,7 +36,19 @@ Playback uses the current track, actual audio format, available lyrics and exist
 
 ## Artwork strip and navigation
 
-**Cinematic** mixes original animated eye drawings with panels cut from the current cover. **Ink portraits** favors the illustrations and **Split panels** stays with the cover. A chosen strip photo or silent video takes priority over drawings. Turn **Illustrated eyes** off for artwork only, set **Flying fragments** to adjust the amount of motion, or set **Artwork strip** to **Off** to remove it. Existing strip effect choices are preserved on upgrade.
+In the portrait artwork player select **Strip effects → Cinematic**, enable **Animate artwork**, then choose **Cinematic source → Playing video, then cover**. Use **Play video song** for a song with video. MeeTune samples the video already playing or an active moving canvas. An audio-only stream uses its cover. This feature never fetches a second video. A strip photo or silent clip you picked takes priority. Choose **Original ink sequence** to bring back the illustrated sequence from 1.0.10.
+
+| Setting | What changes |
+| --- | --- |
+| Subject cutout | People and illustrations, people only, or just the scenery |
+| Subject framing | Eyes and face, portrait or upper body |
+| Behind the subject | Moving scene colors, a darker moving scene or midnight |
+| Video sampling | Up to 5, 10 or 16 analyses a second. Rendering runs separately on Android's animation clock. |
+
+Lighting includes Google's ML Kit selfie segmentation model and uses Android face landmarks when available. The illustration fallback looks for a connected silhouette and paired eye details. It works best with clear, contrasting art. Small faces, groups, profiles and detailed backgrounds can produce an imperfect crop. When detection fails, the scene pans inside the strip. Set **Scenery only** to skip both detectors, or **Cover only** to avoid video sampling.
+
+The player keeps a small frame in memory, never saves or uploads it, and skips secure windows. It ignores late results after a track change, stops following video on pause and releases the detector when the strip is hidden. Android reduced motion and the power or thermal limits at player creation can disable the effect. Album pages retain their independent hand-drawn sequence.
+
 
 Slide along the Home, Library and Search buttons, then release over a destination. The same gesture works between Music and Library. A long press on Home still opens the chooser. Release over the highlighted item, or lift in place and tap the menu.
 
@@ -56,10 +68,10 @@ python3 cinema/ott/prepare.py
 ./gradlew -Plighting -PembeddedOtt -PemulatorAbi -Pksp.incremental=false :ottApp:testReleaseUnitTest :mobile:assembleStmobileRelease
 ```
 
-The signed download supports ARM64, ARMv7 and x86-64 on Android 8 or newer. Sign with the original Lighting certificate to install over an earlier Lighting build. Keep the keystore outside the repository.
+The phone APK supports ARM64 and ARMv7 on Android 8 or newer. Use the [x86-64 APK](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.11-1/MeeTube-Lighting-1.0.11-x86_64.apk) on Intel emulators. Sign with the original Lighting certificate to install over an earlier Lighting build. Keep the keystore outside the repository.
 
 The selection test calls the real MeeTune list handler with local songs from each tab and a phone playlist, intercepting playback at the presenter boundary. The transition test opens and closes the lyrics or queue screen 100 times on a high-density phone layout. The landscape test checks the control position on the first layout pass.
 
 The Robolectric tests use Android native graphics and a controlled playback clock. They cover the artwork screen with and without an album, the landscape player, timed lyric seeking, the queue, the floating dock, playlist membership, classic mode and presets. Stress cases include 10,000 palette samples, 1,000 opening-screen layouts across API 30 and 34, 500 transport layouts, 280 album layouts and 100 phone-playlist layout changes. These checks do not exercise physical audio hardware or a streaming account.
 
-For a separate installed-app check, run `bash cinema/tools/joi-check/build.sh /path/to/empty-folder` with FFmpeg and Android build-tools 36 installed. Sign `tests-unsigned.apk` with the app certificate. On a disposable API 30 or 34 emulator, run [run.sh](tools/joi-check/run.sh) from a folder containing `old.apk` (Lighting 1.0.9), `new.apk` (1.0.10) and `tests.apk`. The check changes the emulator display settings, installs the upgrade, adds a temporary offline playlist, verifies the audio clock and exercises the artwork, play, pause, lyrics, queue and minimization controls. It saves screenshots in `results` and requires an empty library.
+For a separate installed-app check, run `bash cinema/tools/joi-check/build.sh /path/to/empty-folder` with FFmpeg and Android build-tools 36 installed. Sign `tests-unsigned.apk` with the app certificate. On a disposable API 30 or 34 emulator, run [run.sh](tools/joi-check/run.sh) from a folder containing `old.apk` (Lighting 1.0.9), `new.apk` (1.0.11) and `tests.apk`. The check changes the emulator display settings, installs the upgrade, adds a temporary offline playlist, verifies the audio clock and exercises the artwork, play, pause, lyrics, queue and minimization controls. It saves screenshots in `results` and requires an empty library.

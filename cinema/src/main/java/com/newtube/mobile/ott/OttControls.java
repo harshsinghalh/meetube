@@ -66,7 +66,7 @@ final class OttControls extends Drawable implements TimeBar.OnScrubListener {
         glow = settings.getBoolean("progress",true);
         motion = settings.getBoolean("motion",true) && settings.getBoolean("timeline",true)
                 && ValueAnimator.areAnimatorsEnabled();
-        bar.setPlayedColor(settings.getBoolean("redTrack",true) ? 0xffff4242 : Color.WHITE);
+        bar.setPlayedColor(SakugaTimeline.trackColor(settings));
         bar.setScrubberColor(Color.TRANSPARENT);
         bar.addListener(this);
         bar.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> setBounds(0,0,r-l,b-t));

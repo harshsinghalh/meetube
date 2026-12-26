@@ -158,7 +158,6 @@ class PlayerEffectsTest {
             idleFrames(8)
             press("Collapse dock",false)
             idleFrames(16)
-            image?.recycle()
             for (mode in listOf(false,true)) {
                 prefs.edit().putBoolean("glass",mode).putBoolean("motion",mode).commit()
                 pump()
@@ -167,6 +166,40 @@ class PlayerEffectsTest {
                     R.string.myott_player_episodes,R.string.myott_player_settings_desc)) press(activity.getString(id))
             }
             assertEquals(12,clicks)
+
+            // Moving an action to the second row must preserve exactly one live handler.
+            val audio = activity.getString(R.string.myott_player_audio_tracks_desc)
+            fun count(label: String) = nodes().count {
+                it.config.getOrNull(SemanticsActions.OnClick)?.label == label
+            }
+            prefs.edit().putBoolean("audioFirst",false).putBoolean("seekTap",false)
+                .putInt("buttonSize",2).putInt("buttonShape",2).commit()
+            pump()
+            assertEquals(0,count(audio))
+            press("Expand dock",false)
+            idleFrames(20)
+            assertEquals(1,count(audio))
+            assertEquals(1,count("Customize My OTT"))
+            press(audio,false)
+            assertEquals(13,clicks)
+            // AnimatedVisibility retains the exiting subtree until the end of its
+            // transition. Step the virtual frame clock through collapse before
+            // verifying that the action has left the accessibility tree.
+            idleFrames(20)
+            assertEquals(1,count("Expand dock"))
+            assertEquals(0,count(audio))
+            image?.recycle()
+
+            val before = commits
+            dispatch(MotionEvent.ACTION_DOWN,.13f)
+            dispatch(MotionEvent.ACTION_UP,.13f)
+            assertEquals(before,commits)
+            dispatch(MotionEvent.ACTION_DOWN,.13f)
+            dispatch(MotionEvent.ACTION_MOVE,.37f)
+            dispatch(MotionEvent.ACTION_MOVE,.73f)
+            dispatch(MotionEvent.ACTION_UP,.73f)
+            assertEquals(before+1,commits)
+            assertTrue(kotlin.math.abs(position - 73000L) <= 100)
         }
     }
 }

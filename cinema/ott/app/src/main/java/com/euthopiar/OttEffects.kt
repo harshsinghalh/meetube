@@ -20,7 +20,7 @@ import com.euthopiar.ui.theme.LocalReduceMotion
 
 /** A single snapshot per settings change, never a preference read inside a draw pass. */
 internal class Effects(private val data: Map<String, *>) {
-    fun on(key: String) = data[key] as? Boolean ?: true
+    fun on(key: String) = data[key] as? Boolean ?: StudioCatalog.all[key]?.initial as? Boolean ?: true
     fun choice(key: String, initial: Int = 0) = data[key] as? Int ?: initial
 }
 
@@ -56,15 +56,15 @@ internal fun WithEffects(content: @Composable () -> Unit) {
         LocalEffects provides fx,
         LocalReduceMotion provides (LocalReduceMotion.current || !fx.on("motion") ||
             !android.animation.ValueAnimator.areAnimatorsEnabled()),
-        LocalHapticFeedback provides feedback,
-        content = content
-    )
+        LocalHapticFeedback provides feedback
+    ) { StudioHost(fx,content) }
 }
 
 @Composable
 internal fun HomeDecor() {
     val style = LocalEffects.current.choice("weather")
-    if (style in 1..3 && !LocalReduceMotion.current) key(style) {
+    val fx = LocalEffects.current
+    if (style in 1..3 && !LocalReduceMotion.current) key(style,fx.choice("density",1),fx.choice("drift",1)) {
         AndroidView(factory = { HostHooks.decor.create(it, style) }, modifier = Modifier.fillMaxSize())
     }
 }

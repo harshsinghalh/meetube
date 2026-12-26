@@ -21,6 +21,8 @@ public final class HostHooks {
     public interface Decor {
         View create(Context context, int style);
     }
+    public static java.util.function.BiFunction<Context,android.os.Bundle,Boolean> save = (context,changes) -> true;
+    public static Consumer<Activity> search = activity -> {};
     public static Consumer<PlayerView> video = view -> {};
     public static BiConsumer<Activity, Intent> styles = (activity, intent) -> {};
     public static Consumer<Context> refresh = context -> {};

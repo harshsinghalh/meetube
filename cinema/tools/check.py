@@ -18,7 +18,8 @@ def guard(base):
     screen = 'mobile/src/stmobile/java/com/newtube/mobile/ui/'
     for directory in ('cinema/', '.github/workflows/', screen+'meetune/Joi*.java',
                       screen+'playback/Joi*.java', screen+'common/HomeEffect.java',
-                      screen+'common/GlowProgressBar.java'):
+                      screen+'common/GlowProgressBar.java', screen+'common/HighRefresh.java',
+                      screen+'search/SiriGlow.java', screen+'playback/MeeTunePlayerSkin.java'):
         changed = subprocess.check_output(['git','diff','--name-only',base,'--',directory],text=True)
         require(not changed, f'Upstream changes protected files. Review manually.\n{changed}')
 
@@ -82,8 +83,19 @@ embedded = xml.parse('cinema/ott/app/src/main/AndroidManifest.xml').find('applic
 require(not embedded.attrib, 'Embedded app must not override host Application or theme')
 expected = {'com.euthopiar.MainActivity', 'com.euthopiar.download.EuthopiarDownloadService',
             'com.euthopiar.download.EuthopiarDownloadJobService'}
-require({item.get(android+'name') for item in embedded} == expected, 'Review My OTT component changes')
+provider = embedded.findall('provider')
+require(len(provider)==1 and provider[0].get(android+'name')=='com.newtube.mobile.ott.OttStyleProvider'
+        and provider[0].get(android+'authorities')=='${applicationId}.myott.styles'
+        and all(provider[0].get(android+k)=='false' for k in ('exported','grantUriPermissions'))
+        and provider[0].get(android+'process') is None and not list(provider[0]),
+        'Review the My OTT settings bridge')
+contains('cinema/ott/host/com/newtube/mobile/ott/OttStyleProvider.java', 'Binder.getCallingUid() != Process.myUid()',
+         'StudioCatalog.filter(data)', 'new OttStore(getContext()).settings')
+contains('cinema/ott/prepare.py','studio.install(')
+contains(ui/'ui/meetune/JoiPortrait.java', 'FLAG_SECURE', 'PixelCopy.request(', 'token!=generation')
+require({item.get(android+'name') for item in embedded if item.tag != 'provider'} == expected, 'Review My OTT component changes')
 for item in embedded:
+    if item.tag == 'provider': continue
     require(item.get(android+'process') == ':myott' and item.get(android+'exported') == 'false',
             'My OTT component is no longer process-scoped and private')
     require(item.tag in ('activity','service') and not item.findall('.//data'),

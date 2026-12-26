@@ -1041,6 +1041,9 @@ final class MeeTuneSettings {
             switch (option) {
                 case ENABLE: heading = "Joi"; break;
                 case ALBUM: heading = "Albums and playlists"; break;
+                case EFFECT: heading = "Artwork strip"; break;
+                case CONTENT: heading = "Cinematic • on-device effects"; break;
+                case TIMING: heading = "Artwork controls"; break;
                 case PLAYER: heading = "Player and lyrics"; break;
                 case DOCK: heading = "Navigation"; break;
                 case TYPE: heading = "Appearance"; break;

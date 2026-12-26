@@ -36,6 +36,9 @@ public class MyOttTest {
         LightingRelease update = LightingRelease.newer(releases,10009);
         assertEquals("1.0.11",update.version);
         assertEquals("https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.11-1/MeeTube-Lighting-1.0.11.apk",update.url);
+        assertEquals(update.url,update.downloadUrl("arm64-v8a"));
+        assertEquals(update.url,update.downloadUrl("armeabi-v7a"));
+        assertTrue(update.downloadUrl("x86_64").endsWith("/MeeTube-Lighting-1.0.11-x86_64.apk"));
         assertNull(LightingRelease.newer(releases,10011));
         assertFalse(update.accepts(new PackageInfo(),new PackageInfo()));
         String path = System.getenv("LIGHTING_PUBLIC_DER");

@@ -55,8 +55,20 @@ public final class HighRefresh {
 
     /** A feature can vote for a faster window without changing the global setting. */
     public static void apply(Activity activity, boolean request) {
+        setRate(activity, isEnabled(activity) || allowed(activity, request));
+    }
+
+    /** Independent window vote for My OTT. Never consult the MeeTube profile. */
+    public static void applyIndependent(Activity activity, boolean request) {
+        setRate(activity, allowed(activity, request));
+    }
+
+    private static boolean allowed(Activity activity, boolean request) {
         android.os.PowerManager power = (android.os.PowerManager) activity.getSystemService(Context.POWER_SERVICE);
-        boolean on = isEnabled(activity) || (request && power != null && !power.isPowerSaveMode());
+        return request && power != null && !power.isPowerSaveMode();
+    }
+
+    private static void setRate(Activity activity, boolean on) {
         Window window = activity.getWindow();
         WindowManager.LayoutParams lp = window.getAttributes();
         float rate = on ? topRate(activity) : 0f; // 0 = Android's own choice

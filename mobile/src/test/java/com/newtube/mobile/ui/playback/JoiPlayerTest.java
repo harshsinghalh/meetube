@@ -387,6 +387,40 @@ public class JoiPlayerTest {
         }
     }
 
+    @Test @Config(sdk={30,34}) public void videoArtworkCanReturnFromTransportWithoutMinimizing() {
+        try (var host = Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a = host.get();
+            a.setTheme(R.style.Theme_NewTube_Player);
+            FrameLayout parent = new FrameLayout(a);
+            a.setContentView(parent);
+            a.getSharedPreferences("meetune",0).edit().putInt("joi_start",0)
+                    .putInt("joi_effect",4).putInt("joi_content",0).putInt("joi_ribbon",0).commit();
+            MeeTunePlayerSkin skin = new MeeTunePlayerSkin(parent,controls);
+            var video = new com.liskovsoft.smartyoutubetv2.common.app.models.data.Video();
+            video.title = "Video song";
+            skin.bind(video);
+            skin.show();
+            JoiStage stage = ReflectionHelpers.getField(skin,"mStage");
+            JoiDeck deck = ReflectionHelpers.getField(skin,"mJoi");
+            ReflectionHelpers.setField(skin,"mVideoSong",true);
+            ReflectionHelpers.callInstanceMethod(skin,"syncJoi");
+            layout(parent,405,876);
+            for (int i=0;i<40;i++) {
+                assertEquals(View.VISIBLE,stage.getVisibility());
+                assertEquals(View.GONE,deck.getVisibility());
+                assertTrue(stage.videoFoot()>0 && stage.videoFoot()<stage.getHeight());
+                click(stage,"Open full controls");
+                assertEquals(View.VISIBLE,deck.getVisibility());
+                assertEquals(View.GONE,stage.getVisibility());
+                click(deck,"Show artwork");
+                layout(parent,i%2==0 ? 360 : 405,i%2==0 ? 720 : 876);
+            }
+            ReflectionHelpers.setField(skin,"mVideoSong",false);
+            skin.hide();
+            skin.release();
+        }
+    }
+
     @Test public void frameReportCountsDeadlinesAndMissingSamplesSeparately() {
         JoiPlaybackCheck.Sample s = new JoiPlaybackCheck.Sample();
         assertEquals("No frame data",s.line(6000));

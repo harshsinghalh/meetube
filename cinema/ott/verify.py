@@ -22,6 +22,11 @@ def verify_manifest():
     require(data.getroot().get("package") == "io.github.harshsinghalh.meetube.lighting", "Wrong host package")
     app = data.find("application")
     require(app.get(ns + "name") == "com.newtube.mobile.MobileMainApplication", "Wrong Application")
+    providers = [n for n in app.findall("provider") if n.get(ns+"name") == "com.newtube.mobile.ott.OttStyleProvider"]
+    require(len(providers) == 1 and providers[0].get(ns+"exported") == "false"
+            and providers[0].get(ns+"grantUriPermissions") == "false" and providers[0].get(ns+"process") is None
+            and providers[0].get(ns+"authorities") == data.getroot().get("package")+".myott.styles",
+            "Review the private My OTT provider")
     embedded = {n.get(ns+"name"): n for n in app if n.get(ns+"name", "").startswith("com.euthopiar.")}
     require(set(embedded) == {"com.euthopiar.MainActivity", "com.euthopiar.download.EuthopiarDownloadService",
                               "com.euthopiar.download.EuthopiarDownloadJobService"}, "Review new components")
@@ -45,12 +50,17 @@ def verify_apk(path):
         # Check the resolved version in the host. The standalone library has an older transitive edge.
         version = apk.read("META-INF/androidx.fragment_fragment.version").decode().strip()
         require(tuple(map(int, version.split(".")[:2])) >= (1, 3), "Fragment too old for activity results")
-        for abi in ["arm64-v8a", "armeabi-v7a"]:
-            for library in ["quickjs", "nuvio_engine", "ffmpegJNI", "j2v8"]:
+        require(any(name.startswith("assets/selfiesegmentation_mlkit") and name.endswith(".tflite") for name in names),
+                "Missing local portrait model")
+        targets = ["x86_64"] if path.name.endswith("-x86_64.apk") else ["arm64-v8a","armeabi-v7a"]
+        for abi in targets:
+            for library in ["xeno_native", "quickjs", "nuvio_engine", "ffmpegJNI", "j2v8"]:
                 name = f"lib/{abi}/lib{library}.so"
                 require(names.count(name) == 1, "Missing or duplicated " + name)
         seen = set()
-        expected = {"com/euthopiar/MainActivity", "com/euthopiar/data/local/AppDatabase_Impl",
+        expected = {"com/euthopiar/StudioKt", "com/euthopiar/StudioCatalog", "com/newtube/mobile/ott/OttStyleProvider",
+                    "com/newtube/mobile/ui/meetune/OnDeviceMatte", "com/newtube/mobile/ui/meetune/JoiPortrait",
+                    "com/newtube/mobile/ui/meetune/JoiSubject", "com/euthopiar/MainActivity", "com/euthopiar/data/local/AppDatabase_Impl",
                     "com/euthopiar/ui/navigation/AppNavHostKt", "com/euthopiar/ui/player/PlayerScreenKt",
                     "com/newtube/mobile/ott/EmbeddedOtt", "com/newtube/mobile/ott/LightingRelease",
                     "com/euthopiar/OttEffectsKt", "com/newtube/mobile/ott/OttControls",

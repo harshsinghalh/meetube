@@ -48,9 +48,16 @@ public final class EmbeddedOtt implements View.OnAttachStateChangeListener, Play
         };
         HostHooks.decor = (context, style) -> {
             var effect = new com.newtube.mobile.ui.common.HomeEffect(context, null);
-            effect.applyEffect(style);
+            SharedPreferences prefs = context.getSharedPreferences(EFFECTS,0);
+            effect.applyEffect(style,prefs.getInt("density",1),prefs.getInt("drift",1));
             return effect;
         };
+        HostHooks.save = (context, changes) -> {
+            android.net.Uri uri = android.net.Uri.parse("content://"+context.getPackageName()+".myott.styles");
+            Bundle result = context.getContentResolver().call(uri,"save",null,changes);
+            return result != null && result.getBoolean("saved");
+        };
+        HostHooks.search = activity -> com.newtube.mobile.ui.search.SiriGlow.play(activity,true);
         HostHooks.refresh = context -> {
             if (context.getSharedPreferences(EFFECTS,0).getBoolean("sound",true))
                 com.newtube.mobile.ui.common.RefreshFeedback.sound(context,
@@ -76,7 +83,14 @@ public final class EmbeddedOtt implements View.OnAttachStateChangeListener, Play
             }
             edit.apply();
         }
-        HighRefresh.apply(activity, prefs.getBoolean("refresh", true) && prefs.getBoolean("motion", true));
+        HighRefresh.applyIndependent(activity, prefs.getBoolean("refresh", true) && prefs.getBoolean("motion", true));
+    }
+
+    private final Runnable applyVideoOptions = this::recreateLayers;
+    private final SharedPreferences.OnSharedPreferenceChangeListener onOptions = this::changed;
+    private void changed(SharedPreferences ignored, String key) {
+        video.removeCallbacks(applyVideoOptions);
+        video.post(applyVideoOptions);
     }
 
     EmbeddedOtt(PlayerView video) {
@@ -90,6 +104,15 @@ public final class EmbeddedOtt implements View.OnAttachStateChangeListener, Play
         player = video.getPlayer();
         if (player == null) return;
         player.addListener(this);
+        options.registerOnSharedPreferenceChangeListener(onOptions);
+        recreateLayers();
+    }
+
+    private void recreateLayers() {
+        if (player == null || !video.isAttachedToWindow()) return;
+        if (lights != null) lights.close();
+        lights = null;
+        SakugaLayer.close(video);
         View surface = video.getVideoSurfaceView();
         if (surface instanceof TextureView) {
             TextureView texture = (TextureView)surface;
@@ -108,6 +131,8 @@ public final class EmbeddedOtt implements View.OnAttachStateChangeListener, Play
     @Override public void onViewDetachedFromWindow(View view) {
         if (player != null) player.removeListener(this);
         player = null;
+        options.unregisterOnSharedPreferenceChangeListener(onOptions);
+        video.removeCallbacks(applyVideoOptions);
         if (lights != null) lights.close();
         lights = null;
         if (copySource != null) copySource.release();

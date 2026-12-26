@@ -27,7 +27,7 @@ public final class Cinema {
         return enabled(p, "motion") && p.getBoolean(group, true) && animations(c);
     }
 
-    static boolean animations(Context c) {
+    public static boolean animations(Context c) {
         return Build.VERSION.SDK_INT >= 26 ? ValueAnimator.areAnimatorsEnabled()
                 : Settings.Global.getFloat(c.getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0;
     }

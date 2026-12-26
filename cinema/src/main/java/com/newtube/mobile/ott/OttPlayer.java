@@ -97,7 +97,7 @@ public class OttPlayer extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (isFinishing()) return;
-        HighRefresh.apply(this,store.settings.getBoolean("refresh",true));
+        HighRefresh.applyIndependent(this,store.settings.getBoolean("refresh",true));
         WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(),screen);
         bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         bars.hide(WindowInsetsCompat.Type.systemBars());

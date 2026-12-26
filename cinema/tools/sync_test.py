@@ -29,12 +29,13 @@ def check(mode):
         for name in ['settings.gradle','build.gradle','cinema/ott/prepare.py',
                 'cinema/ott/app/src/main/AndroidManifest.xml',
                 'cinema/ott/host/com/newtube/mobile/ott/EmbeddedOtt.java',
+                'cinema/ott/host/com/newtube/mobile/ott/OttStyleProvider.java',
                 'mobile/src/stmobile/java/com/newtube/mobile/MobileMainApplication.java',
                 'cinema/tools/check.py','cinema/tools/sync.sh','cinema/cinema.gradle',
                 'mobile/build.gradle','mobile/src/stmobile/AndroidManifest.xml','cinema/src/main/res/values/cinema.xml',
                 *['mobile/src/stmobile/java/com/newtube/mobile/'+p+'.java' for p in [
                     'ui/playback/MobilePlaybackActivity','ui/playback/MeeTunePlayerSkin',
-                    'ui/meetune/JoiDock','ui/browse/GreetingOverlay','ui/common/Haptics','ui/settings/SettingsPages','update/AppUpdates']]]:
+                    'ui/meetune/JoiDock','ui/meetune/JoiPortrait','ui/browse/GreetingOverlay','ui/common/Haptics','ui/settings/SettingsPages','update/AppUpdates']]]:
             (fork/name).parent.mkdir(parents=True,exist_ok=True)
             shutil.copy2(root/name, fork/name)
         directory = 'cinema/src/main/java/com/newtube/mobile/ott'

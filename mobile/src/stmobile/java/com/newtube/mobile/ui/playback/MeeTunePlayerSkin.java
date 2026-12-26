@@ -605,7 +605,7 @@ public final class MeeTunePlayerSkin {
                 if (stageVisible()) fitArt();
             });
             mJoi.collapse(() -> {
-                if (mLand || mVideoSong) controls.minimize();
+                if (mLand || (mVideoSong && !videoArtwork())) controls.minimize();
                 else if (mMode != NORMAL) setMode(NORMAL);
                 else expandJoi(false);
             });
@@ -627,8 +627,15 @@ public final class MeeTunePlayerSkin {
                 == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
     }
 
+    private boolean videoArtwork() {
+        return mStage != null && Joi.Option.RIBBON.value(mRoot.getContext())!=3
+                && Joi.Option.EFFECT.value(mRoot.getContext())==4
+                && Joi.Option.CONTENT.value(mRoot.getContext())!=2;
+    }
+
     private boolean stageVisible() {
-        return mStage != null && mMode == NORMAL && !mJoiExpanded && !joiLandscape() && !mVideoSong;
+        return mStage != null && mMode == NORMAL && !mJoiExpanded && !joiLandscape()
+                && (!mVideoSong || videoArtwork());
     }
 
     private void expandJoi(boolean expanded) {
@@ -677,7 +684,7 @@ public final class MeeTunePlayerSkin {
             mJoi.setLayoutParams(layout);
         }
         mJoi.beside(beside);
-        mJoi.page(mMode == LYRICS, mMode == QUEUE, beside || mVideoSong);
+        mJoi.page(mMode == LYRICS, mMode == QUEUE, beside || (mVideoSong && !videoArtwork()));
         mArtRest = mLand || (mJoiCard && !mVideoSong) ? Joi.dp(mRoot.getContext(), 16) : 0;
         ((FadeImage)mArt).setFade(0);
         ((FadeFrame)mCanvas).plain = true;
@@ -879,7 +886,7 @@ public final class MeeTunePlayerSkin {
 
     /** The video song's picture sits at the square's foot, just over the song's name (a loop: centred). */
     private void videoAtFoot(boolean foot) {
-        if (mCard || mLand) foot = false; // the card holds it, centred (sideways there is no name under it)
+        if (mCard || mLand || stageVisible()) foot = false; // the card holds it, centred (sideways there is no name under it)
         boolean round = foot || mVideoSong;
         View frame = mCanvasVideo.findViewById(androidx.media3.ui.R.id.exo_content_frame);
         if (frame == null || !(frame.getLayoutParams() instanceof android.widget.FrameLayout.LayoutParams)) return;
@@ -908,7 +915,7 @@ public final class MeeTunePlayerSkin {
     private void placeVideo() {
         View frame = mCanvasVideo.findViewById(androidx.media3.ui.R.id.exo_content_frame);
         View title = mRoot.findViewById(R.id.meetune_player_title_row);
-        if (!mVideoSong || mCard || mLand || frame == null || title == null || frame.getHeight() == 0) return;
+        if (!mVideoSong || mCard || mLand || stageVisible() || frame == null || title == null || frame.getHeight() == 0) return;
         if (mCanvas.getTranslationY() != 0f || mCanvas.getScaleY() != 1f) return; // mid-flight: placed at rest
         int[] at = new int[2], name = new int[2];
         frame.getLocationInWindow(at);
@@ -1661,15 +1668,15 @@ public final class MeeTunePlayerSkin {
         int width = mArt.getWidth();
         if (width == 0) return;
         ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) mArt.getLayoutParams();
-        if (mJoi != null && mRoot.getHeight() > 0 && !mVideoSong) {
+        if (mJoi != null && mRoot.getHeight() > 0 && (!mVideoSong || stageVisible())) {
             int available = mRoot.getHeight() - bars().bottom;
-            int foot = stageVisible() ? mStage.coverFoot() : mJoi.coverFoot();
+            int foot = stageVisible() ? (mVideoSong ? mStage.videoFoot() : mStage.coverFoot()) : mJoi.coverFoot();
             if (foot <= 0) foot = Math.round(available * .72f);
             int room = mRoot.getWidth();
             int top = 0;
             int target = foot;
             if (mJoiCard) {
-                int space = stageVisible() && Joi.Option.RIBBON.value(mRoot.getContext()) != 3
+                int space = !mVideoSong && stageVisible() && Joi.Option.RIBBON.value(mRoot.getContext()) != 3
                         ? Math.min(Joi.dp(mRoot.getContext(),112),available/7) : Joi.dp(mRoot.getContext(),45);
                 top = bars().top + Joi.dp(mRoot.getContext(),stageVisible() ? 14 : 45);
                 target = Math.max(1,Math.min(foot-top-space,room-Joi.dp(mRoot.getContext(),32)));
@@ -4455,6 +4462,9 @@ public final class MeeTunePlayerSkin {
         mLike.setImageResource(star);
         mHeadLike.setImageResource(star);
         if (mJoi != null) {
+            mStage.videoSource(mCanvasVideo != null && (mVideoSong ? !MeeTune.videoSongLoading()
+                    : mCanvasClip != null && mCanvasLevel > 0f)
+                    ? mCanvasVideo.getVideoSurfaceView() : null, playing && !MiniPlayerBridge.isActive());
             mStage.update(playing, liked(), position, duration, mJoiFormat ? mFormat.getText() : "");
             mJoiStar.icon(liked() ? JoiButton.Icon.STARRED : JoiButton.Icon.STAR);
             mJoiAdd.icon(mStage.isSaved() ? JoiButton.Icon.CHECK : JoiButton.Icon.ADD);

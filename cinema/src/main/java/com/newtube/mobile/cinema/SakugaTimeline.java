@@ -2,6 +2,7 @@ package com.newtube.mobile.cinema;
 
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.os.SystemClock;
 import com.newtube.mobile.ui.common.GlowProgressBar;
@@ -10,7 +11,7 @@ import com.newtube.mobile.ui.common.GlowProgressBar;
 public final class SakugaTimeline {
     private final GlowProgressBar.Head halo = new GlowProgressBar.Head();
     private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final boolean sparks;
+    private final boolean sparks, wind;
     private final float speed;
     private final int accent;
     private boolean down;
@@ -18,11 +19,26 @@ public final class SakugaTimeline {
     private float previous, trail;
 
     public SakugaTimeline(SharedPreferences options) {
+        wind = options.getBoolean("wind", true);
         sparks = options.getBoolean("particles", true);
-        accent = options.getBoolean("redTrack", true) ? 0xffff4242 : 0xffffffff;
+        accent = trackColor(options);
         int tempo = options.getInt("tempo", 1);
         speed = tempo == 0 ? .75f : tempo == 2 ? 1.5f : 1;
         ink.setStrokeCap(Paint.Cap.ROUND);
+    }
+
+    public static int trackColor(SharedPreferences prefs) {
+        if (!prefs.getBoolean("redTrack",true)) return Color.WHITE;
+        switch (prefs.getInt("trackInk",0)) {
+            case 1:
+                int[] accents = {0xffff514d,0xff64bbff,0xff55e3bb,0xffb997ff,0xffffc05d,0xffff89bb,0xffeffaff};
+                return accents[Math.max(0,Math.min(accents.length-1,prefs.getInt("accent",0)))];
+            case 2: return 0xff64bbff;
+            case 3: return 0xffffc05d;
+            case 4: return 0xff55e3bb;
+            case 5: return 0xffff89bb;
+            default: return 0xffff4444;
+        }
     }
 
     public void draw(Canvas canvas, float width, float height, float density, float x,
@@ -45,6 +61,16 @@ public final class SakugaTimeline {
         canvas.clipRect(0, 0, width, height);
         if (glow) halo.drawLight(canvas, x, cy, (active ? 28 : 19) * density, accent);
         if (motion && (active || ms < 320)) {
+            if (wind && Math.abs(trail) > density) {
+                // Two fine wake lines. Keep both away from the thumb.
+                ink.setColor(accent);
+                ink.setAlpha(Math.round(144 * Math.min(1, Math.abs(trail)/(36*density))));
+                ink.setStrokeWidth(1.25f*density);
+                for (int side=-1; side<=1; side+=2) {
+                    float y = cy + side * (radius+3*density);
+                    canvas.drawLine(x+trail*.15f,y,x+trail*(side>0 ? .85f : 1.2f),y+side*2*density,ink);
+                }
+            }
             if (sparks) {
                 // The trail follows finger velocity and reverses with it. No emitter list or timers.
                 float length = Math.abs(trail);

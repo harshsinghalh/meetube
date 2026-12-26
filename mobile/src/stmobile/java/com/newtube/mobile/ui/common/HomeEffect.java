@@ -63,6 +63,7 @@ public final class HomeEffect extends View {
     private int mEffect = OFF;
     private int mColor;
     private long mLast;
+    private float amount = 1f, drift = 1f;
     private boolean mPaused;
     private float mClock;
     private int mCount;
@@ -193,10 +194,21 @@ public final class HomeEffect extends View {
     }
 
     /** Also serves isolated players without touching the main profile. */
+    public void applyEffect(int effect, int density, int speed) {
+        amount = density == 0 ? .56f : density == 2 ? 1.55f : 1f;
+        drift = speed == 0 ? .62f : speed == 2 ? 1.45f : 1f;
+        if (mEffect == effect) seed();
+        applyEffect(effect, false);
+    }
+
     public void applyEffect(int effect) {
+        applyEffect(effect, ThemeMode.isLight(getContext()));
+    }
+
+    private void applyEffect(int effect, boolean light) {
         if (effect < OFF || effect > STARS || !BatterySaver.animationsEnabled(getContext())) effect = OFF;
-        mColor = color(effect, ThemeMode.isLight(getContext()));
-        if (effect == SNOW) sprites(ThemeMode.isLight(getContext()));
+        mColor = color(effect, light);
+        if (effect == SNOW) sprites(light);
         if (effect != mEffect) {
             mEffect = effect;
             seed();
@@ -236,7 +248,7 @@ public final class HomeEffect extends View {
         if (mEffect == OFF || w == 0 || h == 0) return;
         float screens = (w / mDp) * (h / mDp) / (400f * 850f);
         // The sample keeps the real density (a little denser, or its few flakes look lost).
-        int count = Math.round(COUNT[mEffect] * Math.max(mPreview ? 0.3f : 0.6f, Math.min(2f, screens)));
+        int count = Math.round(amount * COUNT[mEffect] * Math.max(mPreview ? 0.3f : 0.6f, Math.min(2f, screens)));
         if (mX.length < count) {
             mX = new float[count];
             mY = new float[count];
@@ -285,7 +297,7 @@ public final class HomeEffect extends View {
 
     private void drawField(Canvas canvas) {
         long now = SystemClock.uptimeMillis();
-        float dt = mLast == 0 || mPaused ? 0f : Math.min(now - mLast, 70) / 1000f; // back from a pause: no jump
+        float dt = mLast == 0 || mPaused ? 0f : Math.min(now - mLast, 70) * drift / 1000f; // back from a pause: no jump
         mLast = now;
         mClock += dt;
         int w = getWidth();

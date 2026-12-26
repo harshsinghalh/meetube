@@ -7,15 +7,19 @@
 
 ---
 
-### MeeTube Lighting 1.0.10 with My OTT and Joi for MeeTune
+### MeeTube Lighting 1.0.11 with My OTT and Joi for MeeTune
 
-[Android screenshots from the build](cinema/docs/lighting-1.0.10/README.md)
+[Android component previews and test results](cinema/docs/lighting-1.0.11/README.md)
 
-[Download the signed Android APK](https://github.com/harshsinghalh/meetube/raw/refs/tags/lighting-apk-1.0.10-1/MeeTube-Lighting-1.0.10.apk) · [Player settings and verification](cinema/JOI.md) · [SHA-256](https://github.com/harshsinghalh/meetube/blob/lighting-apk-1.0.10-1/SHA256SUMS)
+[Download the signed Android APK](https://github.com/harshsinghalh/meetube/raw/refs/tags/lighting-apk-1.0.11-1/MeeTube-Lighting-1.0.11.apk) · [Player settings and verification](cinema/JOI.md) · [SHA-256](https://github.com/harshsinghalh/meetube/blob/lighting-apk-1.0.11-1/SHA256SUMS)
 
 Open **MeeTube Lighting**, tap the MeeTube logo and play any MeeTune song in portrait. Tap the bottom song title for full controls and lyrics. Use **MeeTune → Settings → Customizations → Joi** for the five presets, animated strip and glass navigation. If you previously switched Joi off, choose **Player appearance → Open songs in → Joi artwork** in the player's menu. Lighting installs separately from Cinema and keeps the continuous side lights.
 
-On Android 8 or newer, tap **My OTT** for the built-in public Euthopiar player. Hold **My OTT** and choose **Customize** to adjust the effects, lighting, glass buttons and Sakuga timeline. You can also play local videos here. In the streaming app, use **Settings → Playback → Default subtitle language** to change the English preference. [See setup, playback and independent updates](cinema/MY_OTT.md). Hold **Home** inside MeeTune to choose Home, Library or Search. Use the player menu to check frame timing on your phone.
+On Android 8 or newer, tap **My OTT** for the built-in public Euthopiar player. Open **Settings → Customize My OTT** inside Euthopiar for themes, posters, Sakura, lighting, glass controls, captions and the Sakuga timeline. The expanded player row has the same shortcut. Hold **My OTT** in MeeTube for local videos and update checks. In the streaming app, use **Settings → Playback → Default subtitle language** to change the English preference. [See setup, playback and independent updates](cinema/MY_OTT.md). Hold **Home** inside MeeTune to choose Home, Library or Search. Use the player menu to check frame timing on your phone.
+
+In MeeTune, choose **Joi → Strip effects → Cinematic** and **Cinematic source → Playing video, then cover** to follow the picture. A selected strip photo or clip overrides automatic detection. See [Joi](cinema/JOI.md) for framing and privacy details.
+
+The main APK supports 64-bit and 32-bit ARM phones. [Intel x86-64 build for emulators](https://github.com/harshsinghalh/meetube/raw/refs/tags/lighting-apk-1.0.11-1/MeeTube-Lighting-1.0.11-x86_64.apk)
 
 ## MeeTube Cinema (Android)
 

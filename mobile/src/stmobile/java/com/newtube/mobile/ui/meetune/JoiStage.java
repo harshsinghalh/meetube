@@ -105,6 +105,7 @@ public final class JoiStage extends FrameLayout {
         washStyle = Option.WASH.value(c);
         fraction = new float[]{.56f, .82f, 1f}[Option.SIZE.value(c)];
         strip = new JoiArtwork.Detail(c);
+        strip.enablePlayerSource();
         addView(strip);
         strip.setOnClickListener(v -> actions.expand());
         strip.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -305,6 +306,10 @@ public final class JoiStage extends FrameLayout {
         return new BitmapDrawable(getResources(),art);
     }
 
+    public void videoSource(View surface, boolean playing) {
+        strip.player(surface,playing);
+    }
+
     public void poster(Drawable image) {
         // Never install the player's actual drawable into a second ImageView. Its callback and
         // bounds belong to the large cover. Drop our references before Glide recycles the bitmap.
@@ -392,6 +397,7 @@ public final class JoiStage extends FrameLayout {
     }
 
     public int coverFoot() { return fadeEnd; }
+    public int videoFoot() { return strip.getVisibility()==VISIBLE && strip.getTop()>0 ? strip.getTop()-dp(6) : fadeEnd; }
 
     @Override protected void onMeasure(int ws, int hs) {
         int w = MeasureSpec.getSize(ws), h = MeasureSpec.getSize(hs);

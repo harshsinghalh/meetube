@@ -218,6 +218,28 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
     static final class Detail extends FrameLayout {
         private final JoiStripLoop clip;
         private final JoiCutIn scene;
+        private JoiPortrait portrait;
+
+        void enablePlayerSource() {
+            if (effect == 4 && style != 3 && motion && Option.CONTENT.value(getContext()) != 2)
+                portrait = new JoiPortrait(this);
+        }
+
+        void player(View surface,boolean playing) {
+            if (portrait == null) return;
+            if (playing != (pausedAt == 0)) {
+                long now = SystemClock.uptimeMillis();
+                if (playing) started += now - pausedAt;
+                pausedAt = playing ? 0 : now;
+                invalidate();
+            }
+            portrait.source(surface,playing);
+        }
+
+        private void syncPortrait() {
+            if (portrait != null) portrait.visible(customUri == null && isAttachedToWindow()
+                    && hasWindowFocus() && getWindowVisibility() == VISIBLE && isShown());
+        }
         private final int tone;
         private final boolean sound;
         private long lastTap;
@@ -230,7 +252,7 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
         private final Matrix translation = new Matrix();
         private android.graphics.Shader glow;
         private final boolean motion;
-        private final long started = SystemClock.uptimeMillis();
+        private long started = SystemClock.uptimeMillis(), pausedAt;
         private Bitmap cover, custom;
         private String customUri;
         private final com.bumptech.glide.request.target.CustomTarget<Bitmap> target =
@@ -255,6 +277,7 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
             if (android.text.TextUtils.equals(customUri, uri)) return;
             if (customUri != null) Glide.with(getContext().getApplicationContext()).clear(target);
             customUri = uri;
+            syncPortrait();
             loadStrip();
         }
 
@@ -268,16 +291,20 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
         @Override protected void onAttachedToWindow() {
             super.onAttachedToWindow();
             clip.attach();
+            syncPortrait();
             loadStrip();
         }
 
         @Override public void onVisibilityAggregated(boolean visible) {
             super.onVisibilityAggregated(visible);
             if (clip != null) clip.visible(visible);
+            if (!visible && portrait!=null) portrait.visible(false);
+            else syncPortrait();
             if (visible) invalidate();
         }
         @Override protected void onDetachedFromWindow() {
             clip.detach();
+            if (portrait!=null) portrait.visible(false);
             if (customUri != null) Glide.with(getContext().getApplicationContext()).clear(target);
             super.onDetachedFromWindow();
         }
@@ -337,10 +364,15 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
 
         @Override public void onWindowFocusChanged(boolean focused) {
             super.onWindowFocusChanged(focused);
+            syncPortrait();
             if (focused && motion) postInvalidateOnAnimation();
         }
 
-        void bitmap(Bitmap b) { cover = b; invalidate(); }
+        void bitmap(Bitmap b) {
+            cover = b;
+            if (portrait!=null) portrait.cover(b);
+            invalidate();
+        }
 
         @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e) { return true; }
 
@@ -362,13 +394,15 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
             Bitmap cover = custom == null ? this.cover : custom;
             if (style == 3 || getWidth() < 1 || getHeight() < 1) return;
             if (scene != null) {
-                long elapsed = motion ? SystemClock.uptimeMillis() - started + period/8 : period/5;
+                boolean paused = pausedAt != 0 && customUri == null;
+                long elapsed = motion ? (paused ? pausedAt : SystemClock.uptimeMillis()) - started + period/8 : period/5;
                 int pass = canvas.save();
-                scene.begin(canvas,cover,customUri != null,getWidth(),getHeight(),elapsed,period,motion);
+                scene.begin(canvas,cover,customUri != null,getWidth(),getHeight(),elapsed,period,motion,
+                        customUri == null ? portrait : null);
                 super.dispatchDraw(canvas);
                 scene.finish(canvas,getWidth(),getHeight(),motion);
                 canvas.restoreToCount(pass);
-                if (motion && isShown() && getWindowVisibility() == VISIBLE && hasWindowFocus())
+                if (motion && !paused && isShown() && getWindowVisibility() == VISIBLE && hasWindowFocus())
                     postInvalidateOnAnimation();
                 return;
             }

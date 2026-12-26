@@ -26,6 +26,8 @@ final class JoiCutIn {
     private final int mode, style, density;
     private final boolean characters;
     private int tone;
+    private boolean tracking;
+    private int sampled;
     private float phase, opening, stroke;
 
     JoiCutIn(int mode, int style, int amount, boolean characters) {
@@ -207,13 +209,19 @@ final class JoiCutIn {
     }
 
     void begin(Canvas c, Bitmap image, boolean picked, int w, int h, long time, int period, boolean moving) {
-        int interval = Math.max(1,period*2/5);
+        begin(c,image,picked,w,h,time,period,moving,null);
+    }
+
+    void begin(Canvas c, Bitmap image, boolean picked, int w, int h, long time, int period, boolean moving,
+               JoiPortrait live) {
+        tracking = live != null;
+        int interval = tracking ? period : Math.max(1,period*2/5);
         int scene = (int)((time / interval)%8);
         phase = (time%interval)/(float)interval;
         tone = (scene/2 + scene%2)%4;
         stroke = Math.max(.85f,400f/w);
         // A cut every shot and one short full close every four shots.
-        opening = !moving ? 1 : .08f+.92f*smooth(Math.min(1,Math.min((scene%4+phase)*6,
+        opening = tracking || !moving ? 1 : .08f+.92f*smooth(Math.min(1,Math.min((scene%4+phase)*6,
                 (4-scene%4-phase)*6)));
         shape(phase);
         c.scale(w/400f,h/116f);
@@ -221,21 +229,24 @@ final class JoiCutIn {
         trace(c,mask,0xb4081431,4*stroke);
         c.save();
         c.clipPath(mask);
-        if (characters && !picked && (mode==5 || mode==4 && scene%3!=2)) portrait(c,scene,phase);
+        if (tracking && live.hasFrame()) {
+            sampled=live.accent();
+            live.draw(c,phase);
+        } else if (!tracking && characters && !picked && (mode==5 || mode==4 && scene%3!=2)) portrait(c,scene,phase);
         else cover(c,image,picked,w,h,scene);
         c.scale(400f/w,116f/h);
     }
 
     void finish(Canvas c, int w, int h, boolean moving) {
         c.scale(w/400f,h/116f);
-        int light = COLOURS[tone];
+        int light = tracking && sampled != 0 ? sampled : COLOURS[tone];
         if (moving) {
             float sweep = phase*590-100;
             lightPosition.setTranslate(sweep,0);
             flare.setLocalMatrix(lightPosition);
             colour(PAPER);
             ink.setShader(flare);
-            ink.setAlpha(density==0?80:148);
+            ink.setAlpha(tracking?48:density==0?80:148);
             c.drawRect(0,0,400,116,ink);
             // Speed wedges converge on the focus, never across the eyes.
             for (int i=0;i<10+density*8;i++) {
@@ -246,7 +257,7 @@ final class JoiCutIn {
                 facet(c,x,y,side*(49+i%5*16),(58-y)*.3f,i%3==0?BLACK:i%3==1?PAPER:light);
             }
             float wave = 1-smooth(phase*6);
-            if (wave>0) {
+            if (!tracking && wave>0) {
                 colour(Joi.alpha(light,(int)(wave*76)));
                 c.drawRect(0,0,400,116,ink);
             }
@@ -260,6 +271,7 @@ final class JoiCutIn {
             float x = 395-416*t;
             facet(c,x,y,21+i%4*8,i%2==0?-17:18,i%3==0 ? light : PAPER);
         }
+        if (tracking) return;
         // Two offset ink cuts and a white highlight extend beyond the window.
         float x = 324 - 44*phase;
         line.rewind();
