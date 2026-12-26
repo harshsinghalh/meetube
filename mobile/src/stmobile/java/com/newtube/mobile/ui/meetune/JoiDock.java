@@ -15,6 +15,7 @@ final class JoiDock extends LinearLayout {
     private final GlassView back, more, tabs;
     private final JoiButton left, menu, home, library, search;
     private JoiButton active;
+    private final JoiRail inside;
 
     JoiDock(Context c, View source, Runnable close, View.OnClickListener options, Runnable goHome,
             Runnable goLibrary, Runnable goSearch, Runnable explore) {
@@ -36,7 +37,7 @@ final class JoiDock extends LinearLayout {
         tabs = glass(source);
         addView(tabs, new LayoutParams(Math.min(Joi.dp(c, 180),
                 Math.round(getResources().getDisplayMetrics().widthPixels * .51f)), edge));
-        JoiRail inside = new JoiRail(c);
+        inside = new JoiRail(c);
         int pad = Joi.dp(c, 2);
         inside.setPadding(pad, pad, pad, pad);
         tabs.addView(inside, new FrameLayout.LayoutParams(-1,-1));
@@ -61,6 +62,9 @@ final class JoiDock extends LinearLayout {
     }
 
     void browse(int tab) {
+        if (getContext() instanceof android.app.Activity && AetherMode.installed((android.app.Activity)getContext())) {
+            menu.setOnLongClickListener(v -> { AetherMode.show((android.app.Activity)getContext()); return true; });
+        }
         left.icon(Icon.EXPLORE);
         menu.icon(Icon.TUNE);
         select(tab, true);
@@ -86,9 +90,10 @@ final class JoiDock extends LinearLayout {
         int tint = androidx.core.graphics.ColorUtils.compositeColors(palette.glass, Joi.alpha(palette.base, 150));
         for (GlassView glass : new GlassView[]{back, more, tabs}) glass.setTint(tint);
         for (JoiButton b : new JoiButton[]{left, menu, home, library, search}) b.tint(palette.ink);
+        inside.select(active == left ? null : active, palette.selected);
         for (JoiButton b : new JoiButton[]{left,home,library,search}) {
             b.setSelected(b == active);
-            if (b != active) b.setBackground(null);
+            if (b != active || b != left) b.setBackground(null);
             else {
                 android.graphics.drawable.GradientDrawable fill = palette.pill(getContext(), false);
                 fill.setColor(palette.selected);

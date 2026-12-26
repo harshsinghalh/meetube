@@ -63,6 +63,10 @@
     <string name="mobile_settings_player_buttons_top">顶部栏</string>
     <string name="mobile_settings_player_buttons_center">中间</string>
     <string name="mobile_settings_player_buttons_fullscreen">全屏操作</string>
+    <string name="mobile_settings_pull_down_action">下拉手势</string>
+    <string name="mobile_settings_pull_down_upright">竖屏全屏</string>
+    <string name="mobile_settings_pull_down_fullscreen">全屏</string>
+    <string name="mobile_settings_pull_down_fullscreen_summary">宽视频会切换为横屏</string>
     <string name="mobile_settings_player_prev_next">上一个和下一个</string>
     <string name="mobile_player_lock">锁屏</string>
     <string name="mobile_player_locked">已锁定 · 点按解锁</string>
@@ -683,6 +687,8 @@
     <string name="mobile_about_tv_repo">⭐ 在 GitHub 上给它 Star，或自行下载 APK</string>
     <string name="mobile_about_tv_repo_url">github.com/yashoncode/meetube-tv</string>
     <string name="mobile_about_tv_shot">电视上的 MeeTube TV 首页</string>
+    <string name="mobile_about_desktop_text">在电脑上使用 MeeTube，支持 Windows、Linux 和 Mac。目前是测试版，遇到问题请告诉我。</string>
+    <string name="mobile_about_desktop_button">下载到我的电脑</string>
     <string name="mobile_about_reporters">问题反馈者</string>
     <string name="mobile_about_reporters_summary">感谢所有问题反馈者</string>
     <string name="mobile_about_reporters_note">感谢每一位提交问题的人。每条反馈和想法都让 MeeTube 变得更好。</string>
@@ -697,6 +703,7 @@
     <string name="mobile_about_credit_tr">土耳其语翻译（#569）</string>
     <string name="mobile_about_credit_zh_cn">简体中文翻译（#594）</string>
     <string name="mobile_about_credit_lyrics">歌词按屏幕宽度换行，修复下载菜单（#584、#560）</string>
+    <string name="mobile_about_credit_history">恢复上次会话，并修复历史记录移除、MeeTune 点赞、媒体通知和 Shorts 链接（#693、#691、#690、#688、#716）</string>
     <string name="mobile_about_credit_vi">越南语翻译和更新日志（#315）</string>
     <string name="mobile_about_credit_signin">修复 YouTube 拒绝地区网页账号登录（#422）</string>
     <string name="mobile_about_credit_storage">在存储或内存不足的手机上减小缓存（#434）</string>
@@ -776,4 +783,9 @@
     <string name="mobile_notifications_history_clear_confirm">删除全部通知历史？</string>
     <string name="mobile_notifications_history_empty">没有错过的通知。MeeTube 通知过你的新上传会在这里保留一天。</string>
     <string name="mobile_notifications_history_deleted">已从历史中移除</string>
+    <string name="mobile_incognito">无痕模式</string>
+    <string name="mobile_incognito_turn_on">开启无痕模式</string>
+    <string name="mobile_incognito_turn_off">关闭无痕模式</string>
+    <string name="mobile_incognito_sub">不保存观看和搜索记录</string>
+    <string name="mobile_incognito_summary">在您关闭之前，您观看、播放和搜索的内容不会保存到此手机或您的账号</string>
 </resources>

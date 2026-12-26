@@ -225,6 +225,9 @@ public final class PlayerPages {
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_shorts_edge),
                 context.getString(R.string.mobile_settings_shorts_edge_summary),
                 () -> shortsEdgeToEdge(context), on -> setShortsEdgeToEdge(context, on)));
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_shorts_count_up),
+                context.getString(R.string.mobile_settings_shorts_count_up_summary),
+                () -> shortsCountUp(context), on -> setShortsCountUp(context, on)));
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_shorts_pip),
                 context.getString(R.string.mobile_settings_shorts_pip_summary),
                 () -> shortsPip(context), on -> setShortsPip(context, on)));
@@ -277,6 +280,13 @@ public final class PlayerPages {
                 context.getString(R.string.mobile_settings_auto_fullscreen_summary),
                 () -> PlayerGesturePrefs.isAutoFullscreenOn(context),
                 on -> PlayerGesturePrefs.setAutoFullscreenOn(context, on)));
+        SettingsRow.Choice<Integer> pullDown = SettingsRow.choice(context.getString(R.string.mobile_settings_pull_down_action));
+        pullDown.option(context, R.string.mobile_settings_pull_down_upright, PlayerGesturePrefs.PULL_DOWN_UPRIGHT);
+        pullDown.option(context.getString(R.string.mobile_settings_pull_down_fullscreen),
+                context.getString(R.string.mobile_settings_pull_down_fullscreen_summary), PlayerGesturePrefs.PULL_DOWN_FULLSCREEN);
+        pullDown.option(context, R.string.mobile_player_minimize, PlayerGesturePrefs.PULL_DOWN_MINIMIZE);
+        rows.add(pullDown.bind(() -> PlayerGesturePrefs.pullDownAction(context),
+                action -> PlayerGesturePrefs.setPullDownAction(context, action)));
 
         rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_watch_page)));
         // MEETUBE(threads): the lines that show who answers whom on a replies page.
@@ -477,7 +487,7 @@ public final class PlayerPages {
     }
 
     @SuppressWarnings("deprecation")
-    private static void setBackgroundPlay(Context context, boolean on) {
+    static void setBackgroundPlay(Context context, boolean on) {
         android.preference.PreferenceManager.getDefaultSharedPreferences(context.getApplicationContext())
                 .edit().putBoolean(KEY_BACKGROUND_PLAY, on).apply();
     }
@@ -541,6 +551,19 @@ public final class PlayerPages {
     private static void setShortsEdgeToEdge(Context context, boolean on) {
         android.preference.PreferenceManager.getDefaultSharedPreferences(context.getApplicationContext())
                 .edit().putBoolean(KEY_SHORTS_EDGE, on).apply();
+    }
+
+    /** A new short's likes, comments and views count up from zero; off, they blur in. */
+    @SuppressWarnings("deprecation")
+    public static boolean shortsCountUp(Context context) {
+        return android.preference.PreferenceManager.getDefaultSharedPreferences(context.getApplicationContext())
+                .getBoolean("shorts_count_up", true);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void setShortsCountUp(Context context, boolean on) {
+        android.preference.PreferenceManager.getDefaultSharedPreferences(context.getApplicationContext())
+                .edit().putBoolean("shorts_count_up", on).apply();
     }
 
     public static boolean shortsPip(Context context) {
@@ -682,6 +705,14 @@ public final class PlayerPages {
         codec.option("H.264", context.getString(R.string.mobile_settings_codec_h264_desc), com.newtube.mobile.player.VideoCodec.H264);
         rows.add(codec.bind(() -> com.newtube.mobile.player.VideoCodec.get(context),
                 value -> com.newtube.mobile.player.VideoCodec.set(context, value)));
+        // MEETUBE(issue #740)
+        rows.add(SettingsRow.<Integer>choice(context.getString(R.string.mobile_settings_renderer))
+                .option(context.getString(R.string.mobile_settings_codec_auto),
+                        context.getString(R.string.mobile_settings_renderer_auto_desc), com.newtube.mobile.player.VideoRenderer.AUTO)
+                .option("TextureView", context.getString(R.string.mobile_settings_renderer_texture_desc), com.newtube.mobile.player.VideoRenderer.TEXTURE)
+                .option("SurfaceView", context.getString(R.string.mobile_settings_renderer_surface_desc), com.newtube.mobile.player.VideoRenderer.SURFACE)
+                .bind(() -> com.newtube.mobile.player.VideoRenderer.get(context),
+                        value -> com.newtube.mobile.player.VideoRenderer.set(context, value)));
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_format_info),
                 context.getString(R.string.mobile_settings_format_info_summary),
                 () -> showFormatInfo(context), show -> setShowFormatInfo(context, show)));

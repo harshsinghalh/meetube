@@ -51,7 +51,7 @@ final class MusicApi {
     static final String[] FILTERS = {null, "EgWKAQIIAWoMEA4QChADEAQQCRAF", "EgWKAQIQAWoMEA4QChADEAQQCRAF",
             "EgWKAQIYAWoMEA4QChADEAQQCRAF", "EgWKAQIgAWoMEA4QChADEAQQCRAF", "EgWKAQIoAWoMEA4QChADEAQQCRAF"};
 
-    static final class Item {
+    static final class Item implements Cloneable {
         String title;
         /** YouTube Music's kind of track: MUSIC_VIDEO_TYPE_ATV a song, _OMV its official video, _UGC an upload. */
         String videoType;
@@ -83,6 +83,7 @@ final class MusicApi {
         String albumId;
         // Only in this playback queue. A local artwork URI must never enter library data or a sync request.
         transient String artworkPage;
+        String albumArtist;
         String artistId;
         /** A download still coming (MeeTune's Downloads): how far, 0..100, and how fast; -1 for none. */
         int downloadPercent = -1;
@@ -90,6 +91,14 @@ final class MusicApi {
 
         boolean playable() {
             return videoId != null;
+        }
+
+        Item copy() {
+            try {
+                return (Item) clone();
+            } catch (CloneNotSupportedException e) {
+                throw new AssertionError(e);
+            }
         }
     }
 
@@ -106,6 +115,19 @@ final class MusicApi {
         String strapline;
         /** Home's "Listen again" (its header carries the listener's name above the title). */
         boolean dial;
+
+        Shelf copy() {
+            Shelf copy = new Shelf();
+            copy.title = title;
+            for (Item item : items) copy.items.add(item.copy());
+            copy.moreBrowseId = moreBrowseId;
+            copy.moreParams = moreParams;
+            copy.header = header;
+            copy.top = top;
+            copy.strapline = strapline;
+            copy.dial = dial;
+            return copy;
+        }
 
         boolean allSongs() {
             for (Item item : items) {
@@ -125,7 +147,11 @@ final class MusicApi {
     private MusicApi() {
     }
 
-    /** Pages fetched in the last few minutes (albums, artists, playlists, Explore), opened again at once. */
+    /**
+     * Pages fetched in the last few minutes (albums, artists, playlists, Explore), opened again at once: the time
+     * and the shelves read from the answer. Never the answer itself: a long playlist's is hundreds of MB as a
+     * tree, and with the memory full Android closed the minimized player while it played (issue #699).
+     */
     private static final java.util.Map<String, Object[]> PAGES = new java.util.concurrent.ConcurrentHashMap<>();
     private static final long PAGE_TTL_MS = 10 * 60_000;
 
@@ -135,26 +161,73 @@ final class MusicApi {
                 && !browseId.startsWith("FEmusic_history") && !"VLLM".equals(browseId) && !"FEmusic_home".equals(browseId);
     }
 
+    @SuppressWarnings("unchecked")
     static List<Shelf> browse(Context context, String browseId, @Nullable String params) throws Exception {
-        JSONObject body = new JSONObject().put("browseId", browseId);
-        if (params != null) body.put("params", params);
         String key = browseId + "|" + params + "|" + signedIn(context);
         Object[] kept = keep(browseId) ? PAGES.get(key) : null;
-        JSONObject response;
         if (kept != null && System.currentTimeMillis() - (Long) kept[0] < PAGE_TTL_MS) {
-            response = (JSONObject) kept[1];
-        } else {
-            response = post(context, "browse", body);
-            if (browseId.startsWith("VL")) restOfPlaylist(context, response);
-            if (browseId.startsWith("FEmusic_library") || browseId.startsWith("FEmusic_liked")) {
-                try {
-                    restOfLibrary(context, response);
-                } catch (Exception e) { // what came on the first page still shows
-                    android.util.Log.w("MeeTune", "library: rest not loaded: " + e);
-                }
-            }
-            if (keep(browseId)) PAGES.put(key, new Object[] {System.currentTimeMillis(), response});
+            return copy((List<Shelf>) kept[1]);
         }
+        // MEETUBE(issue #719): offline, the page as last loaded; so too when the network fails on the way.
+        boolean onPhone = MeeTunePages.keeps(browseId);
+        if (onPhone && com.newtube.mobile.ui.common.OfflineWatch.offline(context)) {
+            List<Shelf> saved = MeeTunePages.read(context, browseId, params);
+            if (saved != null) return saved;
+        }
+        List<Shelf> shelves;
+        try {
+            shelves = fetch(context, browseId, params);
+        } catch (HttpError e) { // YouTube Music's own answer (a deleted playlist): not hidden by an old copy
+            throw e;
+        } catch (IOException e) {
+            List<Shelf> saved = onPhone ? MeeTunePages.read(context, browseId, params) : null;
+            if (saved == null) throw e;
+            return saved;
+        }
+        if (keep(browseId)) {
+            long now = System.currentTimeMillis();
+            PAGES.values().removeIf(page -> now - (Long) page[0] >= PAGE_TTL_MS);
+            PAGES.put(key, new Object[] {now, copy(shelves)});
+        }
+        return shelves;
+    }
+
+    /** {@link #browse} straight from YouTube Music, kept as a file for offline but not in memory. */
+    static List<Shelf> fetch(Context context, String browseId, @Nullable String params) throws Exception {
+        JSONObject body = new JSONObject().put("browseId", browseId);
+        if (params != null) body.put("params", params);
+        JSONObject response = post(context, "browse", body);
+        boolean whole = true;
+        if (browseId.startsWith("VL")) {
+            restOfPlaylist(response, token -> post(context, "browse", new JSONObject().put("continuation", token)));
+        }
+        if (browseId.startsWith("FEmusic_library") || browseId.startsWith("FEmusic_liked")) {
+            try {
+                restOfLibrary(context, response);
+            } catch (Exception e) { // what came on the first page still shows
+                android.util.Log.w("MeeTune", "library: rest not loaded: " + e);
+                whole = false;
+            }
+        }
+        List<Shelf> shelves = shelves(response, browseId);
+        if (whole && MeeTunePages.keeps(browseId)) MeeTunePages.save(context, browseId, params, shelves);
+        return shelves;
+    }
+
+    /** A page changed or gone: neither its memory nor its file shows again. */
+    static void forget(Context context, String browseId) {
+        PAGES.keySet().removeIf(key -> key.startsWith(browseId + "|"));
+        MeeTunePages.forget(context, browseId);
+    }
+
+    /** The screens write into what they show (saved, a download's progress): the kept page stays as it came. */
+    private static List<Shelf> copy(List<Shelf> shelves) {
+        List<Shelf> copy = new ArrayList<>();
+        for (Shelf shelf : shelves) copy.add(shelf.copy());
+        return copy;
+    }
+
+    static List<Shelf> shelves(JSONObject response, String browseId) {
         List<Shelf> shelves = new ArrayList<>();
         Shelf header = header(response);
         if (header != null) {
@@ -165,27 +238,51 @@ final class MusicApi {
             shelves.add(header);
         }
         walk(response.opt("contents"), shelves);
+        if (header != null && browseId.startsWith("MPRE")) albumSongs(header.items.get(0), browseId, shelves);
         return shelves;
     }
 
+    /** An album's rows only say what differs from its head (issue #711): the album, its artist, the track's number. */
+    private static void albumSongs(Item head, String browseId, List<Shelf> shelves) {
+        int number = 0;
+        for (Shelf shelf : shelves) {
+            for (Item song : shelf.items) {
+                if (shelf.header || song.kind != SONG || song.art != null) continue;
+                song.number = ++number;
+                song.album = head.title;
+                song.albumId = browseId;
+                song.albumArtist = head.artist;
+                if (song.artist == null) song.artist = head.artist;
+            }
+        }
+    }
+
+    interface NextPage {
+        JSONObject get(String token) throws Exception;
+    }
+
+    /** Where {@link #restOfPlaylist} leaves the later pages' tracks, on the first page's shelf, for {@link #walk}. */
+    private static final String REST = "meetubeRest";
+
     /**
-     * A playlist comes 100 tracks at a time, the last row a continuation (issue #308): fetches the rest into the
-     * first page's shelf, so the list, its search and Play all see every track.
+     * A playlist comes 100 tracks at a time, the last row a continuation (issue #308): fetches the rest onto the
+     * first page's shelf, so the list, its search and Play all see every track. Each page is read into its
+     * tracks as it comes and let go: 50 of them kept as JSON filled the memory (issue #699).
      */
-    private static void restOfPlaylist(Context context, JSONObject response) throws Exception {
+    static void restOfPlaylist(JSONObject response, NextPage next) throws Exception {
         JSONObject shelf = find(response.opt("contents"), "musicPlaylistShelfRenderer");
-        JSONArray tracks = shelf != null ? shelf.optJSONArray("contents") : null;
-        for (int page = 0; tracks != null && page < 50; page++) { // ponytail: 5000-track cap, page lazily if that bites
-            JSONObject last = tracks.length() > 0 ? tracks.optJSONObject(tracks.length() - 1) : null;
+        JSONArray rows = shelf != null ? shelf.optJSONArray("contents") : null;
+        if (rows == null) return;
+        Shelf rest = new Shelf();
+        shelf.put(REST, rest);
+        for (int page = 0; rows != null && page < 50; page++) { // ponytail: 5000-track cap, page lazily if that bites
+            JSONObject last = rows.length() > 0 ? rows.optJSONObject(rows.length() - 1) : null;
             JSONObject command = obj(last, "continuationItemRenderer", "continuationEndpoint", "continuationCommand");
             String token = command != null ? command.optString("token", null) : null;
             if (token == null) return;
-            tracks.remove(tracks.length() - 1);
-            JSONObject more = find(post(context, "browse", new JSONObject().put("continuation", token))
-                    .opt("onResponseReceivedActions"), "appendContinuationItemsAction");
-            JSONArray items = more != null ? more.optJSONArray("continuationItems") : null;
-            for (int i = 0; items != null && i < items.length(); i++) tracks.put(items.opt(i));
-            if (items == null) return;
+            JSONObject more = find(next.get(token).opt("onResponseReceivedActions"), "appendContinuationItemsAction");
+            rows = more != null ? more.optJSONArray("continuationItems") : null;
+            items(rows, rest);
         }
     }
 
@@ -363,7 +460,7 @@ final class MusicApi {
     /** Deletes a playlist the account made. Someone else's playlist is refused (an HTTP error throws). */
     static void deletePlaylist(Context context, String playlistId) throws Exception {
         post(context, "playlist/delete", new JSONObject().put("playlistId", playlistId));
-        PAGES.remove("VL" + playlistId);
+        forget(context, "VL" + playlistId);
     }
 
     /** Renames a playlist the account made; throws when YouTube Music refuses it. */
@@ -373,7 +470,7 @@ final class MusicApi {
                         .put("action", "ACTION_SET_PLAYLIST_NAME").put("playlistName", name))));
         String status = result.optString("status", "STATUS_SUCCEEDED");
         if (!"STATUS_SUCCEEDED".equals(status)) throw new IOException("YouTube Music: " + status);
-        PAGES.remove("VL" + playlistId);
+        forget(context, "VL" + playlistId);
     }
 
     /**
@@ -593,7 +690,10 @@ final class MusicApi {
         // (forgotten; the answer brings a new one), then the country.
         while (true) {
             try {
-                return keepVisitor(context, visitor, signed(context, request(endpoint, body, version, visitor)));
+                Request.Builder request = request(endpoint, body, version, visitor);
+                // Incognito: a search sent as the account lands in its search history.
+                boolean anonymous = com.liskovsoft.youtubeapi.app.Incognito.sOn && "search".equals(endpoint);
+                return keepVisitor(context, visitor, anonymous ? execute(request.build(), null, null) : signed(context, request));
             } catch (HttpError e) {
                 if (e.code != 400) throw e;
                 if (visitor != null) {
@@ -794,6 +894,8 @@ final class MusicApi {
                 shelf.moreParams = more.optString("params", null);
             }
             items(list.optJSONArray("contents"), shelf);
+            Object rest = list.opt(REST);
+            if (rest instanceof Shelf) shelf.items.addAll(((Shelf) rest).items);
             add(out, shelf);
             return;
         }

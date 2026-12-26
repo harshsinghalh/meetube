@@ -358,7 +358,7 @@
     <string name="meetune_stream_normal_summary">About 128 kbps, uses less data</string>
     <string name="meetune_stream_low">Low</string>
     <string name="meetune_stream_low_summary">About 70 kbps, for slow or limited data</string>
-    <string name="meetune_download_high_summary">AAC 128 kbps, the best sound a song download has</string>
+    <string name="meetune_download_high_summary">The same sound as streaming: Opus up to 160 kbps, or AAC 256 with Premium</string>
     <string name="meetune_download_low_summary">AAC 48 kbps, about a third of the size</string>
     <plurals name="meetune_download_count">
         <item quantity="one">%1$d song on this phone</item>
@@ -509,6 +509,9 @@
     <string name="meetune_downloads_paused">Paused %1$d downloads</string>
     <string name="meetune_downloads_resumed">Resumed %1$d downloads</string>
     <string name="meetune_downloads_cancelled">Cancelled %1$d downloads</string>
+    <string name="meetune_downloads_delete_title">Delete downloads (%1$d)?</string>
+    <string name="meetune_downloads_delete_body">The song files are deleted from this phone. This can\'t be undone.</string>
+    <string name="meetune_downloads_deleted">Downloads deleted: %1$d</string>
     <string name="meetune_downloads_none_coming">Nothing is downloading</string>
     <string name="meetune_discover">MeeTune Reels</string>
     <string name="meetune_discover_summary">Swipe through songs picked for you</string>
@@ -576,7 +579,7 @@
     <string name="meetune_source_check">Check again</string>
     <string name="meetune_source_remove">Remove</string>
     <string name="meetune_source_checking">Checking the add-on</string>
-    <string name="meetune_source_added">Source added</string>
+    <string name="meetune_source_added">Source added. Tap it to turn it on.</string>
     <string name="meetune_source_works">This source is working</string>
     <string name="meetune_source_unreachable">The add-on did not answer. Check the link and try again.</string>
     <string name="meetune_source_bad_link">That is not an add-on link</string>
@@ -585,4 +588,14 @@
     <string name="meetune_source_scripts">This is an old BitChord script module. Only add-ons with a server link work.</string>
     <string name="meetune_joi_test">Check Joi smoothness</string>
     <string name="myott_name">My OTT</string>
+    <string name="meetune_artist_none">No artist page for this song</string>
+    <string name="meetune_cache">Cache</string>
+    <string name="meetune_caching">Caching songs: %1$d</string>
+    <string name="meetune_cache_done">Songs cached: %1$d of %2$d</string>
+    <string name="meetune_cache_off">Songs can\'t be cached while SABR playback is on</string>
+    <string name="meetune_delete_downloads">Delete downloads</string>
+    <string name="meetune_no_downloads">None of these songs are downloaded</string>
+    <string name="meetune_remove_cards_ask">Remove %1$d from your library? Playlists you made are deleted for good.</string>
+    <string name="meetune_swipe_anywhere">Swipe down anywhere to minimize</string>
+    <string name="meetune_swipe_anywhere_summary">A swipe down from any part of the player minimizes it. Off, only one that starts at the top does</string>
 </resources>

@@ -26,6 +26,19 @@ import static org.junit.Assert.*;
 @ConscryptMode(ConscryptMode.Mode.OFF)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class MyOttTest {
+    @Test public void independentUpdatesIgnoreDraftsAndForgedPackageLinks() throws Exception {
+        JSONArray data=new JSONArray();
+        for (int i=1; i<5000; i++) {
+            data.put(new JSONObject().put("tag_name","lighting-1.0."+i+"-1").put("draft",i%2==1)
+                    .put("browser_download_url","https://example.invalid/wrong.apk"));
+        }
+        LightingRelease picked=LightingRelease.newer(data,10011);
+        assertEquals("1.0.4998",picked.version);
+        assertTrue(picked.downloadUrl("arm64-v8a").endsWith("/MeeTube-Lighting-1.0.4998.apk"));
+        assertTrue(picked.downloadUrl("x86_64").endsWith("/MeeTube-Lighting-1.0.4998-x86_64.apk"));
+        assertNull(LightingRelease.newer(data,picked.code));
+    }
+
     @Test public void builtInUpdatesCannotFollowOtherChannelsOrDowngrade() throws Exception {
         JSONArray releases = new JSONArray();
         for (String tag : new String[]{"v1.9.9","lighting-1.0.12-1/forged","lighting-apk-1.0.12-1",

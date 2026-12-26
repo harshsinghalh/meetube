@@ -1,4 +1,4 @@
-name: My OTT compatibility
+name: Lighting player compatibility
 on:
   workflow_dispatch:
   schedule:
@@ -43,5 +43,9 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"
           fi
           python3 cinema/ott/prepare.py
-          ./gradlew --max-workers=2 -Dorg.gradle.jvmargs=-Xmx7g -Pkotlin.compiler.execution.strategy=in-process -Plighting -PembeddedOtt -PemulatorAbi -Pksp.incremental=false :ottApp:testReleaseUnitTest :mobile:assembleStmobileRelease
+          python3 cinema/aether/prepare.py
+          bash cinema/aether/build.sh test
+          ./gradlew --max-workers=2 :mobile:compileStmobileDebugJavaWithJavac
+          ./gradlew --max-workers=2 -Dorg.gradle.jvmargs=-Xmx7g -Pkotlin.compiler.execution.strategy=in-process -I cinema/tools/ott-renderer.gradle -Plighting -PembeddedAether -PembeddedOtt -PemulatorAbi -Pksp.incremental=false :ottApp:testReleaseUnitTest :mobile:assembleStmobileRelease
           python3 cinema/ott/verify.py
+          python3 cinema/aether/verify.py

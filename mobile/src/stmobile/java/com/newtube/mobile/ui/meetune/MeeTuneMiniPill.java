@@ -127,6 +127,10 @@ public final class MeeTuneMiniPill {
             mPill.postDelayed(this, 250);
         }
     };
+    /** The link's song never came (offline, or gone back from): the last one after all. */
+    private final Runnable mAfterLink = this::refresh;
+    /** When the docked player last had a song. */
+    private long mSongAt;
     @Nullable
     private android.graphics.drawable.Drawable mRingArt;
     private final Player.Listener mListener = new Player.Listener() {
@@ -214,7 +218,7 @@ public final class MeeTuneMiniPill {
         mPlay.setOnTouchListener(mSwipe); // a swipe that starts on the buttons skips too
         mNext.setOnTouchListener(mSwipe);
         mPill.setOnClickListener(v -> {
-            if (!MiniPlayerBridge.isActive()) {
+            if (mResuming || !MiniPlayerBridge.isActive()) {
                 if (mResuming) {
                     Haptics.click(v);
                     // The player grows its cover out of the pill's, like a song tapped in a list.
@@ -256,6 +260,17 @@ public final class MeeTuneMiniPill {
             Motion.pop(v);
             fold(false);
             search.run();
+        });
+        // The first frame has the pill in its place already: placed only by the post below, a cold start's
+        // busy first second showed it across the bottom, over the bar.
+        navGlass.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                if (navGlass.getHeight() == 0) return true;
+                navGlass.getViewTreeObserver().removeOnPreDrawListener(this);
+                place();
+                return !mPill.isLayoutRequested(); // moved: laid out once more, then drawn
+            }
         });
         navGlass.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.post(this::place));
         list.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -311,6 +326,7 @@ public final class MeeTuneMiniPill {
 
     void release() {
         mPill.removeCallbacks(mTick);
+        mPill.removeCallbacks(mAfterLink);
         MeeTune.setPill(null, null, null);
         if (mPlayer != null) mPlayer.removeListener(mListener);
         mPlayer = null;
@@ -398,15 +414,18 @@ public final class MeeTuneMiniPill {
                 ? R.drawable.ic_meetune_heart_filled : R.drawable.ic_meetune_heart);
     }
 
+    void refreshLike() {
+        showLike();
+    }
+
     private void fill(Video video, boolean playing) {
         if (!Objects.equals(video.videoId, mVideoId)) {
             if (mVideoId != null && mPill.isShown()) mRing.lap();
             mVideoId = video.videoId;
             mVideo = video;
-            showLike();
             if (MeeTune.miniLike(mActivity)) MeeTune.checkLike(mActivity, mVideoId, this::showLike);
         }
-        if (dock != null) showLike();
+        showLike();
         if ((dock != null || MeeTune.miniLike(mActivity)) == (mNext.getVisibility() == View.GONE)) place(); // the switch in Settings flipped
         boolean changed = !android.text.TextUtils.equals(mTitle.getText(), video.title);
         mTitle.setText(video.title);
@@ -645,14 +664,29 @@ public final class MeeTuneMiniPill {
     private boolean refresh() {
         if (album != null) album.syncPlay();
         if (mFlight) return true; // the player is landing here: fly() keeps the pill up
+        if (mPill.getVisibility() != View.VISIBLE && MeeTune.openingLink()) { // its song goes to the player, no last song before it
+            mPill.removeCallbacks(mAfterLink);
+            mPill.postDelayed(mAfterLink, 1_000);
+            return false;
+        }
         Video video = MiniPlayerBridge.getVideo();
         boolean music = video != null && MeeTune.isMusic(video) && MeeTune.musicPlayer(mActivity);
         mResuming = false;
-        if (!music && video == null && MeeTune.musicPlayer(mActivity)) {
+        if (!music && MeeTune.musicPlayer(mActivity)) {
             org.json.JSONObject saved = MeeTune.resumeState(mActivity);
-            if (saved != null) { // closed while paused (or a restart since): the last song, where it was
+            if (saved != null) { // closed while paused (or a MeeTube video is parked): the last song, where it was
+                Video last = MeeTune.resumeVideo(saved);
+                if (mPill.getVisibility() == View.VISIBLE && !Objects.equals(last.videoId, mVideoId)
+                        && android.os.SystemClock.elapsedRealtime() - mSongAt < 1_000) {
+                    // A song just started here is moving to the full player, not saved as the last one yet:
+                    // the pill flashed back to the song before it as the player opened.
+                    mPill.removeCallbacks(mAfterLink);
+                    mPill.postDelayed(mAfterLink, 1_000);
+                    return true;
+                }
                 mResuming = true;
-                fill(MeeTune.resumeVideo(saved), false);
+                showVideo(null, false);
+                fill(last, false);
                 long duration = saved.optLong("dur");
                 mRing.setLevel(duration > 0 ? saved.optLong("pos") / (float) duration : 0f, false);
                 if (mPill.getVisibility() != View.VISIBLE) {
@@ -674,6 +708,7 @@ public final class MeeTuneMiniPill {
             }
             return false;
         }
+        mSongAt = android.os.SystemClock.elapsedRealtime();
         ExoPlayer player = MiniPlayerBridge.getPlayer();
         fill(video, player != null && player.getPlayWhenReady());
         // Only while docked: open, the player's own card has the picture (taking it here froze that card).
@@ -820,6 +855,7 @@ public final class MeeTuneMiniPill {
             player.setPlayWhenReady(false);
             MiniPlayerBridge.close();
         }
+        mSongAt = 0;
         refresh();
         mPill.setTranslationY(0f);
         mPill.setAlpha(1f);

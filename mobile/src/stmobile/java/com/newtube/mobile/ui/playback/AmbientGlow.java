@@ -149,6 +149,11 @@ public final class AmbientGlow implements Runnable {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ON, on).apply();
     }
 
+    /** MEETUBE(setup): both switches as if never touched: on in the dark theme, off in the light one. */
+    public static void reset(Context context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_ON).remove(KEY_SHORTS).apply();
+    }
+
     /**
      * MEETUBE(issue #446): Shorts have their own switch; until it is set, they follow {@link #isOn},
      * except on a low-end phone, where they start off (the glow costs frames on every swipe).
@@ -165,6 +170,11 @@ public final class AmbientGlow implements Runnable {
     /** The switch for what is playing: Shorts' own or the videos' one. */
     public static boolean isOn(Context context, boolean shorts) {
         return shorts ? isOnShorts(context) : isOn(context);
+    }
+
+    /** {@link #isOn} and not in Lite mode, which never draws the glow whatever the switch says. */
+    public static boolean runs(Context context, boolean shorts) {
+        return !com.newtube.mobile.ui.common.BatterySaver.isManual(context) && isOn(context, shorts);
     }
 
     public static void setOn(Context context, boolean shorts, boolean on) {

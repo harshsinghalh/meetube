@@ -87,6 +87,10 @@
     <string name="mobile_settings_player_buttons_top">Barra superior</string>
     <string name="mobile_settings_player_buttons_center">Centro</string>
     <string name="mobile_settings_player_buttons_fullscreen">Ações em tela cheia</string>
+    <string name="mobile_settings_pull_down_action">Gesto de puxar para baixo</string>
+    <string name="mobile_settings_pull_down_upright">Tela cheia na vertical</string>
+    <string name="mobile_settings_pull_down_fullscreen">Tela cheia</string>
+    <string name="mobile_settings_pull_down_fullscreen_summary">Vídeos largos passam para a horizontal</string>
     <string name="mobile_settings_player_prev_next">Anterior e próximo</string>
     <string name="mobile_player_lock">Bloqueio de tela</string>
     <string name="mobile_player_locked">Bloqueado · toque para desbloquear</string>
@@ -575,6 +579,7 @@
     <string name="mobile_about_credit_tr">Tradução para turco (#569)</string>
     <string name="mobile_about_credit_zh_cn">Tradução para chinês simplificado (#594)</string>
     <string name="mobile_about_credit_lyrics">Letras que se ajustam à largura da tela, correção do menu de download (#584, #560)</string>
+    <string name="mobile_about_credit_history">Restaurar última sessão e correções na remoção do histórico, nas curtidas do MeeTune, na notificação de mídia e nos links de Shorts (#693, #691, #690, #688, #716)</string>
     <string name="mobile_about_credit_icons">Ícones de app Red CRT, Chrome Play, Pixel Play, Starry Night e GTA VI (#193)</string>
     <string name="mobile_about_credit_smarttube">SmartTube: o player e o backend do YouTube que o MeeTube usa</string>
     <string name="mobile_about_credit_newtube">NewTube: o app de celular do qual o MeeTube surgiu</string>
@@ -596,4 +601,9 @@
     <string name="mobile_shorts_clean_tip">Dica: pressione e segure um Short para ocultar os botões</string>
     <string name="mobile_player_most_replayed">Mais reproduzidos</string>
     <string name="mobile_mini_needs_keep_activities">O miniplayer precisa que Não manter atividades esteja desativado nas Opções do desenvolvedor</string>
+    <string name="mobile_incognito">Anônimo</string>
+    <string name="mobile_incognito_turn_on">Ativar modo anônimo</string>
+    <string name="mobile_incognito_turn_off">Desativar modo anônimo</string>
+    <string name="mobile_incognito_sub">O que você vê e busca não é salvo</string>
+    <string name="mobile_incognito_summary">O que você assiste, toca e busca não é salvo, nem neste celular nem na sua conta, até você desativar</string>
 </resources>

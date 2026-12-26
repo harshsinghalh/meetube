@@ -62,6 +62,9 @@ public final class NavLens extends View {
     private int mEffectH;
     private int mEffectRefractionDp;
     private boolean mGlassy;
+    /** MEETUBE(liquid nav): a {@link LiquidRod} while the style is Liquid, the lit tab's glass on the move. */
+    @Nullable private Object mRod;
+    private final android.graphics.RectF mRodBox = new android.graphics.RectF();
     private float mSizeScale;
     private float mTargetMagnify;
     private int mRefractionDp;
@@ -81,7 +84,8 @@ public final class NavLens extends View {
 
     public static boolean supported(Context context) {
         // MEETUBE(nav style): Minimal jelly has no lens, only its spotlight and wobble.
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && Glass.isLiquid(context)
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && (Glass.isLiquid(context) || NavStyle.style(context) == NavStyle.LIQUID)
                 && NavStyle.style(context) != NavStyle.JELLY;
     }
 
@@ -109,9 +113,8 @@ public final class NavLens extends View {
             android.app.ActivityManager am = (android.app.ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
             android.app.ActivityManager.MemoryInfo memory = new android.app.ActivityManager.MemoryInfo();
             am.getMemoryInfo(memory);
-            long maxKhz = maxCpuKhz();
-            sLowEnd = am.isLowRamDevice() || memory.totalMem < 3_500_000_000L
-                    || Runtime.getRuntime().availableProcessors() < 6 || (maxKhz > 0 && maxKhz < 2_100_000);
+            sLowEnd = am.isLowRamDevice()
+                    || isLow(memory.totalMem, Runtime.getRuntime().availableProcessors(), maxCpuKhz());
         }
         return sLowEnd;
     }
@@ -129,15 +132,43 @@ public final class NavLens extends View {
             android.app.ActivityManager am = (android.app.ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
             android.app.ActivityManager.MemoryInfo memory = new android.app.ActivityManager.MemoryInfo();
             am.getMemoryInfo(memory);
-            sHighEnd = !lowEnd(context) && memory.totalMem >= 5_500_000_000L && maxCpuKhz() >= 2_900_000;
+            sHighEnd = !lowEnd(context) && isHigh(memory.totalMem, maxCpuKhz());
         }
         return sHighEnd;
     }
 
     private static Boolean sHighEnd;
 
+    @androidx.annotation.VisibleForTesting
+    static boolean isLow(long ramBytes, int cores, long maxKhz) {
+        return ramBytes < 3_500_000_000L || cores < 6 || (maxKhz > 0 && maxKhz < 2_100_000);
+    }
+
+    @androidx.annotation.VisibleForTesting
+    static boolean isHigh(long ramBytes, long maxKhz) {
+        return ramBytes >= 5_500_000_000L && maxKhz >= 2_900_000;
+    }
+
+    /**
+     * MEETUBE(liquid nav): strong enough for the Liquid nav bar's glass, re-bent on every scrolled
+     * frame: runtime shaders (Android 13), 6 GB and a fastest core of 2.6 GHz (Snapdragon 7 Gen 3
+     * and up). Weaker phones may still pick it, with a stronger warning. ponytail: clock speed stands in for the GPU, as in {@link #highEnd}.
+     */
+    public static boolean liquidCapable(Context context) {
+        if (sLiquidCapable == null) {
+            android.app.ActivityManager am = (android.app.ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+            android.app.ActivityManager.MemoryInfo memory = new android.app.ActivityManager.MemoryInfo();
+            am.getMemoryInfo(memory);
+            sLiquidCapable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !lowEnd(context)
+                    && memory.totalMem >= 5_500_000_000L && maxCpuKhz() >= 2_600_000;
+        }
+        return sLiquidCapable;
+    }
+
+    private static Boolean sLiquidCapable;
+
     /** The fastest core's top clock in kHz, 0 when sysfs will not say. */
-    private static long maxCpuKhz() {
+    public static long maxCpuKhz() {
         long max = 0;
         for (int i = 0; i < Runtime.getRuntime().availableProcessors(); i++) {
             java.io.File f = new java.io.File("/sys/devices/system/cpu/cpu" + i + "/cpufreq/cpuinfo_max_freq");
@@ -242,7 +273,7 @@ public final class NavLens extends View {
             stop();
             clipTo(bar);
             if (getVisibility() != VISIBLE) {
-                setScaleX((tab.getWidth() - 4 * mDensity) / w);
+                setScaleX((tab.getWidth() - restInset()) / w);
                 setScaleY((float) tab.getHeight() / h);
             }
             setAlpha(1f);
@@ -259,12 +290,22 @@ public final class NavLens extends View {
     private void readLensSettings() {
         Context context = getContext();
         mGlassy = NavStyle.style(context) == NavStyle.GLASSY;
+        boolean liquid = NavStyle.style(context) == NavStyle.LIQUID; // never on below Android 13
+        if (liquid != (mRod != null)) {
+            mRod = liquid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    ? new LiquidRod(LiquidRod.TAB, ThemeMode.isLight(context), mDensity) : null;
+        }
         mSizeScale = NavStyle.lensSize(context) / 100f;
         mTargetMagnify = NavStyle.lensZoom(context) / 100f;
         mRefractionDp = NavStyle.lensRefraction(context);
         int alpha = Math.round(255f * NavStyle.lensFrost(context) / 100f);
         mTint = (alpha << 24) | (ThemeMode.isLight(context) ? 0 : 0xFFFFFF);
-        mFrostAlpha = 255 - Math.round(255f * NavStyle.lensClear(context) / 100f);
+        mFrostAlpha = Glass.isSolid() ? 255 : 255 - Math.round(255f * NavStyle.lensClear(context) / 100f);
+    }
+
+    /** How much narrower than its tab the resting pill is. */
+    private float restInset() {
+        return (mRod != null ? 2 * GlassView.TAB_INSET_DP : 4f) * mDensity;
     }
 
     private void clipTo(GlassView bar) {
@@ -283,7 +324,7 @@ public final class NavLens extends View {
         int w = fit(to);
         int h = getLayoutParams().height;
         // The pill it grows out of and settles into: the tab, 2dp in on each side (bg_nav_item).
-        float restX = (to.getWidth() - 4 * mDensity) / w;
+        float restX = (to.getWidth() - restInset()) / w;
         float restY = (float) to.getHeight() / h;
         clipTo(bar);
 
@@ -432,6 +473,21 @@ public final class NavLens extends View {
     private void drawLens(Canvas canvas) {
         int w = getWidth();
         int h = getHeight();
+        if (mRod != null) {
+            // Clear glass over the bar's own, the icons sharp on top, as the lit tab looks at rest.
+            mRodBox.set(0, 0, w, h);
+            ((LiquidRod) mRod).draw(canvas, mRodBox, 0f, behind -> {
+                toBar(behind, w, h, 1f);
+                mBar.drawPage(behind);
+                mBar.drawRodAgain(behind);
+            });
+            canvas.save();
+            canvas.clipPath(mLensClip);
+            toBar(canvas, w, h, mMagnify);
+            mBar.drawTabs(canvas);
+            canvas.restore();
+            return;
+        }
         if (mNode == null) {
             mNode = new RenderNode("MeeTube nav lens");
         }
@@ -445,9 +501,7 @@ public final class NavLens extends View {
         // The bar as it sits under the lens, magnified about the lens centre. The view's own scale
         // (the stretch) is divided out, so the bar is magnified evenly whatever shape the lens is.
         Canvas recording = mNode.beginRecording();
-        recording.translate(w / 2f, h / 2f);
-        recording.scale(mMagnify * mBar.getScaleX() / getScaleX(), mMagnify * mBar.getScaleY() / getScaleY());
-        recording.translate(-mCx, -mCy);
+        toBar(recording, w, h, mMagnify);
         // Past the bar's rounded ends the lens shows the page behind, not an empty cut-out.
         mBar.drawPage(recording);
         recording.clipPath(mBarClip);
@@ -464,6 +518,13 @@ public final class NavLens extends View {
         if (mRim != null) {
             mRim.draw(canvas);
         }
+    }
+
+    /** From this view's coordinates to the bar's, its place under the lens magnified by {@code zoom}. */
+    private void toBar(Canvas canvas, int w, int h, float zoom) {
+        canvas.translate(w / 2f, h / 2f);
+        canvas.scale(zoom * mBar.getScaleX() / getScaleX(), zoom * mBar.getScaleY() / getScaleY());
+        canvas.translate(-mCx, -mCy);
     }
 
     @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)

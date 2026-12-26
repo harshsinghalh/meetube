@@ -28,6 +28,8 @@ def check(mode):
         (fork/'player').write_text('custom\n')
         for name in ['settings.gradle','build.gradle','cinema/ott/prepare.py',
                 'cinema/ott/app/src/main/AndroidManifest.xml',
+                'cinema/aether/prepare.py','cinema/aether/AndroidManifest.xml',
+                'mobile/src/stmobile/java/com/newtube/mobile/ui/meetune/MeeTuneActivity.java',
                 'cinema/ott/host/com/newtube/mobile/ott/EmbeddedOtt.java',
                 'cinema/ott/host/com/newtube/mobile/ott/OttStyleProvider.java',
                 'mobile/src/stmobile/java/com/newtube/mobile/MobileMainApplication.java',
@@ -47,6 +49,10 @@ def check(mode):
             (upstream/'addition').write_text('New feature\n')
             if mode == 'conflict':
                 (upstream/'player').write_text('incompatible\n')
+            if mode == 'aether':
+                path = upstream/'mobile/src/stmobile/java/com/newtube/mobile/ui/meetune/AetherHost.java'
+                path.parent.mkdir(parents=True)
+                path.write_text('unexpected')
             if mode == 'embedded':
                 path = upstream/'cinema/ott/app/src/main/AndroidManifest.xml'
                 path.parent.mkdir(parents=True)
@@ -75,5 +81,5 @@ def check(mode):
             assert git(fork,'rev-parse','HEAD^2') == git(upstream,'rev-parse','HEAD')
         print('sync:',mode,'passed')
 (root/'cinema/build').mkdir(exist_ok=True)
-for case in ('unchanged','merge','conflict','protected','ott','embedded','joi'):
+for case in ('unchanged','merge','conflict','protected','ott','embedded','joi','aether'):
     check(case)

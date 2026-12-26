@@ -81,9 +81,9 @@
     <string name="mobile_settings_storage_summary">Dung lượng máy và bộ nhớ đệm</string>
     <!-- MEETUBE(issue #93) -->
     <string name="mobile_settings_battery">Tiết kiệm pin</string>
-    <string name="mobile_settings_battery_manual">Chế độ tiết kiệm pin</string>
-    <string name="mobile_settings_battery_manual_summary">Tắt hiệu ứng ngay lập tức, bất kể điện thoại có bật Tiết kiệm pin hay không</string>
-    <string name="mobile_settings_battery_manual_on">Đang bật chế độ tiết kiệm pin</string>
+    <string name="mobile_settings_battery_manual">Chế độ Lite</string>
+    <string name="mobile_settings_battery_manual_summary">Cho điện thoại chậm và pin lâu hơn: không hoạt ảnh, không làm mờ, không quầng sáng quanh video, không tự phát xem trước</string>
+    <string name="mobile_settings_battery_manual_on">Đang bật chế độ Lite</string>
     <string name="mobile_settings_battery_when">Khi bật Tiết kiệm pin</string>
     <string name="mobile_settings_battery_light">Tắt hiệu ứng</string>
     <string name="mobile_settings_battery_light_desc">Tắt hoạt ảnh và dùng kính thường thay cho hiệu ứng làm mờ</string>
@@ -582,6 +582,8 @@
     <string name="mobile_settings_progress_glow_summary">Tỏa ánh sáng dịu ở đầu thanh tua và vạch đã xem trên video</string>
     <string name="mobile_settings_search_glow">Ánh sáng tìm kiếm</string>
     <string name="mobile_settings_search_glow_summary">Viền màn hình phát sáng theo dải màu kiểu Siri khi mở Tìm kiếm</string>
+    <string name="mobile_settings_search_glow_keep">Giữ ánh sáng tìm kiếm</string>
+    <string name="mobile_settings_search_glow_keep_summary">Ánh sáng tìm kiếm ở lại đến khi có kết quả, thay vì tắt ngay</string>
     <string name="mobile_settings_typing_glow">Ánh sáng khi gõ</string>
     <string name="mobile_settings_typing_glow_summary">Ô tìm kiếm phát sáng theo dải màu kiểu Siri trong lúc bạn gõ</string>
     <string name="mobile_settings_short_ends">Khi một Short kết thúc</string>
@@ -596,6 +598,10 @@
     <string name="mobile_settings_home_cast">Nút Truyền phát</string>
     <string name="mobile_settings_home_chips">Thẻ chủ đề Trang chủ</string>
     <string name="mobile_settings_home_chips_summary">Hiện các thẻ chủ đề bên dưới thanh trên của Trang chủ</string>
+    <string name="mobile_settings_subs_strip">Kênh trong Kênh đăng ký</string>
+    <string name="mobile_settings_subs_strip_summary">Hiện hàng ảnh kênh ở đầu trang Kênh đăng ký</string>
+    <string name="mobile_settings_subs_posts">Bài đăng cộng đồng trong Kênh đăng ký</string>
+    <string name="mobile_settings_subs_posts_summary">Hiện bài đăng mới nhất của các kênh giữa các video</string>
     <string name="mobile_settings_haptics">Rung phản hồi</string>
     <string name="mobile_settings_haptics_summary">Rung nhẹ khi chạm, kéo hoặc nhấn giữ</string>
     <string name="mobile_settings_haptics_strength">Cường độ</string>
@@ -679,6 +685,8 @@
     <string name="mobile_settings_coffee_elsewhere_emoji">🌍</string>
     <string name="mobile_settings_coffee_elsewhere">Nơi khác</string>
     <string name="mobile_settings_coffee_elsewhere_summary">Buy Me a Coffee · $</string>
+    <string name="mobile_settings_coffee_russia">Nga</string>
+    <string name="mobile_settings_coffee_russia_summary">Dành cho người ủng hộ ở Nga · Boosty</string>
     <string name="mobile_settings_coffee_upi_label">UPI ID</string>
     <string name="mobile_settings_coffee_copy">Sao chép</string>
     <string name="mobile_settings_coffee_copied">Đã sao chép UPI ID</string>
@@ -781,6 +789,8 @@
     <string name="mobile_settings_notify_channels_master_summary">Tắt: không kênh nào gửi thông báo. Chuông của từng kênh vẫn giữ như bạn đã đặt</string>
     <string name="mobile_settings_notify_select_all">Chọn tất cả</string>
     <string name="mobile_settings_widget_glass">Độ trong suốt của tiện ích</string>
+    <string name="mobile_settings_shorts_icon">Biểu tượng Shorts của YouTube</string>
+    <string name="mobile_settings_shorts_icon_summary">Biểu tượng Shorts nghiêng như trên YouTube ở thẻ Shorts</string>
     <string name="mobile_settings_shorts_nav">Thanh điều hướng trên Shorts</string>
     <string name="mobile_settings_shorts_nav_summary">Giữ thanh điều hướng bên dưới short. Khi tắt, Shorts sẽ lấp đầy màn hình và thanh sẽ trượt ẩn đi</string>
     <string name="mobile_settings_shake_report">Lắc để báo lỗi</string>
@@ -873,4 +883,27 @@
     <string name="mobile_settings_new_ring">Vòng báo video mới</string>
     <string name="mobile_settings_new_ring_accent">Màu nhấn</string>
     <string name="mobile_settings_new_ring_google">Cầu vồng Google</string>
+    <string name="mobile_settings_restore_session">Khôi phục phiên trước</string>
+    <string name="mobile_settings_restore_session_summary">Mở lại MeeTube hoặc MeeTune ở nơi bạn dừng, gồm thẻ, danh sách phát, tìm kiếm hoặc video đang tạm dừng gần nhất</string>
+    <string name="mobile_settings_nav_style_liquid">Kính lỏng</string>
+    <string name="mobile_settings_nav_liquid_warning">Thanh này là kính lỏng thật: nó bẻ cong trang bên dưới ở từng khung hình. Nó tốn pin hơn, có thể làm điện thoại nóng lên và cuộn trang có thể kém mượt hơn. Bạn có thể đổi lại kiểu khác bất cứ lúc nào.</string>
+    <string name="mobile_settings_nav_liquid_weak">Điện thoại này chậm hơn mức thanh Kính lỏng cần (bộ nhớ 6 GB và chip 2,6 GHz), nên MeeTube có thể bị giật.</string>
+    <string name="mobile_settings_nav_liquid_old_android">Kính bẻ cong trang cần Android 13 trở lên. Trên điện thoại này, thanh sẽ trông giống kiểu Glassy.</string>
+    <string name="mobile_settings_nav_liquid_use">Dùng Kính lỏng</string>
+
+    <!-- issue #740 -->
+    <string name="mobile_settings_renderer">Trình kết xuất video</string>
+    <string name="mobile_settings_renderer_auto_desc">Lựa chọn tốt nhất cho từng video: SurfaceView cho HDR và tốc độ khung hình cao, TextureView cho phần còn lại</string>
+    <string name="mobile_settings_renderer_texture_desc">Luôn dùng TextureView. Mượt nhất với hoạt ảnh và hiệu ứng kính của trình phát; video HDR sẽ mất chất HDR</string>
+    <string name="mobile_settings_renderer_surface_desc">Luôn dùng SurfaceView. Nhẹ máy hơn và giữ được HDR; Shorts và trình phát thu nhỏ vẫn dùng TextureView</string>
+    <string name="mobile_settings_solid">Tắt độ trong suốt</string>
+    <string name="mobile_settings_solid_summary">Thanh, nút, menu và bảng dùng màu đặc, không nhìn xuyên qua được. Dùng được cả khi bật hay tắt Chế độ OG</string>
+    <string name="mobile_settings_codec_auto">Tự động</string>
+
+    <!-- issue #757 -->
+    <string name="mobile_settings_links">Mở liên kết YouTube bằng MeeTube</string>
+    <string name="mobile_settings_links_on">Đang bật. Liên kết YouTube từ ứng dụng khác sẽ mở tại đây</string>
+    <string name="mobile_settings_links_some">Đang bật cho %1$d trong %2$d địa chỉ. Chạm để thêm phần còn lại</string>
+    <string name="mobile_settings_links_off">Đang tắt. Chạm rồi thêm tất cả địa chỉ. Nếu ứng dụng YouTube vẫn mở chúng, hãy tắt cả liên kết được hỗ trợ của ứng dụng đó</string>
+    <string name="mobile_settings_links_choose">Chọn trong cài đặt Android xem liên kết YouTube từ ứng dụng khác có mở tại đây không</string>
 </resources>

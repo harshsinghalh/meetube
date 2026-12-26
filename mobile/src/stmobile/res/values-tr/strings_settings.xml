@@ -78,9 +78,9 @@
     <string name="mobile_settings_storage">Depolama</string>
     <string name="mobile_settings_storage_summary">Telefonun depolama alanı ve önbellek</string>
     <string name="mobile_settings_battery">Pil tasarrufu</string>
-    <string name="mobile_settings_battery_manual">Pil tasarrufu modu</string>
-    <string name="mobile_settings_battery_manual_summary">Telefonun pil tasarrufu ayarından bağımsız olarak efektleri hemen kapatır</string>
-    <string name="mobile_settings_battery_manual_on">Pil tasarrufu modu açık</string>
+    <string name="mobile_settings_battery_manual">Lite modu</string>
+    <string name="mobile_settings_battery_manual_summary">Yavaş telefonlar ve daha uzun pil için: animasyon, bulanıklık, video çevresinde parlama ve otomatik önizleme yok</string>
+    <string name="mobile_settings_battery_manual_on">Lite modu açık</string>
     <string name="mobile_settings_battery_when">Pil tasarrufu açıkken</string>
     <string name="mobile_settings_battery_light">Efektleri kapat</string>
     <string name="mobile_settings_battery_light_desc">Animasyonlar kapatılır, buzlu cam yerine düz cam kullanılır</string>
@@ -567,6 +567,8 @@
     <string name="mobile_settings_progress_glow_summary">İlerleme çubuğunun ve videolardaki izleme çizgisinin ucunda hafif bir ışık görünür</string>
     <string name="mobile_settings_search_glow">Aramada parıltı</string>
     <string name="mobile_settings_search_glow_summary">Arama açıldığında ekranın kenarları Siri renkleriyle aydınlanır</string>
+    <string name="mobile_settings_search_glow_keep">Arama parıltısını açık tut</string>
+    <string name="mobile_settings_search_glow_keep_summary">Arama parıltısı hemen sönmek yerine sonuçlar gelene kadar kalır</string>
     <string name="mobile_settings_typing_glow">Yazarken parıltı</string>
     <string name="mobile_settings_typing_glow_summary">Yazdığınız sırada arama metni Siri renkleriyle parlar</string>
     <string name="mobile_settings_short_ends">Shorts videosu bittiğinde</string>
@@ -584,6 +586,10 @@
     <string name="mobile_settings_bar_hidden">Gizli. Göstermek için dokunun.</string>
     <string name="mobile_settings_home_chips">Ana Sayfa konu filtreleri</string>
     <string name="mobile_settings_home_chips_summary">Ana Sayfa’da üst çubuğun altında konu filtrelerini göster</string>
+    <string name="mobile_settings_subs_strip">Aboneliklerde kanallar</string>
+    <string name="mobile_settings_subs_strip_summary">Abonelikler sayfasının üstünde kanal resimleri sırasını göster</string>
+    <string name="mobile_settings_subs_posts">Aboneliklerde topluluk gönderileri</string>
+    <string name="mobile_settings_subs_posts_summary">Kanallarının son gönderilerini videoların arasında göster</string>
     <string name="mobile_settings_haptics">Dokunsal geri bildirim</string>
     <string name="mobile_settings_haptics_summary">Dokunurken, sürüklerken ve basılı tutarken hafifçe titrer</string>
     <string name="mobile_settings_haptics_strength">Güç</string>
@@ -667,6 +673,8 @@
     <string name="mobile_settings_coffee_elsewhere_emoji">🌍</string>
     <string name="mobile_settings_coffee_elsewhere">Başka bir ülke</string>
     <string name="mobile_settings_coffee_elsewhere_summary">Buy Me a Coffee · $</string>
+    <string name="mobile_settings_coffee_russia">Rusya</string>
+    <string name="mobile_settings_coffee_russia_summary">Rusya’daki destekçiler için · Boosty</string>
     <string name="mobile_settings_coffee_upi_label">UPI kimliği</string>
     <string name="mobile_settings_coffee_copy">Kopyala</string>
     <string name="mobile_settings_coffee_copied">UPI kimliği kopyalandı</string>
@@ -766,6 +774,8 @@
     <string name="mobile_settings_notify_channels_master_summary">Kapalıyken hiçbir kanal bildirim göndermez. Her kanalın zili ayarladığınız gibi kalır</string>
     <string name="mobile_settings_notify_select_all">Tümünü seç</string>
     <string name="mobile_settings_widget_glass">Widget saydamlığı</string>
+    <string name="mobile_settings_shorts_icon">YouTube\'un Shorts simgesi</string>
+    <string name="mobile_settings_shorts_icon_summary">Shorts sekmesinde YouTube\'daki eğik Shorts simgesi</string>
     <string name="mobile_settings_shorts_nav">Shorts\'ta gezinme çubuğu</string>
     <string name="mobile_settings_shorts_nav_summary">Gezinme çubuğu shortun altında kalır. Kapalıyken Shorts tüm ekranı kaplar ve çubuk kayarak gizlenir</string>
     <string name="mobile_settings_shake_report">Hata bildirmek için salla</string>
@@ -946,11 +956,18 @@
     <string name="mobile_settings_player_pills_icons_desc">YouTube uygulamasındaki gibi her düğmenin simgesi bir cam daire içinde görünür</string>
     <string name="mobile_settings_message_pills">Açılır mesajlar</string>
     <string name="mobile_settings_message_pills_summary">Bir içeriği beğendiğinizde, kaydettiğinizde veya indirdiğinizde altta kısa bir mesaj görünür. Kapatırsanız bu mesajlar hiçbir yerde görünmez</string>
+    <string name="mobile_settings_restore_session">Son oturumu geri yükle</string>
+    <string name="mobile_settings_restore_session_summary">MeeTube veya MeeTune\'u son sekme, oynatma listesi, arama veya duraklatılmış video dahil kaldığın yerden açar</string>
     <string name="mobile_settings_nav_style">Gezinme çubuğu stili</string>
     <string name="mobile_settings_nav_style_summary">MeeTune gezinme çubuğu için de geçerlidir. Sekme geçişini görmek için önizlemede bir sekmeye dokunun.</string>
     <string name="mobile_settings_nav_style_meetube">MeeTube</string>
     <string name="mobile_settings_nav_style_glassy">Parlak cam</string>
     <string name="mobile_settings_nav_style_jelly">Sade jöle</string>
+    <string name="mobile_settings_nav_style_liquid">Sıvı cam</string>
+    <string name="mobile_settings_nav_liquid_warning">Bu çubuk gerçek sıvı camdır: altındaki sayfayı her karede büker. Daha fazla pil harcar, telefonu ısıtabilir ve kaydırma daha az akıcı olabilir. İstediğiniz zaman başka bir stile dönebilirsiniz.</string>
+    <string name="mobile_settings_nav_liquid_weak">Bu telefon, Sıvı cam çubuğunun istediğinden daha yavaş (6 GB bellek ve 2,6 GHz işlemci), bu yüzden MeeTube takılabilir.</string>
+    <string name="mobile_settings_nav_liquid_old_android">Sayfayı büken cam için Android 13 veya üstü gerekir. Bu telefonda çubuk Parlak cam gibi görünür.</string>
+    <string name="mobile_settings_nav_liquid_use">Sıvı camı kullan</string>
     <string name="mobile_settings_nav_size">Boyut</string>
     <string name="mobile_settings_nav_spacing">Kenarlardan uzaklık</string>
     <string name="mobile_settings_nav_clear">Saydamlık</string>
@@ -1058,4 +1075,19 @@
     <string name="mobile_settings_music_videos">Müzik videoları</string>
     <string name="mobile_settings_music_videos_on_summary">Kapalıyken müzik videoları Ana Sayfada ve arama sonuçlarında görünmez. Müzik filtresi de gizlenir</string>
     <string name="mobile_settings_shorts_on_summary">Kapalıyken Shorts sekmesi, Ana Sayfadaki Shorts bölümü, Shorts filtreleri ve kanalların Shorts sekmesi gizlenir. Listelerde de Shorts videosu görünmez</string>
+
+    <!-- issue #740 -->
+    <string name="mobile_settings_renderer">Video işleyici</string>
+    <string name="mobile_settings_renderer_auto_desc">Her video için en uygunu: HDR ve yüksek kare hızında SurfaceView, diğerlerinde TextureView</string>
+    <string name="mobile_settings_renderer_texture_desc">Her zaman TextureView. Oynatıcının animasyonları ve cam görünümüyle en akıcı seçenek; HDR videolar HDR görünümünü kaybeder</string>
+    <string name="mobile_settings_renderer_surface_desc">Her zaman SurfaceView. Telefonu daha az yorar ve HDR’yi korur; Shorts ve mini oynatıcı yine TextureView kullanır</string>
+    <string name="mobile_settings_solid">Saydamlığı kapat</string>
+    <string name="mobile_settings_solid_summary">Çubuklar, düğmeler, menüler ve paneller düz renkte olur, arkası görünmez. Orijinal mod açıkken de kapalıyken de çalışır</string>
+
+    <!-- issue #757 -->
+    <string name="mobile_settings_links">YouTube bağlantılarını MeeTube\'da aç</string>
+    <string name="mobile_settings_links_on">Açık. Diğer uygulamalardaki YouTube bağlantıları burada açılır</string>
+    <string name="mobile_settings_links_some">%2$d adresten %1$d tanesi açık. Kalanları eklemek için dokunun</string>
+    <string name="mobile_settings_links_off">Kapalı. Dokunun ve tüm adresleri ekleyin. Bağlantıları hâlâ YouTube uygulaması açıyorsa onun desteklenen bağlantılarını da kapatın</string>
+    <string name="mobile_settings_links_choose">Diğer uygulamalardaki YouTube bağlantılarının burada açılıp açılmayacağını Android ayarlarından seçin</string>
 </resources>

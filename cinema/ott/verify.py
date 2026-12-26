@@ -28,7 +28,7 @@ def verify_manifest():
             and providers[0].get(ns+"authorities") == data.getroot().get("package")+".myott.styles",
             "Review the private My OTT provider")
     embedded = {n.get(ns+"name"): n for n in app if n.get(ns+"name", "").startswith("com.euthopiar.")}
-    require(set(embedded) == {"com.euthopiar.MainActivity", "com.euthopiar.download.EuthopiarDownloadService",
+    require(set(embedded) == {"com.euthopiar.StudioActivity", "com.euthopiar.MainActivity", "com.euthopiar.download.EuthopiarDownloadService",
                               "com.euthopiar.download.EuthopiarDownloadJobService"}, "Review new components")
     for node in embedded.values():
         require(node.get(ns+"process") == ":myott" and node.get(ns+"exported") == "false", "Unsafe component")
@@ -52,7 +52,13 @@ def verify_apk(path):
         require(tuple(map(int, version.split(".")[:2])) >= (1, 3), "Fragment too old for activity results")
         require(any(name.startswith("assets/selfiesegmentation_mlkit") and name.endswith(".tflite") for name in names),
                 "Missing local portrait model")
-        targets = ["x86_64"] if path.name.endswith("-x86_64.apk") else ["arm64-v8a","armeabi-v7a"]
+        targets = ["arm64-v8a","armeabi-v7a"]
+        if path.name.endswith("-x86_64.apk"):
+            targets = ["x86_64"]
+        elif path.name.endswith("-armeabi-v7a.apk"):
+            targets = ["armeabi-v7a"]
+        elif path.name.endswith("-arm64-v8a.apk"):
+            targets = ["arm64-v8a"]
         for abi in targets:
             for library in ["xeno_native", "quickjs", "nuvio_engine", "ffmpegJNI", "j2v8"]:
                 name = f"lib/{abi}/lib{library}.so"

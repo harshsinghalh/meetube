@@ -408,7 +408,12 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
         if (files != null) {
             for (File file : files) {
                 if (file.getName().endsWith(".zip")) {
-                    mHelper.unpackTempZip(file);
+                    try {
+                        mHelper.unpackTempZip(file);
+                    } catch (RuntimeException e) { // a bad zip: the backup here stays, and so does the user's file
+                        e.printStackTrace();
+                        MessageHelpers.showLongMessage(mContext, mContext.getString(R.string.backup_restore_failed));
+                    }
                     // More than one zip file
                     //break;
                 }

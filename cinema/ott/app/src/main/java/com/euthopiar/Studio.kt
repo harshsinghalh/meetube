@@ -17,6 +17,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -235,13 +239,17 @@ internal fun StudioPanel(start: String, close: () -> Unit) {
                         selectedLanguage = options[it].first
                     }
                 }
-                items(visible,key={ it.id }) { option ->
+                items(visible,key={ it.id },contentType={ it.initial is Boolean }) { option ->
                     val value = draft.getValue(option.id)
                     fun update(next: Any) { if (!saving) draft = draft + (option.id to option.checked(next)) }
                     if (value is Boolean) {
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(rowFill)
                             .heightIn(min=56.dp).toggleable(value=value,enabled=!saving,role=Role.Switch) { update(it) }
                             .padding(horizontal=16.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
+                            if (!compact) {
+                                Tile(option.id, if (value) tint else muted, value)
+                                Spacer(Modifier.width(12.dp))
+                            }
                             Text(option.title,Modifier.weight(1f).padding(end=12.dp),color=Color.White,fontSize=15.sp)
                             Switch(checked=value,onCheckedChange=null,
                                 colors=SwitchDefaults.colors(checkedThumbColor=Color.White,checkedTrackColor=tint,
@@ -258,6 +266,45 @@ internal fun StudioPanel(start: String, close: () -> Unit) {
                         if(group=="Player") selectedLanguage="en"
                     }) { Text("Reset this section",color=tint) }
                 }
+            }
+        }
+    }
+}
+
+// Small, static previews keep a long settings list cheap to scroll.
+@Composable
+private fun Tile(id: String, tint: Color, enabled: Boolean) {
+    Canvas(Modifier.size(49.dp,36.dp).background(Color(0xff08090e),RoundedCornerShape(11.dp))) {
+        val w=size.width
+        val h=size.height
+        val mid=center
+        val unit=w*.045f
+        val ink=if(enabled) tint else tint.copy(alpha=.5f)
+        when (id) {
+            "edges","left","right","corners","gradient","sparkle","brightness","cuts" -> {
+                drawRoundRect(Brush.horizontalGradient(listOf(ink.copy(alpha=.12f),ink,Color(0xff4488aa),
+                    ink,ink.copy(alpha=.12f))),Offset(0f,h*.2f),Size(w,h*.6f),CornerRadius(unit))
+                drawRect(Color(0xff1c2333),Offset(w*.22f,h*.2f),Size(w*.56f,h*.6f))
+                drawCircle(Color.White,w*.061f,mid)
+            }
+            "sound","haptic","transport","motion","tabMotion","refresh","adaptive" -> {
+                for (i in 0..4) {
+                    val x=w*(.22f+i*.14f)
+                    val d=h*(.12f+.084f*(2-kotlin.math.abs(2-i)))
+                    drawLine(ink,Offset(x,mid.y-d),Offset(x,mid.y+d),unit*1.4f,StrokeCap.Round)
+                }
+            }
+            "typing","search","glass","blur","black","fixed","fixedTop","labels","outlines" -> {
+                drawRoundRect(ink.copy(alpha=.33f),Offset(w*.11f,h*.19f),Size(w*.78f,h*.62f),CornerRadius(unit*3))
+                drawCircle(ink,unit*3,Offset(w*.35f,mid.y))
+                drawCircle(Color.White,unit*2,Offset(w*.68f,mid.y))
+            }
+            else -> {
+                val end=Offset(.64f*w,mid.y)
+                drawLine(Color.DarkGray,Offset(.15f*w,mid.y),Offset(.85f*w,mid.y),unit,StrokeCap.Round)
+                drawLine(ink,Offset(.15f*w,mid.y),end,unit,StrokeCap.Round)
+                drawCircle(Brush.radialGradient(listOf(ink,Color.Transparent),end,unit*5),unit*5,end)
+                drawCircle(Color.White,unit*1.4f,end)
             }
         }
     }

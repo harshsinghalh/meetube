@@ -90,6 +90,8 @@ public final class Video {
     /** MEETUBE(issue #320): pendingPosMs is a resume (a Home preview's spot): land on its keyframe, not exact. */
     public boolean pendingPosResume;
     public boolean fromQueue;
+    /** Playlist queue whose shuffle/sequence temporarily owns this inserted item. */
+    public String queuePlaybackPlaylistId;
     public boolean fromCrashRestorer;
     /**
      * NEWTUBE(prev-resume): opened by the previous action (player button, notification, media
@@ -132,6 +134,8 @@ public final class Video {
     /** MEETUBE(downloads): a shelf three tiles across the row; {@code shelfGridRow}: untitled, one row of a grid. */
     public boolean shelfOfThree;
     public boolean shelfGridRow;
+    /** MEETUBE(issue #662): the community post this card stands for, on Subscriptions; null on any other card. */
+    public com.liskovsoft.mediaserviceinterfaces.data.CommunityPost communityPost;
 
     public Video() {
        // NOP
@@ -223,6 +227,7 @@ public final class Video {
         video.group = item.group;
         video.localUri = item.localUri;
         video.downloadId = item.downloadId;
+        video.queuePlaybackPlaylistId = item.queuePlaybackPlaylistId;
 
         return video;
     }
@@ -912,6 +917,7 @@ public final class Video {
         video.percentWatched = percentWatched;
         video.cardImageUrl = cardImageUrl;
         video.fromQueue = fromQueue;
+        video.queuePlaybackPlaylistId = queuePlaybackPlaylistId;
         video.bgImageUrl = bgImageUrl;
         video.isLive = isLive;
         video.isUpcoming = isUpcoming;

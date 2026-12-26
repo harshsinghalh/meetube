@@ -199,6 +199,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         }
 
         appendReturnToBackgroundVideoButton();
+        appendAddToPartyButton();
 
         for (Long menuItem : MainUIData.instance(getContext()).getMenuItemsOrdered()) {
             MenuAction menuAction = mMenuMapping.get(menuItem);
@@ -220,6 +221,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         }
 
         appendReturnToBackgroundVideoButton();
+        appendAddToPartyButton();
 
         for (Long menuItem : MainUIData.instance(getContext()).getMenuItemsOrdered()) {
             MenuAction menuAction = mMenuMapping.get(menuItem);
@@ -1093,6 +1095,22 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         );
     }
 
+    /** MEETUBE(party): puts a video on the party's up next list; null while there is none to add to. */
+    public static java.util.function.Consumer<Video> sPartyAdd;
+    public static String sPartyAddTitle;
+
+    private void appendAddToPartyButton() {
+        java.util.function.Consumer<Video> add = sPartyAdd;
+        if (add == null || mVideo == null || !mVideo.hasVideo()) {
+            return;
+        }
+
+        mDialogPresenter.appendSingleButton(UiOptionItem.from(sPartyAddTitle, optionItem -> {
+            closeDialog();
+            add.accept(mVideo);
+        }));
+    }
+
     private void appendAddToPlaybackQueueButton() {
         if (!mIsAddToPlaybackQueueButtonEnabled) {
             return;
@@ -1114,6 +1132,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
                 UiOptionItem.from(
                         getContext().getString(R.string.add_to_playback_queue),
                         optionItem -> {
+                            playlist.preserveCurrentNextForQueue();
                             mVideo.fromQueue = true;
                             playlist.add(mVideo);
                             if (mCallback != null) {
@@ -1180,6 +1199,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
                 UiOptionItem.from(
                         getContext().getString(R.string.play_next),
                         optionItem -> {
+                            playlist.preserveCurrentNextForQueue();
                             mVideo.fromQueue = true;
                             playlist.next(mVideo);
                             if (mCallback != null) {

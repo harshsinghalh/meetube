@@ -109,6 +109,10 @@
     <string name="mobile_settings_player_buttons_top">Thanh trên</string>
     <string name="mobile_settings_player_buttons_center">Chính giữa</string>
     <string name="mobile_settings_player_buttons_fullscreen">Thao tác toàn màn hình</string>
+    <string name="mobile_settings_pull_down_action">Cử chỉ kéo xuống</string>
+    <string name="mobile_settings_pull_down_upright">Toàn màn hình dọc</string>
+    <string name="mobile_settings_pull_down_fullscreen">Toàn màn hình</string>
+    <string name="mobile_settings_pull_down_fullscreen_summary">Video ngang chuyển sang chế độ ngang</string>
     <string name="mobile_settings_player_prev_next">Video trước và tiếp theo</string>
     <string name="mobile_player_lock">Khóa màn hình</string>
     <string name="mobile_player_locked">Đã khóa · chạm để mở khóa</string>
@@ -704,6 +708,8 @@
     <string name="mobile_about_tv_button">Cài đặt lên TV của tôi</string>
     <string name="mobile_about_tv_repo">⭐ Tặng sao trên GitHub hoặc tự tải tệp APK</string>
     <string name="mobile_about_tv_shot">Trang chủ MeeTube TV trên màn hình TV</string>
+    <string name="mobile_about_desktop_text">MeeTube trên máy tính của bạn, dành cho Windows, Linux và Mac. Đây là bản beta, nên hãy báo cho tôi nếu có lỗi.</string>
+    <string name="mobile_about_desktop_button">Tải về máy tính của tôi</string>
     <string name="mobile_about_reporters">Người báo lỗi</string>
     <string name="mobile_about_reporters_summary">Tri ân tất cả những người đã báo lỗi</string>
     <string name="mobile_about_reporters_note">Cảm ơn tất cả mọi người đã mở issue báo lỗi. Mọi góp ý và ý tưởng đều giúp MeeTube tốt hơn từng ngày.</string>
@@ -722,6 +728,7 @@
     <string name="mobile_about_credit_tr">Bản dịch tiếng Thổ Nhĩ Kỳ (#569)</string>
     <string name="mobile_about_credit_zh_cn">Bản dịch tiếng Trung giản thể (#594)</string>
     <string name="mobile_about_credit_lyrics">Lời bài hát tự xuống dòng vừa màn hình, sửa menu tải xuống (#584, #560)</string>
+    <string name="mobile_about_credit_history">Khôi phục phiên trước và sửa lỗi xóa khỏi lịch sử, lượt thích trong MeeTune, thông báo phát media và liên kết Shorts (#693, #691, #690, #688, #716)</string>
     <string name="mobile_about_credit_icons">Các biểu tượng Red CRT, Chrome Play, Pixel Play, Starry Night và GTA VI (#193)</string>
     <string name="mobile_about_credit_smarttube">SmartTube: trình phát và hệ thống YouTube mà MeeTube vận hành</string>
     <string name="mobile_about_credit_newtube">NewTube: ứng dụng điện thoại tiền thân của MeeTube</string>
@@ -797,4 +804,9 @@
     <string name="mobile_download_subtitles_off">Tắt</string>
     <string name="mobile_download_subtitles_current">Đã chọn</string>
     <string name="mobile_mini_needs_keep_activities">Trình phát mini cần tắt Không lưu hoạt động trong Tùy chọn cho nhà phát triển</string>
+    <string name="mobile_incognito">Ẩn danh</string>
+    <string name="mobile_incognito_turn_on">Bật ẩn danh</string>
+    <string name="mobile_incognito_turn_off">Tắt ẩn danh</string>
+    <string name="mobile_incognito_sub">Không lưu nội dung đã xem và tìm kiếm</string>
+    <string name="mobile_incognito_summary">Những gì bạn xem, phát và tìm kiếm không được lưu trên điện thoại này hay trong tài khoản cho đến khi bạn tắt</string>
 </resources>

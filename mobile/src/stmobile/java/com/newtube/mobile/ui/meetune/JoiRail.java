@@ -13,7 +13,42 @@ final class JoiRail extends LinearLayout {
     private final Paint highlight = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int slop;
     private float x, y, center;
-    private View candidate;
+    private View candidate, active;
+    private float resting = Float.NaN;
+    private int tint;
+    private android.animation.ValueAnimator settle;
+
+    void select(View child, int color) {
+        tint = color;
+        if (active != child && !dragging) {
+            if (settle != null) settle.cancel();
+            float start = active == null ? Float.NaN : position();
+            active = child;
+            glide(start);
+        } else active = child;
+        invalidate();
+    }
+
+    private float position() {
+        return Float.isNaN(resting) ? (active.getLeft()+active.getRight())*.5f : resting;
+    }
+
+    private void glide(float from) {
+        if (settle != null) settle.cancel();
+        resting = Float.NaN;
+        if (active == null || !isLaidOut() || !Joi.animate(getContext()) || Float.isNaN(from)) return;
+        float to = position();
+        if (Math.abs(to-from)<1) return;
+        resting = from;
+        settle = android.animation.ValueAnimator.ofFloat(from, to).setDuration(185);
+        settle.setInterpolator(new android.view.animation.PathInterpolator(.19f, .95f, .24f, 1f));
+        settle.addUpdateListener(v -> {
+            resting = v.getAnimatedFraction() >= 1f ? Float.NaN : (float)v.getAnimatedValue();
+            invalidate();
+        });
+        settle.start();
+    }
+
     private boolean dragging, cancelled, chooser;
 
     JoiRail(Context context) {
@@ -76,12 +111,14 @@ final class JoiRail extends LinearLayout {
                 break;
             case MotionEvent.ACTION_CANCEL:
                 clear();
+                glide(center);
                 return true;
             case MotionEvent.ACTION_UP:
                 track(e);
                 View selected = candidate;
                 clear();
                 if (selected != null && isAttachedToWindow()) selected.performClick();
+                if (isAttachedToWindow()) glide(center);
                 return true;
         }
         track(e);
@@ -96,14 +133,27 @@ final class JoiRail extends LinearLayout {
 
     @Override protected void onDetachedFromWindow() {
         clear();
+        if (settle != null) settle.cancel();
+        resting = Float.NaN;
         super.onDetachedFromWindow();
     }
 
     @Override protected void dispatchDraw(Canvas canvas) {
+        View lens = candidate != null ? candidate : active;
+        if (lens != null && lens.getWidth() > 0) {
+            float inset = Math.max(1, getPaddingTop());
+            float half = lens.getWidth()*(candidate != null ? .53f : .5f);
+            float x = candidate != null ? center : position();
+            float l = Math.max(inset,x-half), r = Math.min(getWidth()-inset,x+half);
+            float h = getHeight()-inset;
+            highlight.setStyle(Paint.Style.FILL);
+            highlight.setColor(candidate != null ? 0x64ffffff : tint);
+            canvas.drawRoundRect(l,inset,r,h,h,h,highlight);
+            highlight.setStyle(Paint.Style.STROKE);
+            highlight.setStrokeWidth(Math.max(1f, inset*.38f));
+            highlight.setColor(candidate != null ? 0xa0ffffff : 0x42ffffff);
+            canvas.drawRoundRect(l,inset,r,h,h,h,highlight);
+        }
         super.dispatchDraw(canvas);
-        if (candidate == null) return;
-        float half = candidate.getWidth() * .49f;
-        float r = getHeight()*.5f;
-        canvas.drawRoundRect(center-half,1,center+half,getHeight()-1,r,r,highlight);
     }
 }

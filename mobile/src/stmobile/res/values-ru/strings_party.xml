@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MEETUBE(party): watching and listening together (ui/party). -->
+<resources>
+    <string name="party_title">Вечеринка</string>
+    <string name="party_about">Смотрите видео и слушайте песни вместе с друзьями синхронно. Начните вечеринку и поделитесь ссылкой или присоединитесь по коду.</string>
+    <string name="party_invited">Вас пригласил друг. Присоединитесь, и на вашем телефоне будет играть то же, что у него.</string>
+    <string name="party_host_text">Всё, что вы включаете, ставите на паузу или перематываете, повторяется на телефонах друзей.</string>
+    <string name="party_guest_text">Что играет, выбирает ведущий. Можно включить что-то другое и остаться на вечеринке: «Догнать» вернёт вас к остальным.</string>
+    <string name="party_start">Начать вечеринку</string>
+    <string name="party_join">Присоединиться</string>
+    <string name="party_name_hint">Ваше имя</string>
+    <string name="party_need_name">Укажите имя, чтобы друзья вас узнали</string>
+    <string name="party_guest">Гость</string>
+    <!-- The host in the list of names: "Asha · Host" -->
+    <string name="party_host_name">%1$s · Ведущий</string>
+    <string name="party_code_hint">Код или ссылка</string>
+    <string name="party_bad_code">Это не код вечеринки. В нём шесть букв и цифр.</string>
+    <string name="party_share">Поделиться ссылкой</string>
+    <string name="party_share_text">Смотри и слушай вместе со мной в MeeTube: %1$s</string>
+    <string name="party_end">Завершить вечеринку</string>
+    <string name="party_leave">Покинуть вечеринку</string>
+    <string name="party_connecting">Подключение…</string>
+    <string name="party_host_away">Ведущий отошёл</string>
+    <plurals name="party_people">
+        <item quantity="one">Здесь %d человек</item>
+        <item quantity="few">Здесь %d человека</item>
+        <item quantity="many">Здесь %d человек</item>
+        <item quantity="other">Здесь %d человека</item>
+    </plurals>
+    <string name="party_failed">Нет связи с сервером вечеринок. Проверьте подключение или попробуйте другую сеть</string>
+    <string name="party_busy">Сервер вечеринок занят. Попробуйте через минуту</string>
+    <string name="party_none">Вечеринки с таким кодом нет</string>
+    <string name="party_full">На этой вечеринке нет мест</string>
+    <string name="party_over">Вечеринка завершена</string>
+    <string name="party_add">Добавить в вечеринку</string>
+    <string name="party_added">Добавлено в вечеринку</string>
+    <string name="party_added_before">Это уже есть в списке вечеринки</string>
+    <string name="party_list_full">Список вечеринки заполнен</string>
+    <string name="party_host_chooses">Что играет дальше, выбирает только ведущий</string>
+    <string name="party_up_next">Далее</string>
+    <string name="party_friends_add">Друзья могут добавлять</string>
+    <string name="party_list_empty">Пока пусто. Выберите «Добавить в вечеринку» в меню видео или песни</string>
+    <string name="party_list_empty_host">Пока пусто. Что играет дальше, выбирает ведущий</string>
+    <string name="party_by">Добавил(а): %s</string>
+    <string name="party_remove">Убрать из списка вечеринки</string>
+    <string name="party_away">Вы всё ещё на вечеринке, но смотрите другое</string>
+    <string name="party_catch_up">Догнать</string>
+    <string name="party_rejoin">Вернуться на вечеринку %s</string>
+    <string name="party_you_host">Ведущий вышел, теперь вечеринку ведёте вы</string>
+    <string name="party_not_host">Вы вернулись. Теперь вечеринку ведёт друг</string>
+    <string name="party_guide">Как устроена вечеринка</string>
+    <string name="party_guide_start">Начните вечеринку. Вы ведущий, поэтому все следуют за вашим телефоном.</string>
+    <string name="party_guide_share">Отправьте друзьям ссылку или код из шести символов. Они откроют её, нажмут «Присоединиться» и окажутся с вами.</string>
+    <string name="party_guide_in_step">Включайте, ставьте на паузу, переключайте. У всех одновременно происходит то же самое.</string>
+    <string name="party_guide_up_next">Друзья предлагают, что включить дальше: «Добавить в вечеринку» в меню любого видео или песни. Хотите выбирать сами? Выключите «Друзья могут добавлять».</string>
+    <string name="party_guide_handover">Если ведущий пропадёт, не завершив вечеринку, вскоре ведущим станет кто-то из друзей, и она продолжится.</string>
+    <string name="party_guide_next">Далее</string>
+    <string name="party_guide_done">Понятно</string>
+    <string name="party_elsewhere">Вечеринка продолжается на другом экране</string>
+    <string name="party_only_here">Друзья это не услышат. Файл есть только на вашем телефоне</string>
+    <string name="party_outline">Контур вечеринки</string>
+    <string name="party_outline_rainbow">Радуга</string>
+    <string name="party_outline_rainbow_desc">Во время вечеринки четыре цвета Google бегут вокруг плашки времени и логотипа</string>
+    <string name="party_outline_accent">Акцентный цвет</string>
+    <string name="party_outline_accent_desc">Цвет акцента приложения</string>
+    <string name="party_outline_custom">Свой цвет</string>
+    <string name="party_outline_custom_desc">Выберите любой цвет</string>
+    <string name="party_search_words">together friends watch listen sync group jam host code вечеринка вместе друзья смотреть слушать синхронно совместный просмотр группа ведущий код</string>
+    <!-- Meedot, the character of the party's page, is a name: not translated. -->
+    <string name="party_meedot">Meedot. Нажмите, чтобы Meedot подпрыгнул</string>
+    <string name="party_says_hi">Привет, я Meedot</string>
+    <string name="party_says_invited">Друг уже ждёт</string>
+    <string name="party_says_alone">Теперь пригласите друзей</string>
+    <string name="party_says_together">Все синхронно</string>
+    <string name="party_says_connecting">Секунду…</string>
+    <string name="party_says_name">Как вас зовут?</string>
+    <string name="party_says_oops">Не получилось</string>
+</resources>

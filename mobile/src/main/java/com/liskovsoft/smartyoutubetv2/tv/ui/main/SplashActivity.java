@@ -18,9 +18,32 @@ public class SplashActivity extends MotherActivity implements SplashView {
         com.liskovsoft.smartyoutubetv2.common.misc.NetPath.log(
                 "splash onCreate data=" + (getIntent() != null ? getIntent().getDataString() : null));
         mNewIntent = getIntent();
+        if (isLauncherIntent(mNewIntent)) {
+            com.newtube.mobile.ui.common.LastSession.allowColdStartRestore();
+        } else if (mNewIntent != null && !Intent.ACTION_MAIN.equals(mNewIntent.getAction())) {
+            com.newtube.mobile.ui.common.LastSession.markExternalLaunch();
+        } else {
+            com.newtube.mobile.ui.common.LastSession.markColdStartHandled();
+        }
         com.newtube.mobile.ui.common.AppShortcuts.fromIntent(mNewIntent); // issue #378
 
         if (restorePictureInPictureIfLauncherIntent(mNewIntent)) {
+            finish();
+            return;
+        }
+
+        // Issue #724: Android brings the running app forward on an icon tap only when that same icon
+        // started it. Started from a shortcut or a widget, or with another app icon picked since, the
+        // tap lands here on top of the open screens, and Home covered MeeTune and its playing song.
+        if (!isTaskRoot() && isLauncherIntent(mNewIntent)) {
+            finish();
+            return;
+        }
+
+        // MEETUBE(setup): a new install opens the setup first, and it opens this again when done. A
+        // shared link still goes straight to its video.
+        if (isLauncherIntent(mNewIntent) && com.newtube.mobile.ui.settings.MobileSetupActivity.isDue(this)) {
+            startActivity(com.newtube.mobile.ui.settings.MobileSetupActivity.firstRun(this));
             finish();
             return;
         }
@@ -72,10 +95,13 @@ public class SplashActivity extends MotherActivity implements SplashView {
         }
     }
 
+    private static boolean isLauncherIntent(Intent intent) {
+        return intent != null && Intent.ACTION_MAIN.equals(intent.getAction())
+                && intent.hasCategory(Intent.CATEGORY_LAUNCHER);
+    }
+
     private boolean restorePictureInPictureIfLauncherIntent(Intent intent) {
-        if (intent == null || !Intent.ACTION_MAIN.equals(intent.getAction())
-                || !intent.hasCategory(Intent.CATEGORY_LAUNCHER)
-                || !(getApplication() instanceof MainApplication)) {
+        if (!isLauncherIntent(intent) || !(getApplication() instanceof MainApplication)) {
             return false;
         }
         return ((MainApplication) getApplication()).restorePictureInPictureFromLauncher(this);

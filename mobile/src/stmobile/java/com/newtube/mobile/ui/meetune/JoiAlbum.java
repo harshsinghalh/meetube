@@ -37,7 +37,13 @@ final class JoiAlbum extends FrameLayout {
     private final JoiButton star, play, shuffle, more;
     private final ImageView save;
     private final View fade, divider;
-    private final boolean card;
+    private boolean card;
+    private JoiStyle design;
+    private int sampleColor = 0xff1867ce;
+    private final ImageView logo;
+    private String loadedLogo;
+    private final GradientDrawable rounded = new GradientDrawable();
+
     private final String id;
     private final MeeTuneAdapter.Row row;
     private final MeeTuneAdapter.Host host;
@@ -53,7 +59,7 @@ final class JoiAlbum extends FrameLayout {
         this.row = row;
         this.host = host;
         edge = dp(20);
-        card = Option.COVER.value(c) != 0;
+        design = JoiStyle.read(c,id);
         MusicApi.Item item = row.item;
         strip = new JoiArtwork.Detail(c);
         strip.custom(id);
@@ -62,13 +68,8 @@ final class JoiAlbum extends FrameLayout {
         strip.setOnLongClickListener(v -> { actions.artwork(); return true; });
         art = new JoiArtwork(c, item.title, strip, this::colour);
         addView(art);
-        if (card) {
-            GradientDrawable rounded = new GradientDrawable();
-            rounded.setColor(0xff161623);
-            rounded.setCornerRadius(dp(16));
-            art.setBackground(rounded);
-            art.setClipToOutline(true);
-        }
+        rounded.setCornerRadius(dp(16));
+        rounded.setColor(0xff161623);
         art.setOnLongClickListener(v -> { actions.artwork(); return true; });
         art.setOnClickListener(v -> actions.tracks());
         art.setContentDescription(item.title + ". Show tracks. Hold to choose artwork.");
@@ -76,7 +77,9 @@ final class JoiAlbum extends FrameLayout {
         addView(strip);
         title = label(19, true, item.title);
         title.setVisibility(Option.TITLE.on(c) || strip.getVisibility() == GONE ? VISIBLE : GONE);
-        Joi.marquee(title);
+        logo = new ImageView(c);
+        logo.setScaleType(ImageView.ScaleType.FIT_START);
+        addView(logo);
         chips = new LinearLayout(c);
         addView(chips);
         String meta = item.meta == null ? "" : item.meta;
@@ -130,7 +133,35 @@ final class JoiAlbum extends FrameLayout {
         more = button(Icon.MORE, 19, this::menu);
         if (Option.DOCK.on(c)) more.setVisibility(GONE);
         addView(divider = new View(c));
-        colour(0xff1867ce);
+        design(design);
+    }
+
+    void design(JoiStyle style) {
+        design=style;
+        int crop=style.range("crop",0,4);
+        card = crop == 1 || crop == 2 || (crop == 0 && Option.COVER.value(getContext()) != 0);
+        art.setBackground(card ? rounded : null);
+        art.setClipToOutline(card);
+        art.design(style);
+        String url=style.string("logo");
+        if (!url.equals(loadedLogo)) {
+            loadedLogo=url;
+            if (url.startsWith("content://")) {
+                com.bumptech.glide.Glide.with(logo).load(android.net.Uri.parse(url)).fitCenter().into(logo);
+            } else logo.setImageDrawable(null);
+        }
+        boolean visible=style.showTitle(getContext(),strip.getVisibility()==GONE);
+        boolean mark = visible && url.startsWith("content://") && style.get("useLogo")==1;
+        logo.setVisibility(mark ? VISIBLE : GONE);
+        logo.setContentDescription(row.item.title);
+        title.setText(style.string("title").isEmpty() ? row.item.title : style.string("title"));
+        title.setVisibility(!mark && visible ? VISIBLE : GONE);
+        title.setTextSize(19+style.range("size",-6,21));
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.setSingleLine(style.get("wrap")!=1);
+        title.setMaxLines(style.get("wrap")==1 ? 2 : 1);
+        colour(sampleColor);
+        requestLayout();
     }
 
     void load(String picked, boolean video) { art.load(row.item.art, picked, video); }
@@ -215,9 +246,10 @@ final class JoiAlbum extends FrameLayout {
 
     private void colour(int sample) {
         Context c = getContext();
-        palette = new Joi.Palette(c, sample);
+        sampleColor = sample;
+        palette = new Joi.Palette(c, sample,card,design);
         setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{androidx.core.graphics.ColorUtils.blendARGB(palette.base, sample, .26f), palette.base}));
+                new int[]{androidx.core.graphics.ColorUtils.blendARGB(palette.base, sample, design.get("flat")==1 ? 0 : .26f), palette.base}));
         if (!card) {
             fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                     new int[]{Joi.alpha(palette.base, 0), Joi.alpha(palette.base, 40), palette.base}));
@@ -225,8 +257,11 @@ final class JoiAlbum extends FrameLayout {
         // Draw the solid foot over the background to meet the bottom of the cover exactly.
         lastFade = palette.base;
         setWillNotDraw(false);
-        title.setTextColor(palette.ink);
-        artist.setTextColor(palette.ink);
+        title.setTextColor(design.color(0,palette.ink));
+        design.type(title,0);
+        design.type(artist,1);
+        design.type(info,2);
+        artist.setTextColor(design.color(1,palette.ink));
         info.setTextColor(palette.detail);
         for (int i = 0; i < chips.getChildCount(); i++) {
             TextView t = (TextView) chips.getChildAt(i);
@@ -234,7 +269,7 @@ final class JoiAlbum extends FrameLayout {
             t.setBackground(palette.pill(c, false));
         }
         source.setBackground(palette.pill(c, false));
-        library.setBackground(palette.pill(c, true));
+        ((JoiRail)source).select(library, palette.ink);
         library.setTextColor(palette.base);
         music.setTextColor(palette.ink);
         showPin();
@@ -288,10 +323,17 @@ final class JoiAlbum extends FrameLayout {
         at(chips, edge, chipTop, w-2*edge, dp(20));
         if (chips.getVisibility() == VISIBLE) line = chipTop;
         int band = Math.min(dp(102), Math.round(h*.119f));
-        if (title.getVisibility() == VISIBLE) {
-            line -= dp(30);
-            at(title, edge, line, w-edge*2, dp(26));
+        if (logo.getVisibility() == VISIBLE) {
+            int height = dp(82 + design.range("size",-6,21)*2);
+            line -= height + dp(4);
+            at(logo,edge,line,w-edge*2,height);
+        } else if (title.getVisibility() == VISIBLE) {
+            int height = Math.min(Math.max(dp(32),line-dp(38)),
+                    Math.max(dp(26),title.getLineHeight()+dp(2)) * title.getMaxLines());
+            line -= height + dp(4);
+            at(title, edge, line, w-edge*2, height);
         }
+        band = Math.max(1,Math.min(band,line - dp(16)));
         int bandWidth = Math.round((w - 2*edge) * new float[]{.56f, .82f, 1f}[Option.SIZE.value(getContext())]);
         int top = line - band - dp(10);
         at(strip, edge, top, bandWidth, band);
@@ -303,9 +345,12 @@ final class JoiAlbum extends FrameLayout {
             at(art, (w-side)/2, offset, side, side);
             at(fade, 0, 0, 1, 1);
         } else {
-            int base = line - dp(2);
+            int base = Math.max(dp(48),line - dp(2));
+            if (design.get("crop")==3) base = Math.min(base,w);
+            if (design.get("crop")==4) base = Math.min(base,w*4/3);
             at(art, 0, 0, w, base);
-            at(fade, 0, base - band - dp(60), w, band + dp(60));
+            int feather=band+dp(60+design.range("fade",-50,80));
+            at(fade, 0, base - feather, w, feather);
         }
         at(more, w-edge-dp(44), dp(42), dp(44), dp(44));
         super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));

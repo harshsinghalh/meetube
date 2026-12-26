@@ -16,7 +16,8 @@ def guard(base):
     # Compose bridges share a few host classes outside cinema/. Require review
     # before replacing animation, artwork or touch-handling integration code.
     screen = 'mobile/src/stmobile/java/com/newtube/mobile/ui/'
-    for directory in ('cinema/', '.github/workflows/', screen+'meetune/Joi*.java',
+    for directory in ('cinema/', '.github/workflows/', screen+'meetune/Joi*.java', screen+'meetune/Aether*.java', screen+'meetune/MeeTuneActivity.java',
+                      screen+'playback/MobilePlaybackActivity.java', screen+'playback/LockPanel.java',
                       screen+'playback/Joi*.java', screen+'common/HomeEffect.java',
                       screen+'common/GlowProgressBar.java', screen+'common/HighRefresh.java',
                       screen+'search/SiriGlow.java', screen+'playback/MeeTunePlayerSkin.java'):
@@ -81,7 +82,7 @@ contains('cinema/ott/host/com/newtube/mobile/ott/EmbeddedOtt.java', 'runtime.sta
 contains('cinema/ott/prepare.py', '21057f853bbbb8066ae6097751d5c221523ddc63', 'My OTT updates with MeeTube Lighting.')
 embedded = xml.parse('cinema/ott/app/src/main/AndroidManifest.xml').find('application')
 require(not embedded.attrib, 'Embedded app must not override host Application or theme')
-expected = {'com.euthopiar.MainActivity', 'com.euthopiar.download.EuthopiarDownloadService',
+expected = {'com.euthopiar.StudioActivity', 'com.euthopiar.MainActivity', 'com.euthopiar.download.EuthopiarDownloadService',
             'com.euthopiar.download.EuthopiarDownloadJobService'}
 provider = embedded.findall('provider')
 require(len(provider)==1 and provider[0].get(android+'name')=='com.newtube.mobile.ott.OttStyleProvider'
@@ -101,3 +102,12 @@ for item in embedded:
     require(item.tag in ('activity','service') and not item.findall('.//data'),
             'Review possible My OTT intent collisions')
 print('Embedded source, process boundaries and playback wiring checked.')
+contains('cinema/aether/prepare.py', '5294b7e55a9c2df32bde2f5a671a8cff11730401',
+         'setDataDirectorySuffix("aether")', 'val release = false', 'pauseForLighting()')
+contains('cinema/aether/AndroidManifest.xml', 'com.newtube.mobile.aether.LightingFactory')
+contains('cinema/cinema.gradle', "hasProperty('embeddedAether')", 'minSdk = 29')
+contains(ui/'ui/meetune/MeeTuneActivity.java','new JoiEditor(', 'mJoiDock.select(')
+contains(ui/'ui/playback/MobilePlaybackActivity.java','mLockPanel.up()', 'LockPanel.TIMEOUT_MS')
+contains(ott/'LightingRelease.java', 'Euthopiar.matches(candidate,PACKAGE,SIGNER)', 'code > Euthopiar.code(installed)')
+require(activities['com.newtube.mobile.ott.UpdateActivity'].get(android+'exported')=='false', 'Exported host updater')
+print('AETHER, Joi and shared update protections checked.')

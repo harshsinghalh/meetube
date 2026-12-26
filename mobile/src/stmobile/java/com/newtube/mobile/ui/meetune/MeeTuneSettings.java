@@ -175,6 +175,12 @@ final class MeeTuneSettings {
         header(R.string.mobile_settings_group_app);
         LinearLayout card = card();
         section(card, R.drawable.ic_settings_customize, CUSTOMIZE);
+        if (AetherMode.installed(mActivity)) row(card, R.drawable.ic_meetune_appearance, "AETHER",
+                "Music player, launch mode and motion", null, true, v -> AetherMode.show(mActivity));
+        section(card, R.drawable.ic_meetune_appearance, JOI);
+        if ("io.github.harshsinghalh.meetube.lighting".equals(mActivity.getPackageName()))
+            row(card, R.drawable.ic_settings_about, "Lighting updates", "All players and original projects",
+                    null, true, v -> com.newtube.mobile.ott.UpdateActivity.open(mActivity));
         section(card, R.drawable.ic_meetune_history, HISTORY);
         if (mActivity instanceof MeeTuneActivity) section(card, R.drawable.ic_settings_backup, LIBRARY);
         section(card, R.drawable.ic_nav_downloads_outline, DOWNLOADS);
@@ -188,6 +194,8 @@ final class MeeTuneSettings {
 
         header(R.string.mobile_settings_group_other);
         card = card();
+        row(card, R.drawable.ic_about_groups, getString(R.string.party_title), null, null, true,
+                v -> com.newtube.mobile.ui.party.PartySheet.show(mActivity));
         section(card, R.drawable.ic_mobile_car, CAR);
         section(card, R.drawable.ic_meetune_addon, ADD_ONS);
 
@@ -330,10 +338,12 @@ final class MeeTuneSettings {
         tip(playback, R.drawable.ic_player_volume_up, getString(R.string.meetune_smooth_switch),
                 getString(R.string.meetune_smooth_switch_summary), MeeTune.smoothSwitch(mActivity), false,
                 v -> MeeTune.setSmoothSwitch(mActivity, !MeeTune.smoothSwitch(mActivity)));
-        playback.addView(divider());
-        tip(playback, R.drawable.ic_player_replay, getString(R.string.meetune_start_over),
-                getString(R.string.meetune_start_over_summary), MeeTune.startOver(mActivity), false,
-                v -> MeeTune.setStartOver(mActivity, !MeeTune.startOver(mActivity))); // issue #497
+        if (!com.newtube.mobile.ui.common.LastSession.isEnabled(mActivity)) {
+            playback.addView(divider());
+            tip(playback, R.drawable.ic_player_replay, getString(R.string.meetune_start_over),
+                    getString(R.string.meetune_start_over_summary), MeeTune.startOver(mActivity), false,
+                    v -> MeeTune.setStartOver(mActivity, !MeeTune.startOver(mActivity))); // issue #497
+        }
         playback.addView(divider());
         tip(playback, R.drawable.ic_meetune_lyrics, getString(R.string.meetune_word_lyrics),
                 getString(R.string.meetune_word_lyrics_summary), MeeTune.wordLyrics(mActivity), false,
@@ -420,7 +430,7 @@ final class MeeTuneSettings {
                     });
             card.addView(divider());
         }
-        // Songs download as sound only: the two AAC qualities YouTube has for a song.
+        // Songs download as sound only: the track streaming plays, or YouTube's smallest.
         int[] values = {com.newtube.mobile.downloads.AutoDownload.AUDIO, com.newtube.mobile.downloads.DownloadPicker.AUDIO_LOW};
         String[] qualityLabels = {getString(R.string.meetune_stream_high), getString(R.string.meetune_stream_low)};
         String[] qualityNotes = {getString(R.string.meetune_download_high_summary), getString(R.string.meetune_download_low_summary)};
@@ -1079,6 +1089,9 @@ final class MeeTuneSettings {
         topic(card, R.drawable.ic_settings_font, CUSTOMIZE_BRAND, R.string.meetune_cust_brand_summary);
         topic(card, R.drawable.ic_nav_home_outline, CUSTOMIZE_HOME, R.string.meetune_cust_home_summary);
         topic(card, R.drawable.ic_settings_customize, CUSTOMIZE_EFFECTS, R.string.meetune_cust_effects_summary);
+        card.addView(divider());
+        row(card, R.drawable.ic_bar_lock, getString(R.string.meetune_lock_title), getString(R.string.meetune_lock_summary),
+                null, true, v -> MeeTuneLockSettings.open(mActivity));
     }
 
     private void topic(LinearLayout card, int icon, int which, int summary) {
@@ -1102,6 +1115,12 @@ final class MeeTuneSettings {
         if (joi) return;
         header(R.string.meetune_player_style);
         playerStyle();
+        header(R.string.meetune_seek_glow);
+        android.graphics.drawable.Drawable[] glows = new android.graphics.drawable.Drawable[MeeTuneSongMenu.SEEK_GLOWS.length];
+        for (int i = 0; i < glows.length; i++) {
+            glows[i] = com.newtube.mobile.ui.playback.MeeTuneSeekTail.picture(mActivity.getResources().getDisplayMetrics().density, i);
+        }
+        tiles(MeeTuneSongMenu.SEEK_GLOWS, glows, 124, 64, MeeTune.seekGlow(mActivity), kind -> MeeTune.setSeekGlow(mActivity, kind));
         header(R.string.meetune_cust_player_shows);
         LinearLayout card = card();
         pictured(Tiles.MT_BEST_PART, row(card, 0, getString(R.string.meetune_best_part_pill), getString(R.string.meetune_best_part_pill_summary),
@@ -1125,6 +1144,10 @@ final class MeeTuneSettings {
                 v -> MeeTune.setPlayerComments(mActivity, !MeeTune.playerComments(mActivity))),
                 () -> MeeTune.playerComments(mActivity));
         seekThumb(card);
+        card = card();
+        pictured(Tiles.MT_SWIPE_DOWN, row(card, 0, getString(R.string.meetune_swipe_anywhere), getString(R.string.meetune_swipe_anywhere_summary),
+                MeeTune.swipeAnywhere(mActivity), false, v -> MeeTune.setSwipeAnywhere(mActivity, !MeeTune.swipeAnywhere(mActivity))),
+                () -> MeeTune.swipeAnywhere(mActivity));
         // The bottom row's buttons, a switch each; the picture lights the one it is.
         header(R.string.meetune_cust_player_buttons);
         card = card();
@@ -1238,6 +1261,11 @@ final class MeeTuneSettings {
                 v -> com.newtube.mobile.ui.search.SiriGlow.setEnabled(mActivity,
                         !com.newtube.mobile.ui.search.SiriGlow.enabled(mActivity))),
                 () -> com.newtube.mobile.ui.search.SiriGlow.enabled(mActivity));
+        pictured(Tiles.SEARCH_GLOW, row(card, 0, getString(R.string.mobile_settings_search_glow_keep), getString(R.string.mobile_settings_search_glow_keep_summary),
+                com.newtube.mobile.ui.search.SiriGlow.keeps(mActivity), false,
+                v -> com.newtube.mobile.ui.search.SiriGlow.setKeeps(mActivity,
+                        !com.newtube.mobile.ui.search.SiriGlow.keeps(mActivity))),
+                () -> com.newtube.mobile.ui.search.SiriGlow.keeps(mActivity));
         pictured(Tiles.TYPING_GLOW, row(card, 0, getString(R.string.mobile_settings_typing_glow), getString(R.string.mobile_settings_typing_glow_summary),
                 com.newtube.mobile.ui.search.GlowEditText.enabled(mActivity), false,
                 v -> com.newtube.mobile.ui.search.GlowEditText.setEnabled(mActivity,
@@ -1695,7 +1723,13 @@ final class MeeTuneSettings {
     private LinearLayout card() {
         LinearLayout card = new LinearLayout(mActivity);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(new AccentCard(mActivity));
+        if (Joi.enabled(mActivity, Joi.Option.BROWSE)) {
+            android.graphics.drawable.GradientDrawable glass = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{0x24bfc7de, 0x11797986});
+            glass.setCornerRadius(dp(26));
+            glass.setStroke(Math.max(1, dp(1)), 0x28ffffff);
+            card.setBackground(glass);
+        } else card.setBackground(new AccentCard(mActivity));
         card.setPadding(0, dp(6), 0, dp(6));
         card.setOutlineProvider(new ViewOutlineProvider() {
             @Override

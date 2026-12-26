@@ -106,6 +106,24 @@ public final class JoiProbe extends Instrumentation {
         } finally { frame.recycle(); }
     }
 
+    private void verifyScreen(Activity music, String component, String text, String name) throws Exception {
+        Intent intent = new Intent().setClassName(APP,component).putExtra("lighting.intro",false);
+        runOnMainSync(() -> music.startActivity(intent));
+        long until=SystemClock.elapsedRealtime()+45000;
+        while (SystemClock.elapsedRealtime()<until) {
+            SystemClock.sleep(350);
+            var tree=getUiAutomation().getRootInActiveWindow();
+            if (tree==null || !APP.contentEquals(tree.getPackageName())
+                    || tree.findAccessibilityNodeInfosByText(text).isEmpty()) continue;
+            capture(name);
+            sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+            SystemClock.sleep(800);
+            return;
+        }
+        capture(name+"-error");
+        throw new AssertionError("Missing "+text+" in "+component);
+    }
+
     private void openOtt(Activity source) throws Exception {
         // Launch through the same router as a tap. A separate process has its own view tree.
         var launch = source.getClassLoader().loadClass("com.newtube.mobile.ott.MyOttActivity")
@@ -179,6 +197,8 @@ public final class JoiProbe extends Instrumentation {
             capture("restored");
             tap(player,"Back");
             capture("mini");
+            verifyScreen(music,"com.euthopiar.StudioActivity","Customize My OTT","studio");
+            verifyScreen(music,"app.aether.MainActivity","A private room for music","aether");
             openOtt(music);
             result.putString("outcome","PASS Joi playback " + pos[0]);
         } catch (Throwable t) {

@@ -92,6 +92,8 @@ public final class JoiStage extends FrameLayout {
     public boolean isSaved() { return saved; }
     private String metadata, length;
     private String id;
+    private JoiStyle design = new JoiStyle();
+    private int sampleColor = 0xff1867ce;
     private float downX, downY;
     private boolean miniHeld, scrolling;
 
@@ -267,6 +269,8 @@ public final class JoiStage extends FrameLayout {
             checkSaved();
             poster(null);
             strip.custom(Joi.page(getContext(), id));
+            design = JoiStyle.playing(getContext(),id);
+            colour(sampleColor);
             length = null;
         }
         text(song, name);
@@ -274,7 +278,7 @@ public final class JoiStage extends FrameLayout {
         text(credits, first(by, name));
         String credit = first(by, name).trim();
         text(monogram, credit.isEmpty() ? "♪" : credit.substring(0, credit.offsetByCodePoints(0,1)).toUpperCase(java.util.Locale.ROOT));
-        text(title, first(item.album, name));
+        text(title, first(design.string("title"), first(item.album, name)));
         boolean playlist = item.artworkPage != null && !item.artworkPage.startsWith("MPRE");
         String kind = video.isLive ? "Live" : playlist ? "Playlist" : !TextUtils.isEmpty(item.album)
                 || item.artworkPage != null ? "Album" : "Song";
@@ -348,17 +352,24 @@ public final class JoiStage extends FrameLayout {
 
     public void colour(int sample) {
         Context c = getContext();
-        palette = new Joi.Palette(c, sample, card);
+        sampleColor = sample;
+        palette = new Joi.Palette(c, sample, card, design);
         for (TextView label : new TextView[]{song, credits, title, library}) label.setTextColor(palette.ink);
         for (TextView label : new TextView[]{artist, info}) label.setTextColor(palette.detail);
         for (TextView label : tags) {
             label.setTextColor(palette.ink);
             label.setBackground(palette.pill(c, false));
         }
+        title.setVisibility(design.showTitle(c,strip.getVisibility()==GONE) ? VISIBLE : GONE);
+        title.setTextSize(19+design.range("size",-6,21));
+        title.setTextColor(design.color(0,palette.ink));
+        design.type(title,0);
+        design.type(song,1);
+        design.type(artist,2);
         monogram.setTextColor(palette.base);
         monogram.setBackground(palette.pill(c, true));
         music.setTextColor(palette.base);
-        music.setBackground(palette.pill(c, true));
+        ((JoiRail)source).select(music, palette.ink);
         source.setBackground(palette.pill(c, false));
         mini.setBackground(palette.pill(c, false));
         for (JoiButton b : new JoiButton[]{miniPlay, next}) b.tint(palette.ink);
@@ -450,8 +461,9 @@ public final class JoiStage extends FrameLayout {
             at(chips,edge,y,span,dp(20));
         }
         if (title.getVisibility() == VISIBLE) {
-            y -= dp(32);
-            at(title,edge,y,span,dp(27));
+            int titleHeight=Math.min(Math.max(dp(27),title.getLineHeight()+dp(2)),Math.max(dp(27),y-topInset));
+            y -= titleHeight+dp(5);
+            at(title,edge,y,span,titleHeight);
         }
         int band = Math.min(dp(102), Math.min(room/8, Math.max(1,(y-topInset)/3)));
         at(strip,edge,y-band-dp(9),Math.round(span*fraction),band);

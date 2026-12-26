@@ -97,8 +97,8 @@ public final class ListSelection<T> extends RecyclerView.ItemDecoration {
         mCount = new TextView(context);
         mCount.setTextColor(onSurface);
         mCount.setTextSize(15);
-        mCount.setSingleLine(true);
-        androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(mCount, 11, 15, 1,
+        mCount.setMaxLines(1); // setSingleLine would switch the shrinking below off
+        androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(mCount, 9, 15, 1,
                 android.util.TypedValue.COMPLEX_UNIT_SP); // "17 selected" fits beside three buttons
         mCount.setEllipsize(android.text.TextUtils.TruncateAt.END);
         mCount.setTypeface(AppFont.medium(context));
@@ -258,7 +258,7 @@ public final class ListSelection<T> extends RecyclerView.ItemDecoration {
             boolean picked = mPicked.contains(item);
             float cx = child.getLeft() + child.getTranslationX() + inset + radius;
             float cy = child.getTop() + child.getTranslationY() + inset + radius;
-            mFill.setColor(picked ? Color.WHITE : 0x66000000);
+            mFill.setColor(picked ? Color.WHITE : Glass.solidOnDark(0x66000000));
             canvas.drawCircle(cx, cy, radius, mFill);
             canvas.drawCircle(cx, cy, radius, mRing);
             if (picked) {

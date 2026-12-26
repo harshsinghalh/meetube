@@ -167,19 +167,17 @@ public final class MeeTuneOffline {
             try {
                 MediaItemFormatInfo info = YouTubeMediaItemService.instance().getFormatInfo(song.videoId);
                 if (info == null || info.isUnplayable()) continue;
-                DownloadOption option = quality == DownloadPicker.AUDIO_LOW ? DownloadOptions.lowAudio(info.getAdaptiveFormats()) : null;
-                if (option == null) {
-                    option = AutoDownload.pick(DownloadOptions.build(info.getAdaptiveFormats(), info.getUrlFormats()), AutoDownload.AUDIO);
-                }
-                if (option == null || !option.isAudioOnly()) continue;
+                DownloadOption option = DownloadOptions.song(info.getAdaptiveFormats(), quality == DownloadPicker.AUDIO_LOW);
+                if (option == null) continue;
                 long optionBytes = Math.max(0, option.totalBytes);
                 if (limit > 0 && bytes + optionBytes > limit) {
                     limited = true; // the limit is reached: stop, never delete to make room
                     break;
                 }
                 String title = song.title != null ? song.title : info.getTitle();
+                String by = MeeTune.video(song).author;
                 DownloadItem item = DownloadItem.create(song.videoId, title != null ? title : song.videoId,
-                        song.subtitle != null ? song.subtitle : info.getAuthor(),
+                        by != null ? by : info.getAuthor(),
                         song.art != null && song.art.startsWith("http") ? song.art
                                 : "https://i.ytimg.com/vi/" + song.videoId + "/hqdefault.jpg", option);
                 item.song = true;

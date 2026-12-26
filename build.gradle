@@ -54,8 +54,8 @@ allprojects {
         // relocation artifacts that redirect to kotlin-stdlib on modern Kotlin releases.
         resolutionStrategy.force 'org.jetbrains.kotlin:kotlin-stdlib-jdk8:' + kotlinVersion
         resolutionStrategy.force 'org.jetbrains.kotlin:kotlin-stdlib-jdk7:' + kotlinVersion
-        resolutionStrategy.force 'org.jetbrains.kotlin:kotlin-stdlib:' + kotlinVersion
-        resolutionStrategy.force 'org.jetbrains.kotlinx:kotlinx-coroutines-android:' + kotlinxVersion
+        resolutionStrategy.force 'org.jetbrains.kotlin:kotlin-stdlib:' + (project.hasProperty("embeddedAether") && project.name == "mobile" ? "2.4.20" : kotlinVersion)
+        resolutionStrategy.force 'org.jetbrains.kotlinx:kotlinx-coroutines-android:' + (project.hasProperty("embeddedAether") && project.name == "mobile" ? "1.11.0" : kotlinxVersion)
         // NEWTUBE(toolchain): the androidx.core/core-ktx/annotation downgrade-forces (old-device
         // pins) are gone - media3 1.10.x declares newer versions than the pins and forcing them
         // DOWN would risk runtime NoSuchMethodError inside media3. Plain max-version resolution

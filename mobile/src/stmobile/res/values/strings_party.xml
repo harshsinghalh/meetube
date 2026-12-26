@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MEETUBE(party): watching and listening together (ui/party). -->
+<resources>
+    <string name="party_title">Party</string>
+    <string name="party_about">Watch videos and listen to songs with friends, all in step. Start a party and share its link, or join with a code.</string>
+    <string name="party_invited">A friend invited you. Join and your phone plays what they play.</string>
+    <string name="party_host_text">Whatever you play, pause or skip to, your friends\' phones do too.</string>
+    <string name="party_guest_text">The host picks what plays. Play something else and you stay in: Catch up brings you back.</string>
+    <string name="party_start">Start a party</string>
+    <string name="party_join">Join</string>
+    <string name="party_name_hint">Your name</string>
+    <string name="party_need_name">Add your name, so your friends know it is you</string>
+    <string name="party_guest">Guest</string>
+    <!-- The host in the list of names: "Asha · Host" -->
+    <string name="party_host_name">%1$s · Host</string>
+    <string name="party_code_hint">Code or link</string>
+    <string name="party_bad_code">That is not a party code. It has six letters and numbers.</string>
+    <string name="party_share">Share link</string>
+    <string name="party_share_text">Watch and listen with me on MeeTube: %1$s</string>
+    <string name="party_end">End party</string>
+    <string name="party_leave">Leave party</string>
+    <string name="party_connecting">Connecting…</string>
+    <string name="party_host_away">The host is away</string>
+    <plurals name="party_people">
+        <item quantity="one">%d person here</item>
+        <item quantity="other">%d people here</item>
+    </plurals>
+    <string name="party_failed">Can\'t reach the party server. Check your connection or try another network</string>
+    <string name="party_busy">The party server is busy. Try again in a minute</string>
+    <string name="party_none">There is no party with that code</string>
+    <string name="party_full">That party is full</string>
+    <string name="party_over">The party is over</string>
+    <string name="party_add">Add to party</string>
+    <string name="party_added">Added to the party</string>
+    <string name="party_added_before">It\'s on the party\'s list already</string>
+    <string name="party_list_full">The party\'s list is full</string>
+    <string name="party_host_chooses">Only the host chooses what plays next</string>
+    <string name="party_up_next">Up next</string>
+    <string name="party_friends_add">Friends can add</string>
+    <string name="party_list_empty">Nothing yet. Pick Add to party in any video\'s or song\'s menu</string>
+    <string name="party_list_empty_host">Nothing yet. The host chooses what plays next</string>
+    <string name="party_by">Added by %s</string>
+    <string name="party_remove">Remove from the party\'s list</string>
+    <string name="party_away">You\'re still in the party, watching something else</string>
+    <string name="party_catch_up">Catch up</string>
+    <string name="party_rejoin">Rejoin party %s</string>
+    <string name="party_you_host">The host left, so the party goes on with you as host</string>
+    <string name="party_not_host">You\'re back. A friend hosts the party now</string>
+    <!-- The animated guide, a sentence or two for each scene. -->
+    <string name="party_guide">How Party works</string>
+    <string name="party_guide_start">Start a party. You\'re the host, so your phone leads.</string>
+    <string name="party_guide_share">Share the link or the six-letter code. Friends open it, tap Join, and they\'re in.</string>
+    <string name="party_guide_in_step">Play, pause or skip. Everyone\'s phone does the same at the same moment.</string>
+    <string name="party_guide_up_next">Friends pick what plays next with Add to party in any video\'s or song\'s menu. Want to choose alone? Turn off Friends can add.</string>
+    <string name="party_guide_handover">If the host leaves without ending the party, a friend becomes the host after a moment and the party goes on.</string>
+    <string name="party_guide_next">Next</string>
+    <string name="party_guide_done">Got it</string>
+    <string name="party_elsewhere">The party went on from another screen</string>
+    <string name="party_only_here">Friends can\'t hear this one. It is only on your phone</string>
+    <string name="party_outline">Party outline</string>
+    <string name="party_outline_rainbow">Rainbow</string>
+    <string name="party_outline_rainbow_desc">Google\'s four colors go round the time pill and the logo during a party</string>
+    <string name="party_outline_accent">Accent color</string>
+    <string name="party_outline_accent_desc">The app\'s own accent</string>
+    <string name="party_outline_custom">Your own color</string>
+    <string name="party_outline_custom_desc">Pick any color you like</string>
+    <string name="party_search_words">together friends watch listen sync group jam host code</string>
+    <!-- Meedot, the character of the party's page, is a name: not translated. -->
+    <string name="party_meedot">Meedot. Tap to make Meedot hop</string>
+    <string name="party_says_hi">Hi, I\'m Meedot</string>
+    <string name="party_says_invited">Your friend is waiting</string>
+    <string name="party_says_alone">Now invite your friends</string>
+    <string name="party_says_together">All in step</string>
+    <string name="party_says_connecting">One moment…</string>
+    <string name="party_says_name">What\'s your name?</string>
+    <string name="party_says_oops">That didn\'t work</string>
+    <style name="ShapeAppearance.PartyChoice" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">8dp</item>
+    </style>
+    <dimen name="party_stage">208dp</dimen>
+</resources>

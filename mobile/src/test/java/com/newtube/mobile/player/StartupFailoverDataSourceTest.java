@@ -62,12 +62,16 @@ public class StartupFailoverDataSourceTest {
 
     private final AtomicLong mClock = new AtomicLong(1_000);
     private final List<Long> mScheduledDelays = new CopyOnWriteArrayList<>();
-    /** Real scheduler, 100x faster than requested, recording the requested leg budgets. */
+    // Only the hanging fake needs an accelerated deadline. Accelerating a synthetic HTTP
+    // response too lets an unrelated JVM pause turn the expected 403 into a timeout.
+    private boolean accelerateDeadline;
     private final ScheduledThreadPoolExecutor mScheduler = new ScheduledThreadPoolExecutor(1) {
         @Override
         public ScheduledFuture<?> schedule(Runnable command, long delay, TimeUnit unit) {
             mScheduledDelays.add(unit.toMillis(delay));
-            return super.schedule(command, unit.toMillis(delay) / 100, TimeUnit.MILLISECONDS);
+            return accelerateDeadline
+                    ? super.schedule(command, unit.toMillis(delay) / 100, TimeUnit.MILLISECONDS)
+                    : super.schedule(command, delay, unit);
         }
     };
 
@@ -416,6 +420,7 @@ public class StartupFailoverDataSourceTest {
 
     private StartupFailoverDataSource newSource(FakeTransports transports,
             RecordingCallbacks callbacks, boolean normalTransport) {
+        accelerateDeadline = transports.fallbackBehavior == Behavior.HANG_UNTIL_ABORTED;
         return new StartupFailoverDataSource(transports, callbacks, mScheduler, mClock::get, LONG_MS,
                 normalTransport);
     }

@@ -63,16 +63,16 @@ public final class MeeTuneBitPerfect {
         Context app = context.getApplicationContext();
         return new ForwardingAudioSink(sink) {
             @Override
-            public void configure(Format inputFormat, int specifiedBufferSize, @Nullable int[] outputChannels)
+            public void configure(AudioSink.AudioSinkConfig config)
                     throws ConfigurationException {
                 if (supported()) {
                     try {
-                        request(app, inputFormat);
+                        request(app, config.format);
                     } catch (RuntimeException e) { // never let this stop a song playing
                         Log.w(TAG, "request failed: " + e);
                     }
                 }
-                super.configure(inputFormat, specifiedBufferSize, outputChannels);
+                super.configure(config);
             }
         };
     }

@@ -16,7 +16,7 @@ def install(code, change):
     settings = ui / "settings/SettingsRootScreen.kt"
     change(settings,'    val context = LocalContext.current\n',
            '    val context = LocalContext.current\n    val openStudio = com.euthopiar.LocalStudio.current\n')
-    change(settings,'                item(key = "row_playback") {','''                item(key = "myott_customizations") {
+    change(settings,'                item(key = "account_row") {','''                item(key = "myott_customizations") {
                     SettingsHairlineRow(
                         title = "Customize My OTT",
                         subtitle = "Themes, effects, player buttons, timeline and lighting",
@@ -24,7 +24,7 @@ def install(code, change):
                         onClick = { openStudio("Appearance") }
                     )
                 }
-                item(key = "row_playback") {''')
+                item(key = "account_row") {''')
     change(settings,'title = "My OTT",','title = "Local videos and updates",')
     change(settings,'subtitle = "Side lighting, Sakuga, local videos & companion updates"',
            'subtitle = "Local library, player handoffs and update checks"')
@@ -49,6 +49,27 @@ def install(code, change):
     change(nav,'    val selectedGlass by preferencesRepository','''    val isAmoledMode = studio.on("black") || (studio.choice("palette") == 0 && savedAmoled)
     val isUiBlurEnabled = studio.on("blur") && savedBlur
     val selectedGlass by preferencesRepository''')
+    # Animated navigation already redraws its source. A forced texture capture on
+    # every transition frame doubles the work. Keep the start and settled samples.
+    between(nav,'                val visibleEntries by navController.visibleEntries.collectAsState()',
+            '                val isLiquidStyleActive =',change,
+            lambda _: """                val isHomeActiveRoute = currentRoute == NavTab.HOME.route
+                val captureNavHostLiquid = captureLiquidBackdrop && !isFullscreen && !isHomeActiveRoute
+                val transitioning = visibleEntries.size > 1
+                LaunchedEffect(currentRoute, transitioning, captureLiquidBackdrop, isAnyFullscreenVisible, studio) {
+                    if (!captureLiquidBackdrop || isAnyFullscreenVisible) return@LaunchedEffect
+                    liquidBackdropController.forceRefresh()
+                    if (transitioning && !studio.on("adaptive")) {
+                        repeat(45) {
+                            withFrameNanos { }
+                            liquidBackdropController.forceRefresh()
+                        }
+                    } else if (!transitioning) {
+                        withFrameNanos { }
+                        liquidBackdropController.forceRefresh()
+                    }
+                }
+""")
     change(nav, "isVisible = navbarVisible.value && !isAnyFullscreenVisible",
            'isVisible = (studio.on("fixed") || navbarVisible.value) && !isAnyFullscreenVisible',2)
     change(nav, 'if (showBottomNav && navbarVisible.value)', 'if (showBottomNav && (studio.on("fixed") || navbarVisible.value))')

@@ -270,7 +270,9 @@ public class MobileBrowseActivity extends MobileActivity
     private void onAccountSwitched() {
         updateAccountRow();
         // MEETUBE(issue #678): the old account's channels and RSS Shorts, and any still on their way
-        com.liskovsoft.sharedutils.rx.RxHelper.disposeActions(mSubsChannelsAction, mRssShortsAction);
+        com.liskovsoft.sharedutils.rx.RxHelper.disposeActions(mSubsChannelsAction, mRssShortsAction, mPostsAction);
+        mPosts = new ArrayList<>();
+        mPostsAt = -POSTS_EVERY_MS;
         mRssShorts = null;
         mRssShortsAt = -10 * 60_000;
         mSeenOnRefresh.clear();
@@ -312,6 +314,12 @@ public class MobileBrowseActivity extends MobileActivity
     /** MEETUBE(subs shorts): the subscribed channels' latest Shorts, from RSS; see loadRssShorts. */
     @Nullable private List<Video> mRssShorts;
     private long mRssShortsAt = -10 * 60_000;
+    /** Issue #662: the channels' latest community posts as cards, newest first; see loadPosts. */
+    private List<Video> mPosts = new ArrayList<>();
+    private long mPostsAt = -POSTS_EVERY_MS;
+    private static final long POSTS_EVERY_MS = 15 * 60_000;
+    private boolean mPostsShown;
+    @Nullable private io.reactivex.rxjava3.disposables.Disposable mPostsAction;
     /**
      * MEETUBE(subs shorts): the tiles and rows already shown, by video id. Every page load rebuilds
      * the list, and fresh copies made the adapter rebind (and fade in) every visible tile.
@@ -420,6 +428,7 @@ public class MobileBrowseActivity extends MobileActivity
      * below the stale items.
      */
     private boolean mAwaitingFreshContent;
+    private static final long SUBS_STALE_MS = 30 * 60 * 1_000;
     /**
      * MEETUBE(issue #418): each tab's scroll spot, saved as it is left. Coming back while its cards
      * are still the cached ones (the 5 min a section is not refetched) puts the list back there.
@@ -473,15 +482,35 @@ public class MobileBrowseActivity extends MobileActivity
 
         mPresenter = BrowsePresenter.instance(this);
         mPresenter.setView(this);
-        mPresenter.onViewInitialized();
+        if (savedInstanceState == null && com.newtube.mobile.ui.common.LastSession.shouldResetPresenterOnStart(this)) {
+            mPresenter.resetCurrentSection();
+        }
+        mApplyingInitialSection = true;
+        try {
+            mPresenter.onViewInitialized();
+        } finally {
+            mApplyingInitialSection = false;
+        }
         // The presenter just reported every section; build the bar ONCE, now, so the first
         // measure already has its tabs (see rebuildNavigation).
         flushNavRebuild();
+        restoreLastSession(savedInstanceState);
 
         // NEWTUBE(downloads): keep the Downloads grid live (progress badges, finished files)
         // while it is the section on screen; see onDownloadsChanged.
         DownloadRegistry.instance(this).addListener(mDownloadsListener);
         handleOpenDownloads(getIntent());
+        int startTab = savedInstanceState == null ? getIntent().getIntExtra(EXTRA_NAV_TAB, 0) : 0; // not again on a recreate
+        if (startTab != 0 && mBottomNav.getMenu().findItem(startTab) != null) {
+            mBottomNav.post(() -> {
+                if (!isDestroyed() && mBottomNav.getMenu().findItem(startTab) != null) {
+                    mSuppressNavCallback = true;
+                    mBottomNav.setSelectedItemId(startTab);
+                    mSuppressNavCallback = false;
+                    onNavItemChosen(startTab);
+                }
+            });
+        }
 
         // NEWTUBE(update-flow): a known update puts a dot on the You tab and a row at the top of
         // its list; the first launch after an update says so (once the feed has had its moment).
@@ -493,7 +522,8 @@ public class MobileBrowseActivity extends MobileActivity
         // the media-playback notification never shows on a fresh install. Ask plainly on every
         // cold start until granted; the framework itself stops showing the dialog after two
         // denials, so no extra bookkeeping (and no custom rationale UI) is needed.
-        if (Build.VERSION.SDK_INT >= 33
+        // MEETUBE(setup): not right after the setup asked.
+        if (Build.VERSION.SDK_INT >= 33 && !com.newtube.mobile.ui.settings.MobileSetupActivity.askedNotifications()
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQUEST_POST_NOTIFICATIONS);
         }
@@ -690,6 +720,7 @@ public class MobileBrowseActivity extends MobileActivity
             // until it answers (issue #384: dropping them crashed with a channel picked).
             com.liskovsoft.sharedutils.rx.RxHelper.disposeActions(mSubsChannelsAction);
             mRssShortsAt = -10 * 60_000; // the channels' answer asks RSS again for new Shorts
+            mPostsAt = -POSTS_EVERY_MS;
             mShortTiles.clear();
             mShortRows.clear();
             loadSubsChannels();
@@ -704,6 +735,7 @@ public class MobileBrowseActivity extends MobileActivity
             return;
         }
         if (mSubsChannel != null) {
+            mStripPages.clear();
             loadSubsChannel(mSubsChannel);
             return;
         }
@@ -987,6 +1019,7 @@ public class MobileBrowseActivity extends MobileActivity
             return;
         }
         mMiniClosing = true;
+        com.newtube.mobile.ui.common.LastSession.clearVideo(this);
         if (MiniPlayerBridge.isActive()) {
             mMiniVolumeBeforeClose = MiniPlayerBridge.getVolume();
             MiniPlayerBridge.setVolume(0f); // released with the session right after
@@ -1490,6 +1523,11 @@ public class MobileBrowseActivity extends MobileActivity
             }
         };
         mAdapter.showAvatars(); // MEETUBE(card avatars, issue #6)
+        // Issue #662: a post's likes and comments open on its channel's posts page, at that post
+        java.util.function.Consumer<com.liskovsoft.mediaserviceinterfaces.data.CommunityPost> openPost = post ->
+                com.newtube.mobile.ui.channel.MobileChannelPostsActivity.open(this, post.authorChannelId, post.author, post.id);
+        mAdapter.setPosts(new com.newtube.mobile.ui.channel.CommunityPostAdapter(
+                run -> com.newtube.mobile.ui.channel.MobileChannelPostsActivity.openLink(this, run), openPost, openPost));
         mStrip = new FeedStrip(this::onStripPicked, findViewById(R.id.mobile_blur_target));
         mStrip.setOnAllLongPressed(() -> {
             if (mSubsChannels != null && !mSubsChannels.isEmpty()) {
@@ -1533,8 +1571,15 @@ public class MobileBrowseActivity extends MobileActivity
         });
 
         mContentGrid.setLayoutManager(mLayoutManager);
+        mContentGrid.addItemDecoration(new RecyclerView.ItemDecoration() {
+            @Override
+            public void onDrawOver(@NonNull android.graphics.Canvas canvas, @NonNull RecyclerView grid, @NonNull RecyclerView.State state) {
+                drawCardVeil(canvas, grid);
+            }
+        });
         mSegment = new ShortsSegment(filter -> {
             if (mSubsChannel != null && mHomeChip == null) {
+                beginStripSwap();
                 loadSubsChannel(mSubsChannel); // a strip channel's Shorts come from its Shorts tab, the rest from uploads
                 return;
             }
@@ -1584,7 +1629,8 @@ public class MobileBrowseActivity extends MobileActivity
         // Next cards' thumbnails decoded before they scroll in (no grey card + fade on a fling).
         com.newtube.mobile.ui.common.FeedThumbnailPreloader.attach(mContentGrid, position -> {
             int card = mRowsShown ? -1 : position - stripRows();
-            return card >= 0 && card < mAdapter.getItemCount() ? mAdapter.getCurrentList().get(card) : null;
+            Video next = card >= 0 && card < mAdapter.getItemCount() ? mAdapter.getCurrentList().get(card) : null;
+            return next == null || next.communityPost != null ? null : next;
         }, true);
         mContentGrid.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
@@ -2171,8 +2217,17 @@ public class MobileBrowseActivity extends MobileActivity
         // back to the tab you were on (onResume).
         boolean shorts = itemId == toMenuItemId(MediaGroup.TYPE_SHORTS);
         mShortsLaunchPending = shorts;
+        if (shorts && mCurrentSectionId != MediaGroup.TYPE_SHORTS) {
+            holdPage();
+        }
         if (!shorts) {
+            if (itemId != mHeldTab || mAway == 0f) {
+                dropPage(false); // another tab than the one pictured, or no short came
+            }
             mLastNonShortsNavItem = itemId;
+            if (!mApplyingInitialSection) {
+                com.newtube.mobile.ui.common.LastSession.saveMeeTubeTab(this, itemId, itemId == YOU_ITEM_ID);
+            }
             holdNav(false); // You never passes through showShortsTab
         }
         if (itemId == YOU_ITEM_ID) {
@@ -2269,6 +2324,9 @@ public class MobileBrowseActivity extends MobileActivity
     private void launchShort(Video video) {
         mShortsLaunchPending = false;
         mShortsLaunchPages = 0;
+        findViewById(R.id.mobile_blur_target).removeCallbacks(mDropHeldLate);
+        findViewById(R.id.mobile_blur_target).removeCallbacks(mSpinHeld);
+        com.newtube.mobile.ui.playback.MobilePlaybackActivity.preloadShort(this, video);
         // The player covers the tab now (its window is translucent, so this one keeps
         // drawing): a spinner left turning here redrew this window ~100 times a second
         // under every short, GPU time taken from the player's own swipes.
@@ -2314,63 +2372,136 @@ public class MobileBrowseActivity extends MobileActivity
     @Nullable
     private static java.lang.ref.WeakReference<MobileBrowseActivity> sUnderShorts;
 
-    /** MEETUBE(shorts veil): a short is opening over this page, which blurs and fades away under it. */
+    /** MEETUBE(shorts veil): a short took over a player already up, so no move brought it: just fade. */
     public static void shortsOpening() {
-        MobileBrowseActivity browse = sUnderShorts != null ? sUnderShorts.get() : null;
-        if (browse != null && !browse.isFinishing() && !browse.isDestroyed()) {
-            browse.veil(true);
+        MobileBrowseActivity browse = underShorts();
+        if (browse == null || browse.mAway > 0f) {
+            return;
+        }
+        browse.mVeil = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        browse.mVeil.setDuration(380);
+        browse.mVeil.addUpdateListener(a -> browse.pose((float) a.getAnimatedValue()));
+        browse.mVeil.start();
+    }
+
+    /**
+     * MEETUBE(shorts veil): the page beneath as the player moves a short over it, frame by frame:
+     * 0 in its place, 1 gone, shrunk up and away from the short that rises.
+     */
+    public static void poseUnderShort(float away) {
+        MobileBrowseActivity browse = underShorts();
+        if (browse != null) {
+            if (browse.mVeil != null) {
+                browse.mVeil.cancel();
+            }
+            browse.pose(away);
         }
     }
 
-    private android.animation.ValueAnimator mVeil;
-    /** 0: the page as it is; 1: blurred, shrunk a touch and faded out under a short. */
-    private float mVeiled;
+    @Nullable
+    private static MobileBrowseActivity underShorts() {
+        MobileBrowseActivity browse = sUnderShorts != null ? sUnderShorts.get() : null;
+        return browse == null || browse.isFinishing() || browse.isDestroyed() ? null : browse;
+    }
 
-    /** The page under a short: away, it blurs and fades out; back, it pops in sharp. The bars stay. */
-    private void veil(boolean away) {
-        View page = findViewById(R.id.mobile_blur_target);
-        float to = away ? 1f : 0f;
-        if (mVeil != null) {
-            mVeil.cancel();
-        }
-        if (page == null || mVeiled == to) {
+    @Nullable
+    private android.animation.ValueAnimator mVeil;
+    private float mAway;
+    private static final int[] BARS_OVER_PAGE = {R.id.mobile_you_top_fade, R.id.mobile_top_frost,
+            R.id.mobile_top_glass, R.id.mobile_chip_row, R.id.mobile_chip_track};
+
+    /**
+     * MEETUBE(shorts slide): a picture of the tab the Shorts tab was tapped on, over the emptied page
+     * until the short has risen, and again as it sinks: the tab came back card by card under it.
+     */
+    @Nullable
+    private ImageView mHeldPage;
+    private int mHeldTab;
+    private final Runnable mDropHeldLate = () -> dropPage(true);
+    private final Runnable mSpinHeld = () -> findViewById(R.id.mobile_shorts_loading).setTransitionAlpha(1f);
+
+    private void holdPage() {
+        dropPage(false);
+        com.newtube.mobile.ui.common.GlassSource page = findViewById(R.id.mobile_blur_target);
+        if (com.newtube.mobile.ui.common.NavLens.lowEnd(this) || page.getWidth() == 0) {
             return;
         }
-        page.setVisibility(View.VISIBLE);
-        float blur = 28 * getResources().getDisplayMetrics().density;
-        android.animation.ValueAnimator veil = android.animation.ValueAnimator.ofFloat(mVeiled, to);
-        veil.setDuration(away ? 380 : 340);
-        veil.setInterpolator(android.view.animation.AnimationUtils.loadInterpolator(this,
-                R.interpolator.meetube_emphasized_decelerate));
-        veil.addUpdateListener(a -> {
-            mVeiled = (float) a.getAnimatedValue();
-            float scale = 1f - 0.08f * mVeiled;
-            page.setScaleX(scale);
-            page.setScaleY(scale);
-            page.setAlpha(1f - mVeiled * mVeiled); // sharpens as it fades in
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                float r = blur * mVeiled;
-                page.setRenderEffect(r < 1f ? null
-                        : android.graphics.RenderEffect.createBlurEffect(r, r, android.graphics.Shader.TileMode.CLAMP));
-            }
-        });
-        veil.addListener(new android.animation.AnimatorListenerAdapter() {
-            private boolean mCancelled;
+        View[] bars = new View[BARS_OVER_PAGE.length];
+        for (int i = 0; i < bars.length; i++) {
+            bars[i] = findViewById(BARS_OVER_PAGE[i]);
+        }
+        android.graphics.Bitmap picture = page.picture(bars);
+        if (picture == null) {
+            return;
+        }
+        mHeldPage = new ImageView(this);
+        mHeldPage.setImageBitmap(picture);
+        mHeldTab = mLastNonShortsNavItem;
+        page.addView(mHeldPage, page.indexOfChild(findViewById(R.id.mobile_shorts_loading)),
+                new ViewGroup.LayoutParams(picture.getWidth(), picture.getHeight()));
+        mHeldPage.layout(0, 0, picture.getWidth(), picture.getHeight()); // on screen in the very next frame
+        showUnderPicture(0f);
+        page.postDelayed(mSpinHeld, 700); // a slow feed: show that it loads
+        page.postDelayed(mDropHeldLate, 5000); // it never came: whatever the tab has to say
+    }
 
-            @Override
-            public void onAnimationCancel(android.animation.Animator animation) {
-                mCancelled = true;
-            }
+    private void dropPage(boolean fade) {
+        View held = mHeldPage;
+        if (held == null) {
+            return;
+        }
+        mHeldPage = null;
+        ViewGroup page = findViewById(R.id.mobile_blur_target);
+        page.removeCallbacks(mDropHeldLate);
+        page.removeCallbacks(mSpinHeld);
+        showUnderPicture(1f);
+        if (fade) {
+            held.animate().alpha(0f).setDuration(160).withEndAction(() -> page.removeView(held)).start();
+        } else {
+            page.removeView(held);
+        }
+    }
 
-            @Override
-            public void onAnimationEnd(android.animation.Animator animation) {
-                if (!mCancelled && mVeiled == 1f) {
-                    page.setVisibility(View.INVISIBLE); // nothing to redraw under the short
-                }
+    /** The real page and its bars, seen or not; a background effect goes on behind the picture. */
+    @androidx.annotation.RequiresApi(29)
+    private void showUnderPicture(float alpha) {
+        ViewGroup page = findViewById(R.id.mobile_blur_target);
+        for (int i = 0; i < page.getChildCount(); i++) {
+            View child = page.getChildAt(i);
+            if (child != mHeldPage && child.getId() != R.id.mobile_home_effect) {
+                child.setTransitionAlpha(alpha);
             }
-        });
-        mVeil = veil;
-        veil.start();
+        }
+        for (int id : BARS_OVER_PAGE) {
+            findViewById(id).setTransitionAlpha(alpha);
+        }
+    }
+
+    private void pose(float away) {
+        View page = findViewById(R.id.mobile_blur_target);
+        if (page == null || away == mAway) {
+            return;
+        }
+        mAway = away;
+        float scale = 1f - 0.6f * away;
+        page.setPivotX(page.getWidth() / 2f);
+        page.setPivotY(-0.55f * page.getHeight()); // a point above the screen: it shrinks up and away
+        page.setScaleX(scale);
+        page.setScaleY(scale);
+        page.setAlpha(Math.max(0f, Math.min(1f, (0.85f - away) * 3f)));
+        page.setVisibility(away >= 0.85f ? View.INVISIBLE : View.VISIBLE); // nothing to redraw under the short
+        page.forceHasOverlappingRendering(away == 0f || mHeldPage == null); // the picture fades without a layer
+        if (mHeldPage == null && android.os.Build.VERSION.SDK_INT >= 29) { // else they are in the picture
+            for (int id : BARS_OVER_PAGE) {
+                findViewById(id).setTransitionAlpha(Math.max(0f, 1f - away * 2f));
+            }
+        }
+        if (mMiniPlayerBar != null && android.os.Build.VERSION.SDK_INT >= 29) {
+            mMiniPlayerBar.setTransitionAlpha(Math.max(0f, 1f - away * 2f)); // a docked card goes with the page
+        }
+        if (away == 0f) {
+            dropPage(true); // back in place: the real page takes over
+        }
     }
 
     /**
@@ -2381,8 +2512,8 @@ public class MobileBrowseActivity extends MobileActivity
      */
     public static void shortsClosing(Runnable slide) {
         sShortsClosed = true;
-        MobileBrowseActivity browse = sUnderShorts != null ? sUnderShorts.get() : null;
-        if (browse == null || browse.isFinishing() || browse.isDestroyed()) {
+        MobileBrowseActivity browse = underShorts();
+        if (browse == null) {
             slide.run();
             return;
         }
@@ -2395,7 +2526,6 @@ public class MobileBrowseActivity extends MobileActivity
         Runnable once = () -> {
             if (done[0]) return;
             done[0] = true;
-            browse.veil(false); // the page pops back in as the short leaves
             slide.run();
         };
         android.view.ViewTreeObserver.OnDrawListener drawn = new android.view.ViewTreeObserver.OnDrawListener() {
@@ -2596,7 +2726,7 @@ public class MobileBrowseActivity extends MobileActivity
 
     /** MEETUBE(you page): a quick springy pop of the touched text, nothing else. */
     private void popText(View text) {
-        text.setPivotX(0f); // grows from its start, so it stays lined up with the avatar
+        text.setPivotX(text.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? text.getWidth() : 0f); // grows from its start, so it stays lined up with the avatar
         text.setPivotY(text.getHeight() / 2f);
         text.animate().cancel();
         text.animate().scaleX(1.12f).scaleY(1.12f).setDuration(110)
@@ -2607,11 +2737,26 @@ public class MobileBrowseActivity extends MobileActivity
         com.newtube.mobile.ui.common.Haptics.tick(text);
     }
 
+    private static final long RECENT_HISTORY_REMOVAL_MS = 15_000L;
+    private final Map<String, Long> mRecentlyRemovedHistory = new java.util.HashMap<>();
+
+    private void stripRecentlyRemovedHistory(@Nullable List<Video> videos) {
+        if (videos == null || videos.isEmpty() || mRecentlyRemovedHistory.isEmpty()) {
+            return;
+        }
+        long now = android.os.SystemClock.elapsedRealtime();
+        mRecentlyRemovedHistory.entrySet().removeIf(e -> now - e.getValue() > RECENT_HISTORY_REMOVAL_MS);
+        if (!mRecentlyRemovedHistory.isEmpty()) {
+            videos.removeIf(v -> v != null && v.videoId != null && mRecentlyRemovedHistory.containsKey(v.videoId));
+        }
+    }
+
     /** MEETUBE(you page): History's videos for its row - the last ones seen at once, then fresh ones. */
     private void loadYouHistory() {
         BrowseSection history = null;
         for (BrowseSection section : mSections) {
-            if (section.getId() == MediaGroup.TYPE_HISTORY && section.isEnabled()) {
+            if (section.getId() == MediaGroup.TYPE_HISTORY && section.isEnabled()
+                    && NavTabs.isShownInYou(this, MediaGroup.TYPE_HISTORY)) {
                 history = section;
             }
         }
@@ -2635,6 +2780,10 @@ public class MobileBrowseActivity extends MobileActivity
             return;
         }
         List<Video> cached = FeedCache.getOrRestore(MediaGroup.TYPE_HISTORY); // last session's, at once
+        if (cached != null) {
+            cached = new ArrayList<>(cached);
+            stripRecentlyRemovedHistory(cached);
+        }
         if (cached != null || mYouHistoryAdapter.getItemCount() == 0) {
             showYouHistory(cached);
         }
@@ -2667,6 +2816,7 @@ public class MobileBrowseActivity extends MobileActivity
                     return videos;
                 }),
                 videos -> runOnUiThread(() -> {
+                    stripRecentlyRemovedHistory(videos);
                     if (!videos.isEmpty()) {
                         FeedCache.put(MediaGroup.TYPE_HISTORY, videos); // the next visit and launch show these first
                     }
@@ -2680,18 +2830,28 @@ public class MobileBrowseActivity extends MobileActivity
      * once. It stayed until another tab, and came back from the cache on the next visit.
      */
     private void dropFromYouHistory(@Nullable List<Video> removed) {
-        if (removed == null || removed.isEmpty() || mYouHistoryAdapter == null) {
+        if (removed == null || removed.isEmpty()) {
             return;
         }
+        long now = android.os.SystemClock.elapsedRealtime();
+        // Not interested on Home or a playlist's removal ends up here too, and those stay in History.
+        boolean fromHistory = mYouShowing || mCurrentSectionId == MediaGroup.TYPE_HISTORY;
         java.util.Set<String> ids = new java.util.HashSet<>();
         for (Video video : removed) {
             if (video != null && video.videoId != null) {
                 ids.add(video.videoId);
+                if (fromHistory) mRecentlyRemovedHistory.put(video.videoId, now);
             }
         }
-        List<Video> shown = new ArrayList<>(mYouHistoryAdapter.getCurrentList());
-        if (shown.removeIf(video -> ids.contains(video.videoId))) {
-            showYouHistory(shown);
+        // Drop any in-flight history fetch started before this removal finished on YouTube.
+        if (fromHistory && !ids.isEmpty()) {
+            com.liskovsoft.sharedutils.rx.RxHelper.disposeActions(mYouHistoryAction);
+        }
+        if (mYouHistoryAdapter != null) {
+            List<Video> shown = new ArrayList<>(mYouHistoryAdapter.getCurrentList());
+            if (shown.removeIf(video -> ids.contains(video.videoId))) {
+                showYouHistory(shown);
+            }
         }
         List<Video> cached = FeedCache.get(MediaGroup.TYPE_HISTORY);
         if (cached != null && cached.removeIf(video -> ids.contains(video.videoId))) {
@@ -2913,6 +3073,7 @@ public class MobileBrowseActivity extends MobileActivity
         for (BrowseSection section : mSections) {
             if (!section.isEnabled()
                     || (navSections.contains(section) && !isAlwaysInLibrary(section.getId()))
+                    || !NavTabs.showLibraryPlaylist(this, String.valueOf(section.getId())) // MEETUBE(issue #706)
                     || section.getId() == MediaGroup.TYPE_SETTINGS
                     || section.getId() == MediaGroup.TYPE_SHORTS
                     || section.getId() == MediaGroup.TYPE_HOME
@@ -3024,6 +3185,7 @@ public class MobileBrowseActivity extends MobileActivity
         }
         for (BrowseSection section : mSections) {
             key.append('|').append(section.getId()).append(section.isEnabled()).append(section.getTitle())
+                    .append(NavTabs.showLibraryPlaylist(this, String.valueOf(section.getId())))
                     .append(section.getResId()).append(section.getIconUrl())
                     .append(System.identityHashCode(section.getData()));
             Video channel = pinnedChannel(section);
@@ -3134,6 +3296,7 @@ public class MobileBrowseActivity extends MobileActivity
         String title = getString(watchLater ? R.string.mobile_you_watch_later : R.string.mobile_you_liked_videos);
         int icon = watchLater ? R.drawable.ic_menu_watch_later : R.drawable.ic_watch_thumb_up_outline;
         View row = addYouRow(R.layout.item_mobile_you_tile, icon, title, () -> {
+            com.newtube.mobile.ui.common.LastSession.savePlaylist(this, playlistId, title);
             Video playlist = new Video();
             playlist.playlistId = playlistId;
             playlist.title = title;
@@ -3318,6 +3481,9 @@ public class MobileBrowseActivity extends MobileActivity
             openSettings();
             return;
         }
+        if (!mRestoringMeeTune && !mApplyingInitialSection) {
+            com.newtube.mobile.ui.common.LastSession.saveMeeTubeSection(this, sectionId);
+        }
 
         boolean switched = mCurrentSectionId != sectionId;
         if (switched) {
@@ -3399,7 +3565,10 @@ public class MobileBrowseActivity extends MobileActivity
             mSectionSwapPending = true;
             // The diff runs off the main thread: the old tab's cards drew one more frame under the
             // new tab's title (You -> History blinked Home). Hidden until the commit fades them in.
-            if (!mCurrentVideos.isEmpty()) {
+            if (mCurrentVideos.isEmpty() && mStripSwap) {
+                endStripSwap(); // no snapshot to swap to: the skeleton
+            }
+            if (!mCurrentVideos.isEmpty() && !mStripSwap) {
                 mContentGrid.setAlpha(0f);
             }
             mAdapter.submitList(segmented(mCurrentVideos), this::onSectionSwapCommitted);
@@ -3742,6 +3911,10 @@ public class MobileBrowseActivity extends MobileActivity
                 shown.add(video);
             }
         }
+        if (allSubs && filter == ShortsSegment.ALL && mPostsShown) {
+            return FeedPosts.mix(shown, mPosts, com.newtube.mobile.ui.common.NewUploads.dates(),
+                    com.liskovsoft.sharedutils.rx.RxHelper.isAnyActionRunning(mRssShortsAction));
+        }
         return shown;
     }
 
@@ -3864,6 +4037,39 @@ public class MobileBrowseActivity extends MobileActivity
                 error -> android.util.Log.w("MobileBrowse", "Subscriptions RSS Shorts: " + error));
     }
 
+    /**
+     * Issue #662: the latest community posts of the subscribed channels, if Settings has them on.
+     * ponytail: YouTube has no feed of them, so one request per channel, the first 100 as RSS.
+     */
+    private void loadPosts() {
+        mPostsShown = com.newtube.mobile.ui.common.HomeBar.subsPostsShown(this);
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (!mPostsShown || mSubsChannels == null || now - mPostsAt < POSTS_EVERY_MS
+                || com.liskovsoft.sharedutils.rx.RxHelper.isAnyActionRunning(mPostsAction)) {
+            return;
+        }
+        List<String> ids = new ArrayList<>();
+        for (Video channel : mSubsChannels) {
+            if (channel.channelId != null && ids.size() < 100) {
+                ids.add(channel.channelId);
+            }
+        }
+        if (ids.isEmpty()) {
+            return;
+        }
+        mPostsAt = now;
+        mPostsAction = com.liskovsoft.sharedutils.rx.RxHelper.execute(
+                com.liskovsoft.youtubeapi.service.YouTubeServiceManager.instance().getCommunityService()
+                        .getLatestPostsObserve(ids),
+                page -> runOnUiThread(() -> {
+                    mPosts = FeedPosts.cards(page.posts);
+                    if (isAllSubs() && !isDestroyed()) {
+                        submitGrid();
+                    }
+                }),
+                error -> android.util.Log.w("MobileBrowse", "Community posts: " + error));
+    }
+
     private static boolean isHomeChip(int sectionId) {
         for (int chip : HOME_CHIPS) {
             if (chip == sectionId) {
@@ -3959,6 +4165,12 @@ public class MobileBrowseActivity extends MobileActivity
         } else if (mCurrentSectionId == MediaGroup.TYPE_SUBSCRIPTIONS) {
             if (mSubsChannels == null) {
                 loadSubsChannels();
+            }
+            // Issue #708: hidden in Settings; a channel already picked keeps the row, to get back to All
+            if (mSubsChannel == null && !mPhoneSubs && !com.newtube.mobile.ui.common.HomeBar.subsStripShown(this)) {
+                mStrip.show(FeedStrip.MODE_NONE, null, 0);
+                updateChipRow();
+                return;
             }
             List<FeedStrip.Item> avatars = new ArrayList<>();
             List<Video> onPhone = isSignedIn() ? phoneChannels() : new ArrayList<>(); // signed out they are the page
@@ -4078,10 +4290,8 @@ public class MobileBrowseActivity extends MobileActivity
                         : com.liskovsoft.sharedutils.rx.RxHelper.fromCallable(PhoneSubs::getFeed),
                 group -> runOnUiThread(() -> onSubsChannelPage(mPhoneFeed, group)),
                 error -> runOnUiThread(() -> {
-                    if (mSubsChannel == mPhoneFeed) {
-                        setSkeletonVisible(false);
-                        android.util.Log.w("MobileBrowse", "Phone subscriptions: " + error);
-                    }
+                    onSubsChannelPage(mPhoneFeed, null);
+                    android.util.Log.w("MobileBrowse", "Phone subscriptions: " + error);
                 }));
     }
 
@@ -4100,6 +4310,7 @@ public class MobileBrowseActivity extends MobileActivity
             List<Video> channels = phoneChannels();
             if (!sameChannels(channels, mSubsChannels)) {
                 mRssShortsAt = 0;
+                mPostsAt = -POSTS_EVERY_MS;
                 setSubsChannels(channels);
             }
             return;
@@ -4162,12 +4373,15 @@ public class MobileBrowseActivity extends MobileActivity
             }
             com.newtube.mobile.ui.common.NewUploads.markSeen(this, ((Video) item.data).channelId);
             mStrip.select(item.id);
+            beginStripSwap();
             loadSubsChannel((Video) item.data);
         } else if (item.id == PHONE_FEED_ID && mSubsChannel != mPhoneFeed) {
+            beginStripSwap();
             loadPhoneFeed();
         } else {
             // "All": the all-channels feed again, from its snapshot while the presenter refreshes.
             clearSubsChannel();
+            beginStripSwap();
             updateStrip(); // the account's channels again after the phone's
             paintCachedSnapshot(MediaGroup.TYPE_SUBSCRIPTIONS, true);
             if (mPresenter != null) {
@@ -4275,6 +4489,7 @@ public class MobileBrowseActivity extends MobileActivity
             updateStrip();
             if (isAllSubs()) {
                 loadRssShorts();
+                loadPosts();
             }
         }
     }
@@ -4381,6 +4596,19 @@ public class MobileBrowseActivity extends MobileActivity
         }
         resetFilteredFeed(channel);
         Video target = channel;
+        String key = stripPageKey(channel);
+        MediaGroup known = mStripPages.get(key);
+        if (known != null && android.os.SystemClock.elapsedRealtime() - mStripPagesAt.get(key) < STRIP_PAGE_TTL_MS) {
+            onSubsChannelPage(target, known);
+            return;
+        }
+        com.liskovsoft.sharedutils.rx.OnResult<MediaGroup> onFirstPage = group -> runOnUiThread(() -> {
+            if (group != null && !group.isEmpty()) {
+                mStripPages.put(key, group);
+                mStripPagesAt.put(key, android.os.SystemClock.elapsedRealtime());
+            }
+            onSubsChannelPage(target, group);
+        });
         if (mHomeChip == null && mSegment != null && isSegmentSection() && mSegment.filter() == ShortsSegment.SHORTS) {
             // The uploads feed holds no Shorts: the channel's Shorts tab, found as its page finds it.
             com.liskovsoft.mediaserviceinterfaces.ContentService content =
@@ -4391,19 +4619,15 @@ public class MobileBrowseActivity extends MobileActivity
                         for (MediaGroup group : groups) {
                             if (group != null && com.newtube.mobile.ui.common.ShortsFilter.isShortsSection(group.getTitle(),
                                     getString(R.string.header_shorts), VideoGroup.from(group).getVideos())) {
-                                onSubsChannelPage(target, group);
+                                onFirstPage.onResult(group);
                                 return;
                             }
                         }
-                        if (mSubsChannel == target) {
-                            setSkeletonVisible(false);
-                        }
+                        onSubsChannelPage(target, null);
                     }),
                     error -> runOnUiThread(() -> {
-                        if (mSubsChannel == target) {
-                            setSkeletonVisible(false);
-                            android.util.Log.w("MobileBrowse", "Channel Shorts: " + error);
-                        }
+                        onSubsChannelPage(target, null);
+                        android.util.Log.w("MobileBrowse", "Channel Shorts: " + error);
                     }));
             return;
         }
@@ -4411,13 +4635,83 @@ public class MobileBrowseActivity extends MobileActivity
                 target.mediaItem != null
                         ? com.liskovsoft.youtubeapi.service.YouTubeServiceManager.instance().getContentService().getGroupObserve(target.mediaItem)
                         : com.liskovsoft.youtubeapi.service.YouTubeServiceManager.instance().getContentService().getGroupObserve(target.getReloadPageKey()),
-                group -> runOnUiThread(() -> onSubsChannelPage(target, group)),
+                onFirstPage,
                 error -> runOnUiThread(() -> {
-                    if (mSubsChannel == target) {
-                        setSkeletonVisible(false);
-                        android.util.Log.w("MobileBrowse", "Channel feed: " + error);
-                    }
+                    onSubsChannelPage(target, null);
+                    android.util.Log.w("MobileBrowse", "Channel feed: " + error);
                 }));
+    }
+
+    /**
+     * Issue #736: another channel in the avatar strip changes only the cards. The strip is a row of the
+     * same grid, so the skeleton took it away too. The old cards stay, veiled, until the new ones land.
+     */
+    private boolean mStripSwap;
+    /** How much of the cards the page's colour covers, 0 to 1; the strip above them stays clear. */
+    private float mCardVeil;
+    @Nullable private android.animation.ValueAnimator mCardVeilAnimator;
+    private final Runnable mSlowStripSwap = () -> mContentSwipe.setRefreshing(true);
+
+    /** First pages of the strip's channels, so going back to one is instant. Pull to refresh drops them. */
+    private final Map<String, MediaGroup> mStripPages = new java.util.HashMap<>();
+    private final Map<String, Long> mStripPagesAt = new java.util.HashMap<>();
+    private static final long STRIP_PAGE_TTL_MS = 5 * 60_000;
+
+    private void beginStripSwap() {
+        if (mStrip.mode() != FeedStrip.MODE_AVATARS || !isShowingCards()
+                || mFeedSkeleton.getVisibility() == View.VISIBLE) {
+            return; // nothing on screen to keep: the skeleton, as ever
+        }
+        mStripSwap = true;
+        veilCards(0.6f);
+        mContentSwipe.removeCallbacks(mSlowStripSwap);
+        mContentSwipe.postDelayed(mSlowStripSwap, 900);
+    }
+
+    private void endStripSwap() {
+        mStripSwap = false;
+        mContentSwipe.removeCallbacks(mSlowStripSwap);
+        mContentSwipe.setRefreshing(false);
+        veilCards(0f);
+    }
+
+    private void veilCards(float to) {
+        if (mCardVeilAnimator != null) {
+            mCardVeilAnimator.cancel();
+        }
+        if (mCardVeil == to) {
+            return;
+        }
+        mCardVeilAnimator = android.animation.ValueAnimator.ofFloat(mCardVeil, to).setDuration(to == 0f ? 260 : 140);
+        mCardVeilAnimator.addUpdateListener(animation -> {
+            mCardVeil = (float) animation.getAnimatedValue();
+            mContentGrid.invalidate();
+        });
+        mCardVeilAnimator.start();
+    }
+
+    private void drawCardVeil(android.graphics.Canvas canvas, RecyclerView grid) {
+        if (mCardVeil == 0f) {
+            return;
+        }
+        float top = 0;
+        for (int i = 0; i < grid.getChildCount(); i++) {
+            View child = grid.getChildAt(i);
+            int position = grid.getChildAdapterPosition(child);
+            if (position >= 0 && position < stripRows()) {
+                top = Math.max(top, child.getBottom());
+            }
+        }
+        mCardVeilPaint.setColor(com.google.android.material.color.MaterialColors.getColor(grid, android.R.attr.colorBackground));
+        mCardVeilPaint.setAlpha(Math.round(255 * mCardVeil));
+        canvas.drawRect(0, top, grid.getWidth(), grid.getHeight(), mCardVeilPaint);
+    }
+
+    private final android.graphics.Paint mCardVeilPaint = new android.graphics.Paint();
+
+    private String stripPageKey(Video channel) {
+        boolean shorts = isSegmentSection() && mSegment.filter() == ShortsSegment.SHORTS;
+        return (channel.channelId != null ? channel.channelId : channel.getReloadPageKey()) + (shorts ? "/shorts" : "");
     }
 
     /** An empty feed with its skeleton, waiting for {@code target}'s first page. */
@@ -4426,6 +4720,13 @@ public class MobileBrowseActivity extends MobileActivity
         mSubsChannel = target;
         mSubsChannelPage = null;
         mHomeChip = null;
+        if (mStripSwap) {
+            hideError();
+            mCurrentVideos.clear(); // the grid keeps showing its own copy
+            mAwaitingFreshContent = false;
+            cancelFeedSwap();
+            return;
+        }
         emptyFeedForOwnLoad();
     }
 
@@ -4469,12 +4770,21 @@ public class MobileBrowseActivity extends MobileActivity
             videos.removeIf(video -> !ShortsFilter.isShort(video)); // the uploads feed has the videos too
         }
         appendNew(videos);
+        if (mStripSwap) {
+            parkItemAnimator();
+            mSectionSwapPending = true; // its commit starts at the top and lifts the veil
+            submitGrid();
+            return;
+        }
         submitGrid();
         popPickedCards(); // the pill's first page, when no skeleton was up to pop it
         setSkeletonVisible(false); // an empty channel feed stays an empty grid: the strip keeps "All" in reach
     }
 
     private void clearSubsChannel() {
+        if (mStripSwap) {
+            endStripSwap(); // left before the page came
+        }
         com.liskovsoft.sharedutils.rx.RxHelper.disposeActions(mSubsAction);
         mSubsChannel = null;
         mSubsChannelPage = null;
@@ -4944,8 +5254,8 @@ public class MobileBrowseActivity extends MobileActivity
     }
 
     /** The icon a nav tab shows for this section: its outline/filled pair, else the stock icon. */
-    private static int navIconOrResFor(BrowseSection section) {
-        int navIcon = navIconFor(section.getId());
+    private int navIconOrResFor(BrowseSection section) {
+        int navIcon = navIconFor(this, section.getId());
         return navIcon != 0 ? navIcon : Math.max(section.getResId(), 0);
     }
 
@@ -4955,7 +5265,7 @@ public class MobileBrowseActivity extends MobileActivity
      * sections. Sections without a pair (drawer-only ones) keep their stock
      * {@link BrowseSection#getResId()} icon.
      */
-    private static int navIconFor(int sectionId) {
+    private static int navIconFor(android.content.Context context, int sectionId) {
         switch (sectionId) {
             case MediaGroup.TYPE_HOME:
                 return R.drawable.ic_nav_home;
@@ -4964,7 +5274,7 @@ public class MobileBrowseActivity extends MobileActivity
             case MediaGroup.TYPE_HISTORY:
                 return R.drawable.ic_nav_history;
             case MediaGroup.TYPE_SHORTS:
-                return R.drawable.ic_nav_shorts;
+                return NavTabs.shortsIcon(context);
             case VideoDownloads.SECTION_ID:
                 return R.drawable.ic_nav_downloads;
             case MediaGroup.TYPE_TRENDING:
@@ -5028,17 +5338,153 @@ public class MobileBrowseActivity extends MobileActivity
     // Lifecycle
     // ---------------------------------------------------------------------------------
 
+    private boolean mRestoringMeeTune;
+    private boolean mApplyingInitialSection;
+
+    private void restoreLastSession(@Nullable Bundle savedInstanceState) {
+        if (savedInstanceState != null) {
+            com.newtube.mobile.ui.common.LastSession.markColdStartHandled();
+            return; // recreated instance, not a cold launcher start
+        }
+        boolean fullRestore = com.newtube.mobile.ui.common.LastSession.claimColdStartRestore(this);
+        if (fullRestore) {
+            String savedMode = com.newtube.mobile.ui.common.LastSession.mode(this);
+            if (com.newtube.mobile.ui.common.LastSession.MODE_MEETUNE.equals(savedMode)
+                    && !com.newtube.mobile.ui.meetune.MeeTune.off(this)) {
+                mRestoringMeeTune = true;
+                mBottomNav.post(() -> com.newtube.mobile.ui.meetune.MeeTune.openFromShortcut(this));
+                return;
+            }
+            if (com.newtube.mobile.ui.common.LastSession.MODE_NOTIFICATIONS.equals(savedMode)) {
+                mRestoringMeeTune = true;
+                mBottomNav.post(() -> com.newtube.mobile.ui.notifications.MobileNotificationsActivity.open(this));
+                return;
+            }
+            if (com.newtube.mobile.ui.common.LastSession.MODE_PLAYLIST.equals(savedMode)) {
+                String savedPlaylistId = com.newtube.mobile.ui.common.LastSession.playlistId(this);
+                if (savedPlaylistId != null && !savedPlaylistId.isEmpty()) {
+                    mRestoringMeeTune = true;
+                    Video playlist = new Video();
+                    playlist.playlistId = savedPlaylistId;
+                    playlist.title = com.newtube.mobile.ui.common.LastSession.playlistTitle(this);
+                    mBottomNav.post(() -> {
+                        if (!isDestroyed()) {
+                            com.liskovsoft.smartyoutubetv2.common.app.presenters.ChannelUploadsPresenter
+                                    .instance(this).openChannel(playlist);
+                        }
+                    });
+                    return;
+                }
+            }
+            if (com.newtube.mobile.ui.common.LastSession.MODE_SEARCH.equals(savedMode)) {
+                String savedQuery = com.newtube.mobile.ui.common.LastSession.searchQuery(this);
+                mRestoringMeeTune = true;
+                mBottomNav.post(() -> {
+                    if (!isDestroyed()) {
+                        SearchPresenter.instance(this).startSearch(savedQuery);
+                    }
+                });
+                return;
+            }
+            if (com.newtube.mobile.ui.common.LastSession.MODE_VIDEO.equals(savedMode)) {
+                String savedVideoId = com.newtube.mobile.ui.common.LastSession.videoId(this);
+                if (savedVideoId != null && !savedVideoId.isEmpty()) {
+                    mRestoringMeeTune = true;
+                    Video video = new Video();
+                    video.videoId = savedVideoId;
+                    video.title = com.newtube.mobile.ui.common.LastSession.videoTitle(this);
+                    video.author = com.newtube.mobile.ui.common.LastSession.videoAuthor(this);
+                    long posMs = com.newtube.mobile.ui.common.LastSession.videoPositionMs(this);
+                    com.newtube.mobile.ui.common.LastSession.armRestoreVideoPaused(posMs);
+                    mBottomNav.post(() -> {
+                        if (!isDestroyed()) {
+                            PlaybackPresenter.instance(this).openVideo(video);
+                        }
+                    });
+                    return;
+                }
+            }
+        } else if (!com.newtube.mobile.ui.common.LastSession.claimExternalMeeTubeTabRestore(this)) {
+            return;
+        }
+        int savedSection = com.newtube.mobile.ui.common.LastSession.meeTubeSection(this);
+        int savedTab = com.newtube.mobile.ui.common.LastSession.meeTubeTab(this);
+        // If a non-Short, non-music video was minimized while browsing a tab (not Shorts),
+        // reopen the tab AND restore the video paused.
+        if (fullRestore && savedSection != MediaGroup.TYPE_SHORTS
+                && com.newtube.mobile.ui.common.LastSession.MEDIA_VIDEO.equals(
+                        com.newtube.mobile.ui.common.LastSession.lastMedia(this))) {
+            String savedVideoId = com.newtube.mobile.ui.common.LastSession.videoId(this);
+            if (savedVideoId != null && !savedVideoId.isEmpty()) {
+                Video video = new Video();
+                video.videoId = savedVideoId;
+                video.title = com.newtube.mobile.ui.common.LastSession.videoTitle(this);
+                video.author = com.newtube.mobile.ui.common.LastSession.videoAuthor(this);
+                long posMs = com.newtube.mobile.ui.common.LastSession.videoPositionMs(this);
+                com.newtube.mobile.ui.common.LastSession.armRestoreVideoPaused(posMs);
+                mBottomNav.postDelayed(() -> {
+                    if (!isDestroyed()) {
+                        PlaybackPresenter.instance(this).openVideo(video);
+                    }
+                }, 250);
+            }
+        }
+        if (savedSection != -1 && savedSection != MediaGroup.TYPE_SETTINGS) {
+            int menuId = toMenuItemId(savedSection);
+            if (mBottomNav.getMenu().findItem(menuId) != null) {
+                mBottomNav.post(() -> {
+                    if (!isDestroyed() && mBottomNav.getMenu().findItem(menuId) != null) {
+                        mBottomNav.removeCallbacks(mLeaveShortsTab);
+                        mSuppressNavCallback = true;
+                        mBottomNav.setSelectedItemId(menuId);
+                        mSuppressNavCallback = false;
+                        onNavItemChosen(menuId);
+                        if (savedSection == MediaGroup.TYPE_SHORTS) {
+                            mShortsLaunchPending = true;
+                            mBottomNav.removeCallbacks(mLeaveShortsTab);
+                            mBottomNav.postDelayed(this::maybeLaunchShorts, 300);
+                        }
+                    }
+                });
+            } else {
+                mBottomNav.post(() -> {
+                    if (!isDestroyed()) {
+                        openFromYou(savedSection);
+                    }
+                });
+            }
+            return;
+        }
+        if (savedTab != -1 && mBottomNav.getMenu().findItem(savedTab) != null) {
+            mBottomNav.post(() -> {
+                if (!isDestroyed() && mBottomNav.getMenu().findItem(savedTab) != null) {
+                    mSuppressNavCallback = true;
+                    mBottomNav.setSelectedItemId(savedTab);
+                    mSuppressNavCallback = false;
+                    onNavItemChosen(savedTab);
+                }
+            });
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        com.newtube.mobile.ott.UpdateActivity.onForeground(this);
+        if (!mRestoringMeeTune) {
+            com.newtube.mobile.ui.common.LastSession.saveMode(this, false);
+        } else {
+            mRestoringMeeTune = false;
+        }
         finishNavLens();
-        if (mVeiled > 0f && (mVeil == null || !mVeil.isRunning() || mVeiled == 1f)) {
-            veil(false); // MEETUBE(shorts veil): back from a short by any other way
+        if (mAway > 0f) {
+            poseUnderShort(0f); // MEETUBE(shorts veil): back from a short by any other way
         }
         mPreview.schedule();
         mStrip.syncRing(this);
         ((com.newtube.mobile.ui.common.HomeEffect) findViewById(R.id.mobile_home_effect)).setPaused(false);
         mTopBar.syncMark(this);
+        com.newtube.mobile.ui.playback.WatchLook.lightParty(this);
         com.newtube.mobile.downloads.SmartOffline.onAppVisible(this); // MEETUBE(issue #301)
         if (mOfflineWatch == null) mOfflineWatch = new com.newtube.mobile.ui.common.OfflineWatch(this, this::syncOffline);
         mOfflineWatch.start();
@@ -5055,6 +5501,9 @@ public class MobileBrowseActivity extends MobileActivity
         boolean searchOnTop = NavTabs.searchOnTop(this);
         syncTopActions();
         updateStrip();
+        if (isAllSubs() && mPostsShown != com.newtube.mobile.ui.common.HomeBar.subsPostsShown(this)) {
+            submitGrid(); // issue #662: switched in Settings
+        }
         if (mYouShowing && mYouHistoryAdapter != null) {
             loadYouHistory(); // back from a video: it pops into the History row
         }
@@ -5077,6 +5526,13 @@ public class MobileBrowseActivity extends MobileActivity
 
         if (mPresenter != null) {
             mPresenter.onViewResumed();
+            // Subscriptions left open for a while: new videos come in by themselves. Only at the top,
+            // so nobody loses their place; the old cards stay until the new ones are in.
+            if (isAllSubs() && !mCurrentVideos.isEmpty() && isGridAtTopAndIdle()
+                    && mPresenter.isSectionStale(SUBS_STALE_MS)) {
+                mAwaitingFreshContent = true;
+                mPresenter.refresh(false);
+            }
         }
         // MEETUBE(nav tabs): the tabs may have been changed in Settings (a no-op when they weren't).
         rebuildNavigation();
@@ -5191,6 +5647,11 @@ public class MobileBrowseActivity extends MobileActivity
         if (mBottomNav == null) return;
         android.view.MenuItem you = mBottomNav.getMenu().findItem(YOU_ITEM_ID);
         if (you == null) return;
+        if (com.liskovsoft.youtubeapi.app.Incognito.sOn) { // seen from every tab
+            mNavAvatarUrl = null;
+            you.setIcon(R.drawable.ic_mobile_incognito);
+            return;
+        }
         Account account = MediaServiceManager.instance().getSelectedAccount();
         String url = account != null && isYouAvatarShown(this) ? account.getAvatarImageUrl() : null;
         if (url == null || url.isEmpty()) {
@@ -5255,6 +5716,13 @@ public class MobileBrowseActivity extends MobileActivity
             mYouAccountSub.setVisibility(View.GONE);
             findViewById(R.id.mobile_you_recap).setVisibility(View.GONE);
             mYouAvatar.setImageResource(R.drawable.ic_you_avatar);
+        }
+        if (com.liskovsoft.youtubeapi.app.Incognito.sOn) {
+            mYouAccountText.setText(R.string.mobile_incognito);
+            mYouAccountSub.setText(R.string.mobile_incognito_sub);
+            mYouAccountSub.setVisibility(View.VISIBLE);
+            com.bumptech.glide.Glide.with(this).clear(mYouAvatar); // or the account's photo lands over it
+            mYouAvatar.setImageResource(R.drawable.ic_you_incognito);
         }
     }
 
@@ -5378,7 +5846,73 @@ public class MobileBrowseActivity extends MobileActivity
 
     /** MEETUBE(search nav): the open Browse, whose tabs another screen's bar copies. */
     private static java.lang.ref.WeakReference<MobileBrowseActivity> sLive = new java.lang.ref.WeakReference<>(null);
-    private static final String EXTRA_NAV_TAB = "meetube_nav_tab";
+    public static final String EXTRA_NAV_TAB = "meetube_nav_tab";
+
+    /**
+     * Populates a bottom nav bar from {@link NavTabs} when no {@link MobileBrowseActivity} is open yet
+     * (e.g. cold-start external {@code /shorts/} link), so the Shorts player can still show the real tabs.
+     */
+    public static boolean populateColdStartShortsNav(android.app.Activity screen, BottomNavigationView bar) {
+        List<Integer> sectionIds = new ArrayList<>();
+        if (NavTabs.showHome(screen)) {
+            sectionIds.add(MediaGroup.TYPE_HOME);
+        }
+        for (int slot : new int[] {NavTabs.FIRST, NavTabs.SECOND}) {
+            int id = NavTabs.get(screen, slot);
+            if (id != NavTabs.NONE && !sectionIds.contains(id)) {
+                sectionIds.add(id);
+            }
+        }
+        boolean searchOnTop = NavTabs.searchOnTop(screen);
+        int searchPos = NavTabs.searchPosition(screen);
+        int searchOrder = (NavTabs.showHome(screen) ? 1 : 0) + Math.max(0, Math.min(searchPos, sectionIds.size()));
+        Menu menu = bar.getMenu();
+        menu.clear();
+        for (int i = 0; i < sectionIds.size(); i++) {
+            int sectionId = sectionIds.get(i);
+            int order = i < searchOrder ? i : i + 1;
+            int titleRes = navTitleFor(sectionId);
+            CharSequence title = titleRes != 0 ? screen.getString(titleRes) : "";
+            android.view.MenuItem item = menu.add(Menu.NONE, toMenuItemId(sectionId), order, title);
+            int icon = navIconFor(screen, sectionId);
+            if (icon > 0) {
+                item.setIcon(icon);
+            }
+        }
+        if (!searchOnTop) {
+            menu.add(Menu.NONE, SEARCH_ITEM_ID, searchOrder,
+                    R.string.mobile_search_button).setIcon(R.drawable.ic_mobile_search);
+        }
+        menu.add(Menu.NONE, YOU_ITEM_ID, sectionIds.size() + 1, R.string.mobile_nav_you)
+                .setIcon(R.drawable.ic_nav_you);
+        bar.setLabelVisibilityMode(NavTabs.showLabels(screen)
+                ? BottomNavigationView.LABEL_VISIBILITY_LABELED
+                : BottomNavigationView.LABEL_VISIBILITY_UNLABELED);
+        if (bar.getParent() instanceof com.newtube.mobile.ui.common.GlassView) {
+            com.newtube.mobile.ui.common.NavStyle.apply((com.newtube.mobile.ui.common.GlassView) bar.getParent(), bar);
+        }
+        NavBloom.attach(bar);
+        return menu.size() > 0;
+    }
+
+    private static int navTitleFor(int sectionId) {
+        switch (sectionId) {
+            case MediaGroup.TYPE_HOME:
+                return R.string.header_home;
+            case MediaGroup.TYPE_SUBSCRIPTIONS:
+                return R.string.mobile_nav_subs;
+            case MediaGroup.TYPE_HISTORY:
+                return R.string.header_history;
+            case MediaGroup.TYPE_SHORTS:
+                return R.string.header_shorts;
+            case VideoDownloads.SECTION_ID:
+                return R.string.header_downloads;
+            case MediaGroup.TYPE_TRENDING:
+                return R.string.header_trending;
+            default:
+                return 0;
+        }
+    }
 
     /**
      * MEETUBE(search nav): fills {@code bar} with Browse's tabs (Search lit) and wires a tap on one
@@ -5466,10 +6000,11 @@ public class MobileBrowseActivity extends MobileActivity
         mPreview.release();
         mNavHandler.removeCallbacks(mNavRebuild);
         mNavHandler.removeCallbacks(mRunwayCheck);
-        com.liskovsoft.sharedutils.rx.RxHelper.disposeActions(mSubsAction, mSubsChannelsAction, mRssShortsAction, mYouHistoryAction,
+        com.liskovsoft.sharedutils.rx.RxHelper.disposeActions(mSubsAction, mSubsChannelsAction, mRssShortsAction, mPostsAction, mYouHistoryAction,
                 mHomeChipsAction, mSubsMenuAction);
         cancelFeedSwap(); // NEWTUBE(feed-swap)
         mContentGrid.removeCallbacks(mRestoreItemAnimator);
+        mContentSwipe.removeCallbacks(mSlowStripSwap);
         MiniPlayerBridge.unregisterMiniHost(this);
         DownloadRegistry.instance(this).removeListener(mDownloadsListener);
         AppUpdates.instance(this).removeListener(mUpdatesListener);
@@ -5740,6 +6275,7 @@ public class MobileBrowseActivity extends MobileActivity
                 dropFromYouHistory(group.getVideos()); // issue #355: the You page's row too, not only the grid
             }
             if ((mSubsChannel != null || mHistoryQuery != null) && group.getAction() != VideoGroup.ACTION_SYNC
+                    && group.getAction() != VideoGroup.ACTION_REMOVE
                     && group.getAction() != VideoGroup.ACTION_REMOVE_AUTHOR) {
                 return; // MEETUBE(feed-strip): the all-channels feed; "All" brings it back
             }
@@ -5776,6 +6312,7 @@ public class MobileBrowseActivity extends MobileActivity
                         cancelFeedSwap();
                         mCurrentVideos.clear();
                         mCurrentVideos.addAll(mAdapter.getCurrentList());
+                        Helpers.removeIf(mCurrentVideos, card -> card.communityPost != null); // segmented() adds them
                         mAwaitingFreshContent = true;
                     }
                     if (emptyReplace && FeedSwapWarmup.keepScreenOnClear(mAwaitingFreshContent, swapPending)) {
@@ -5796,9 +6333,22 @@ public class MobileBrowseActivity extends MobileActivity
                 case VideoGroup.ACTION_PREPEND:
                     mCurrentVideos.addAll(0, visibleFeedItems(withShortsShelf(group.getVideos())));
                     break;
-                case VideoGroup.ACTION_REMOVE:
-                    mCurrentVideos.removeAll(group.getVideos());
+                case VideoGroup.ACTION_REMOVE: {
+                    List<Video> removed = group.getVideos();
+                    if (removed != null && !removed.isEmpty()) {
+                        mCurrentVideos.removeAll(removed);
+                        java.util.Set<String> ids = new java.util.HashSet<>();
+                        for (Video video : removed) {
+                            if (video != null && video.videoId != null) {
+                                ids.add(video.videoId);
+                            }
+                        }
+                        if (!ids.isEmpty()) {
+                            mCurrentVideos.removeIf(video -> video != null && ids.contains(video.videoId));
+                        }
+                    }
                     break;
+                }
                 case VideoGroup.ACTION_REMOVE_AUTHOR:
                     removeByAuthor(group.getVideos());
                     // MEETUBE(issue #87): an unsubscribed strip channel leaves the strip as well as the feed.
@@ -5831,6 +6381,9 @@ public class MobileBrowseActivity extends MobileActivity
 
             mLastPaginationTriggerCount = -1; // allow pagination to trigger again on the new size
             mLastNearEndTriggerCount = -1;
+            if (mCurrentSectionId == MediaGroup.TYPE_HISTORY) {
+                stripRecentlyRemovedHistory(mCurrentVideos);
+            }
             // Grid growth per update (how deep a feed scrolls, and which pages added nothing).
             com.liskovsoft.smartyoutubetv2.common.misc.NetPath.log("feed-grid section=" + mCurrentSectionId
                     + " action=" + group.getAction() + " in=" + (group.getVideos() != null ? group.getVideos().size() : 0)
@@ -5865,7 +6418,9 @@ public class MobileBrowseActivity extends MobileActivity
                 mLastSessionFallback = null;
                 setSkeletonVisible(false);
                 com.newtube.mobile.LaunchMilestones.onFeedFreshBound(mCurrentSectionId, mCurrentVideos.size());
-                FeedCache.put(mCurrentSectionId, mCurrentVideos);
+                if (mSubsChannel == null && mHistoryQuery == null) { // a search or one channel isn't the section
+                    FeedCache.put(mCurrentSectionId, mCurrentVideos);
+                }
                 // First FRESH feed content is on screen -> the launch-critical /browse chain is
                 // done; now the heavy one-time session warmup can run without racing it.
                 SessionWarmup.start(this);
@@ -5995,6 +6550,13 @@ public class MobileBrowseActivity extends MobileActivity
         } else {
             mLayoutManager.scrollToPositionWithOffset(0, 0);
         }
+        if (mStripSwap) {
+            mPopNextCards = false;
+            mCardVeil = Math.max(mCardVeil, 0.5f); // a remembered page comes at once: it clears in too
+            endStripSwap();
+            restoreItemAnimatorAfterLayout();
+            return;
+        }
         if (mAdapter.getItemCount() == 0 || mPopNextCards) {
             mContentGrid.setAlpha(1f); // no frost below: back from the switch's hiding
         }
@@ -6021,6 +6583,7 @@ public class MobileBrowseActivity extends MobileActivity
         markLiveChannels();
         if (isAllSubs()) {
             loadRssShorts();
+            loadPosts();
         }
         List<Video> list = segmented(mCurrentVideos);
         // MEETUBE(issue #309): Shorts on Subscriptions hid every loaded card, and with nothing to

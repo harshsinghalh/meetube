@@ -32,12 +32,19 @@ internal fun WithEffects(content: @Composable () -> Unit) {
     val prefs = remember(context) { context.getSharedPreferences(HostHooks.OPTIONS, Context.MODE_PRIVATE) }
     var settings by remember(prefs) { mutableStateOf(prefs.all) }
     DisposableEffect(prefs) {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { source, _ ->
-            settings = source.all
+        // Android emits one callback per changed key. Coalesce a whole save into one snapshot.
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        val refresh = Runnable { settings = prefs.all }
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            main.removeCallbacks(refresh)
+            main.post(refresh)
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         settings = prefs.all
-        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        onDispose {
+            prefs.unregisterOnSharedPreferenceChangeListener(listener)
+            main.removeCallbacks(refresh)
+        }
     }
     val fx = remember(settings) { Effects(settings) }
     val platform = LocalHapticFeedback.current

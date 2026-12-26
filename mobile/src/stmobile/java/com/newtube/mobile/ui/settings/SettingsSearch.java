@@ -70,9 +70,14 @@ final class SettingsSearch {
     private static final int[][] KEYWORDS = {
             {R.string.mobile_web_signin_setting, R.string.mobile_settings_search_web_signin},
             {R.string.mobile_settings_account, R.string.mobile_settings_search_kw_account},
+            {R.string.party_title, R.string.party_search_words},
             {R.string.mobile_theme, R.string.mobile_settings_search_kw_theme},
             {R.string.mobile_settings_customize, R.string.mobile_settings_search_kw_customize},
             {R.string.mobile_settings_country, R.string.mobile_settings_search_kw_country},
+            {R.string.mobile_settings_links, R.string.mobile_settings_search_kw_links},
+            {R.string.mobile_settings_solid, R.string.mobile_settings_search_kw_solid},
+            {R.string.mobile_settings_renderer, R.string.mobile_settings_search_kw_renderer},
+            {R.string.mobile_settings_battery_manual, R.string.mobile_settings_search_kw_lite},
             {R.string.mobile_settings_start_screen, R.string.mobile_settings_search_kw_start_screen},
             {R.string.mobile_settings_interface_size, R.string.mobile_settings_search_kw_interface_size},
             {R.string.mobile_settings_tabs, R.string.mobile_settings_search_kw_tabs},
@@ -402,7 +407,7 @@ final class SettingsSearch {
     }
 
     static void remember(@NonNull Context context, @NonNull String query) {
-        if (!query.trim().isEmpty() && !SearchData.instance(context).isSearchHistoryDisabled()) {
+        if (!query.trim().isEmpty() && !com.liskovsoft.youtubeapi.app.Incognito.sOn && !SearchData.instance(context).isSearchHistoryDisabled()) {
             save(context, withNewest(recent(context), query));
         }
     }

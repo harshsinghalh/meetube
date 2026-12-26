@@ -68,6 +68,12 @@ public final class MyOttActivity extends Activity {
         } else tools(context);
     }
 
+    public static void studio(Context context) {
+        Intent target = new Intent().setClassName(context,"com.euthopiar.StudioActivity");
+        if (target.resolveActivityInfo(context.getPackageManager(),0)!=null) context.startActivity(styled(context,target));
+        else tools(context);
+    }
+
     public static void tools(Context context) {
         context.startActivity(new Intent(context,MyOttActivity.class));
     }
@@ -344,9 +350,9 @@ public final class MyOttActivity extends Activity {
         AlertDialog dialog = new AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
                 .setTitle("Customize My OTT").setView(scroll).setPositiveButton("Done",null).create();
         if (LightingRelease.PACKAGE.equals(getPackageName())) {
-            list.addView(button("Check built-in My OTT updates",false,() -> {
+            list.addView(button("Lighting updates",false,() -> {
                 dialog.dismiss();
-                lighting(null);
+                UpdateActivity.open(this);
             }));
         }
         heading(list,"Appearance");
@@ -490,37 +496,6 @@ public final class MyOttActivity extends Activity {
                     try { startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(Euthopiar.SITE))); }
                     catch (RuntimeException unavailable) { toast("No browser available"); }
                 }).show();
-    }
-
-    private void lighting(LightingRelease requested) {
-        if (busy) return;
-        busy = true;
-        status = requested == null ? "Checking Lighting…" : "Verifying Lighting update…";
-        render();
-        work.execute(() -> {
-            try {
-                if (requested == null) {
-                    LightingRelease next = LightingRelease.check(getApplicationContext());
-                    complete(() -> {
-                        if (next == null) { toast("No newer Lighting release found"); return; }
-                        new AlertDialog.Builder(this).setTitle("Update MeeTube Lighting to "+next.version+"?")
-                                .setMessage("This downloads a signed build from harshsinghalh/meetube. It updates MeeTube, MeeTune and built-in My OTT together. Lighting releases may be prereleases.")
-                                .setPositiveButton("Download",(d,i) -> lighting(next))
-                                .setNegativeButton(android.R.string.cancel,null).show();
-                    });
-                } else {
-                    File apk = requested.download(getApplicationContext());
-                    complete(() -> {
-                        try { Euthopiar.install(this,apk); }
-                        catch (RuntimeException failure) { toast("Android package installer unavailable"); }
-                    });
-                }
-            } catch (SecurityException failure) {
-                complete(() -> toast("Blocked an incompatible or incorrectly signed Lighting update"));
-            } catch (Exception failure) {
-                complete(() -> toast("Lighting update unavailable. Try again later."));
-            }
-        });
     }
 
     private void check(boolean opening) {

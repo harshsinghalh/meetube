@@ -528,6 +528,10 @@
     <string name="mobile_settings_gesture_hold_speed_summary">Press and hold the video to play it faster</string>
     <string name="mobile_settings_auto_fullscreen">Open videos in full screen</string>
     <string name="mobile_settings_auto_fullscreen_summary">A wide video turns to landscape as soon as it starts</string>
+    <string name="mobile_settings_pull_down_action">Pull down gesture</string>
+    <string name="mobile_settings_pull_down_upright">Upright full screen</string>
+    <string name="mobile_settings_pull_down_fullscreen">Full screen</string>
+    <string name="mobile_settings_pull_down_fullscreen_summary">Wide videos turn to landscape</string>
     <string name="mobile_settings_double_tap_seek">Double-tap to seek</string>
     <!-- Default-locale twins of the values-es overrides below (lint ExtraTranslation). -->
     <string name="subscribed_to_channel">Subscribed</string>
@@ -843,6 +847,10 @@
     <string name="mobile_about_tv_repo">⭐ Star it on GitHub, or download the APK yourself</string>
     <string name="mobile_about_tv_repo_url" translatable="false">github.com/yashoncode/meetube-tv</string>
     <string name="mobile_about_tv_shot">MeeTube TV’s Home on a TV</string>
+    <string name="mobile_about_desktop_title" translatable="false">MeeTube Desktop</string>
+    <string name="mobile_about_desktop_url" translatable="false">github.com/yashoncode/meetube-desktop</string>
+    <string name="mobile_about_desktop_text">MeeTube on your computer, for Windows, Linux and Mac. It’s in beta, so tell me what breaks.</string>
+    <string name="mobile_about_desktop_button">Get it on my computer</string>
     <string name="mobile_about_reporters">Issue reporters</string>
     <string name="mobile_about_reporters_summary">Thanks to all issue reporters</string>
     <string name="mobile_about_reporters_note">Thank you to everyone who opened an issue. Every report and idea made MeeTube better.</string>
@@ -861,6 +869,7 @@
     <string name="mobile_about_credit_tr">Turkish translation (#569)</string>
     <string name="mobile_about_credit_zh_cn">Simplified Chinese translation (#594)</string>
     <string name="mobile_about_credit_lyrics">Lyrics that wrap to fit the screen, download menu fix (#584, #560)</string>
+    <string name="mobile_about_credit_history">Restore last session, and fixes for History removal, MeeTune likes, the media notification and Shorts links (#693, #691, #690, #688, #716)</string>
     <string name="mobile_about_credit_vi">Vietnamese translation and changelog (#315)</string>
     <string name="mobile_about_credit_signin">Web account sign-in fix for regions YouTube refuses (#422)</string>
     <string name="mobile_about_credit_storage">Smaller caches on phones low on storage or memory (#434)</string>
@@ -994,4 +1003,9 @@
     <string name="mobile_notifications_history_deleted">Removed from history</string>
     <string name="mobile_mini_needs_keep_activities">The mini player needs Don\'t keep activities turned off in Developer options</string>
     <string name="mobile_search_no_voice">No voice input app on this phone. Install Google or another voice typing app to search by voice.</string>
+    <string name="mobile_incognito">Incognito</string>
+    <string name="mobile_incognito_turn_on">Turn on incognito</string>
+    <string name="mobile_incognito_turn_off">Turn off incognito</string>
+    <string name="mobile_incognito_sub">Plays and searches aren\'t saved</string>
+    <string name="mobile_incognito_summary">What you watch, play and search isn\'t saved, on this phone or on your account, until you turn it off</string>
 </resources>

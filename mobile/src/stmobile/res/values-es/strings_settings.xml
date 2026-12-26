@@ -363,6 +363,8 @@
     <string name="mobile_settings_progress_glow_summary">Una luz suave al final de la barra de reproducción y de la línea de visto en los videos</string>
     <string name="mobile_settings_search_glow">Brillo de búsqueda</string>
     <string name="mobile_settings_search_glow_summary">Los bordes de la pantalla se iluminan con los colores de Siri al abrir la búsqueda</string>
+    <string name="mobile_settings_search_glow_keep">Mantener el brillo de búsqueda</string>
+    <string name="mobile_settings_search_glow_keep_summary">El brillo de búsqueda se queda hasta que llegan los resultados, en vez de apagarse enseguida</string>
     <string name="mobile_settings_typing_glow">Brillo al escribir</string>
     <string name="mobile_settings_typing_glow_summary">Tu búsqueda brilla con los colores de Siri mientras escribes</string>
     <string name="mobile_settings_short_ends">Cuando termina un short</string>
@@ -531,4 +533,30 @@
     <string name="mobile_settings_new_ring">Anillo de vídeos nuevos</string>
     <string name="mobile_settings_new_ring_accent">Color de acento</string>
     <string name="mobile_settings_new_ring_google">Arcoíris de Google</string>
+    <string name="mobile_settings_restore_session">Restaurar la última sesión</string>
+    <string name="mobile_settings_restore_session_summary">Vuelve a abrir MeeTube o MeeTune donde lo dejaste, incluida la última pestaña, lista de reproducción, búsqueda o vídeo en pausa</string>
+    <string name="mobile_settings_nav_style_liquid">Líquido</string>
+    <string name="mobile_settings_nav_liquid_warning">Esta barra es cristal líquido de verdad: deforma la página que tiene debajo en cada fotograma. Gasta más batería, puede calentar el teléfono y el desplazamiento puede ser menos fluido. Puedes volver a otro estilo cuando quieras.</string>
+    <string name="mobile_settings_nav_liquid_weak">Este teléfono es más lento de lo que pide la barra Líquido (6 GB de memoria y un procesador de 2,6 GHz), así que MeeTube puede ir a tirones con ella.</string>
+    <string name="mobile_settings_nav_liquid_old_android">El cristal que deforma la página necesita Android 13 o posterior. En este teléfono la barra Líquido se ve como Glassy.</string>
+    <string name="mobile_settings_nav_liquid_use">Usar Líquido</string>
+
+    <!-- issue #740 -->
+    <string name="mobile_settings_renderer">Renderizador de vídeo</string>
+    <string name="mobile_settings_renderer_auto_desc">Lo mejor para cada vídeo: SurfaceView para HDR y muchos fotogramas por segundo, TextureView para el resto</string>
+    <string name="mobile_settings_renderer_texture_desc">Siempre TextureView. Lo más fluido con las animaciones y el cristal del reproductor; los vídeos HDR pierden su aspecto HDR</string>
+    <string name="mobile_settings_renderer_surface_desc">Siempre SurfaceView. Exige menos al teléfono y mantiene el HDR; Shorts y el minirreproductor siguen con TextureView</string>
+    <string name="mobile_settings_solid">Desactivar transparencia</string>
+    <string name="mobile_settings_solid_summary">Barras, botones, menús y paneles en colores sólidos, sin que se vea nada detrás. Funciona con OG Mode o sin él</string>
+    <string name="mobile_settings_battery_manual">Modo Lite</string>
+    <string name="mobile_settings_battery_manual_summary">Para teléfonos más lentos y más batería: sin animaciones, desenfoque, brillo alrededor del vídeo ni vistas previas automáticas</string>
+    <string name="mobile_settings_battery_manual_on">Modo Lite activado</string>
+    <string name="mobile_settings_codec_auto">Automático</string>
+
+    <!-- issue #757 -->
+    <string name="mobile_settings_links">Abrir enlaces de YouTube en MeeTube</string>
+    <string name="mobile_settings_links_on">Activado. Los enlaces de YouTube de otras apps se abren aquí</string>
+    <string name="mobile_settings_links_some">Activado para %1$d de %2$d direcciones. Toca para añadir el resto</string>
+    <string name="mobile_settings_links_off">Desactivado. Toca y añade todas las direcciones. Si la app de YouTube los sigue abriendo, desactiva también sus enlaces compatibles</string>
+    <string name="mobile_settings_links_choose">Elige en los ajustes de Android si los enlaces de YouTube de otras apps se abren aquí</string>
 </resources>

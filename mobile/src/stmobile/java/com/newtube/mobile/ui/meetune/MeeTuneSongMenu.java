@@ -85,12 +85,37 @@ public final class MeeTuneSongMenu {
                 }
             });
         }
-        PopupWindow popup = build(activity, item, browseId -> {
-            MeeTune.openOnReturn(browseId);
-            minimize.run();
-            showMeeTune(activity);
-        }, car, upgrade, withEqualizer(activity, tail, minimize));
+        PopupWindow popup = build(activity, item, browseId -> openFromPlayer(activity, browseId, minimize), car, upgrade, withEqualizer(activity, tail, minimize));
         place(activity, popup, anchor, false);
+    }
+
+    private static void openFromPlayer(Activity activity, String browseId, Runnable minimize) {
+        MeeTune.openOnReturn(browseId);
+        minimize.run();
+        showMeeTune(activity);
+    }
+
+    /** The player's artist name (issue #709). A song that came without its artist's page is looked up first. */
+    public static void openArtist(Activity activity, Video video, Runnable minimize) {
+        MusicApi.Item item = MeeTune.item(video);
+        if (item.artistId != null) {
+            openFromPlayer(activity, item.artistId, minimize);
+            return;
+        }
+        String id = video.videoId;
+        if (id == null || MeeTuneLocal.is(id)) {
+            MobileSnackbar.show(activity, R.string.meetune_artist_none);
+            return;
+        }
+        MeeTune.run(activity, () -> MusicApi.radio(activity, id, "RDAMVM" + id), (songs, error) -> {
+            for (MusicApi.Item song : songs != null ? songs : java.util.Collections.<MusicApi.Item>emptyList()) {
+                if (id.equals(song.videoId) && song.artistId != null) {
+                    openFromPlayer(activity, song.artistId, minimize);
+                    return;
+                }
+            }
+            MobileSnackbar.show(activity, R.string.meetune_artist_none);
+        });
     }
 
     /** The player's menu alone: MeeTune's Equalizer, opened in MeeTune with the song minimized. */
@@ -182,6 +207,8 @@ public final class MeeTuneSongMenu {
     /** The Player styles' names, in MeeTune.STYLE_* order. */
     static final int[] STYLES = {R.string.meetune_player_style_meetune, R.string.meetune_player_style_glacier,
             R.string.meetune_player_style_glastic, R.string.meetune_player_style_minimal};
+    /** The seek bar's glows, in MeeTuneSeekTail's order. */
+    static final int[] SEEK_GLOWS = {R.string.mobile_settings_off, R.string.meetune_lock_set_song_colour, R.string.meetune_name};
     /** The Cover styles' names, in MeeTune.ART_* order. */
     static final int[] COVERS = {R.string.meetune_cover_immersive, R.string.meetune_cover_card,
             R.string.meetune_cover_vinyl, R.string.meetune_cover_vinyl_legacy};
@@ -250,6 +277,10 @@ public final class MeeTuneSongMenu {
                     R.string.meetune_min_legacy, R.string.meetune_min_simple);
             option(a, content, R.string.meetune_min_seek, MeeTune.MIN_SEEK, open, show, changed, R.string.meetune_min_capsule, R.string.meetune_min_waveform);
         }
+        valueRow(content, R.string.meetune_seek_glow, SEEK_GLOWS, MeeTune.seekGlow(a), open, show, next -> {
+            MeeTune.setSeekGlow(a, next);
+            changed.run();
+        });
         content.addView(divider(a));
         if (minimal && cover == MeeTune.ART_IMMERSIVE) flag(a, content, R.string.meetune_min_tall, MeeTune.MIN_TALL, changed);
         checkRow(content, R.string.meetune_min_total, MeeTune.totalTime(a), () -> {
@@ -483,6 +514,12 @@ public final class MeeTuneSongMenu {
             radio.playlistId = null; // MeeTune.video makes it the song's own radio (RDAMVM)
             MeeTune.startRadio(a, radio);
         });
+        if (com.newtube.mobile.ui.party.Party.takesSongs() && !MeeTuneLocal.is(item.videoId)) {
+            row(content, R.drawable.ic_player_queue, a.getString(R.string.party_add), null, () -> {
+                popup.dismiss();
+                com.newtube.mobile.ui.party.Party.addSong(item.videoId, item.title, MeeTune.by(item));
+            });
+        }
         row(content, R.drawable.ic_meetune_play_next, a.getString(R.string.meetune_play_next), null, () -> {
             popup.dismiss();
             MeeTune.queue(a, item, true);
@@ -784,6 +821,22 @@ public final class MeeTuneSongMenu {
         place(a, popup, null, true);
     }
 
+    private static java.lang.ref.WeakReference<PopupWindow> sMenu = new java.lang.ref.WeakReference<>(null);
+    private static long sMenuMovedAt;
+
+    /**
+     * A glass menu is up and still: the player behind it moves on. While the menu pops in, scrolls or
+     * closes the player rests, as drawing both made the menu stutter (issue #488).
+     */
+    public static boolean resting() {
+        PopupWindow menu = sMenu.get();
+        return menu != null && menu.isShowing() && android.os.SystemClock.uptimeMillis() - sMenuMovedAt > 500;
+    }
+
+    private static void menuMoved() {
+        sMenuMovedAt = android.os.SystemClock.uptimeMillis();
+    }
+
     /** A frosted popup like MeeTube's: the page copied as it opens, blurred inside its corners; scrolls when taller than the screen. */
     static PopupWindow glassPopup(Activity a, LinearLayout content, int widthDp, int cornerDp) {
         content.setOrientation(LinearLayout.VERTICAL);
@@ -791,6 +844,7 @@ public final class MeeTuneSongMenu {
         content.setPadding(0, pad, 0, pad);
         android.widget.ScrollView scroll = new android.widget.ScrollView(a);
         scroll.setVerticalScrollBarEnabled(false);
+        scroll.getViewTreeObserver().addOnScrollChangedListener(MeeTuneSongMenu::menuMoved);
         // No fading edges (issue #488): the fade is an offscreen layer redrawn every scroll frame, half
         // the menu's slow frames on a mid-range phone.
         scroll.addView(content);
@@ -819,6 +873,7 @@ public final class MeeTuneSongMenu {
                     return;
                 }
                 mClosing = true;
+                menuMoved();
                 glass.animate().cancel();
                 glass.animate().setUpdateListener(null).scaleX(0.15f).scaleY(0.15f).alpha(0f).setDuration(220)
                         .setInterpolator(new android.view.animation.AnticipateInterpolator(0.8f))
@@ -851,6 +906,7 @@ public final class MeeTuneSongMenu {
         int maxBottom = screenH - barBottom - margin;
         int height = Math.min(glass.getMeasuredHeight(), maxBottom - minY);
         popup.setHeight(height);
+        boolean rtl = decor.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
         int x;
         int y;
         float pivotX;
@@ -858,20 +914,23 @@ public final class MeeTuneSongMenu {
         if (anchor != null) {
             int[] at = new int[2];
             anchor.getLocationInWindow(at);
-            x = Math.max(margin, Math.min(at[0] + anchor.getWidth() - width, screenW - width - margin));
+            x = Math.max(margin, Math.min(rtl ? at[0] : at[0] + anchor.getWidth() - width, screenW - width - margin));
             y = at[1] + anchor.getHeight();
             if (y + height > maxBottom) y = at[1] - height; // no room below: open upwards
             y = Math.max(minY, Math.min(y, maxBottom - height));
             pivotX = at[0] + anchor.getWidth() / 2f - x;
             pivotY = at[1] + anchor.getHeight() / 2f - y;
         } else {
-            x = center ? (screenW - width) / 2 : screenW - width - MeeTuneAdapter.dp(a, 16);
+            int side = MeeTuneAdapter.dp(a, 16);
+            x = center ? (screenW - width) / 2 : rtl ? side : screenW - width - side;
             y = minY + (maxBottom - minY - height) / 2;
-            pivotX = center ? width / 2f : width;
+            pivotX = center ? width / 2f : rtl ? 0 : width;
             pivotY = height / 2f;
         }
+        sMenu = new java.lang.ref.WeakReference<>(popup);
+        menuMoved();
         popup.setAnimationStyle(0); // the pop below instead of the window's fade
-        popup.showAtLocation(decor, Gravity.TOP | Gravity.START, x, y);
+        popup.showAtLocation(decor, Gravity.TOP | Gravity.LEFT, x, y);
         glass.setPivotX(Math.max(0, Math.min(pivotX, width)));
         glass.setPivotY(Math.max(0, Math.min(pivotY, height)));
         // a bubble blown out of where it was asked for: from a dot, a soft overshoot, settles

@@ -106,9 +106,9 @@
     <string name="mobile_settings_storage">存储</string>
     <string name="mobile_settings_storage_summary">手机空间和缓存</string>
     <string name="mobile_settings_battery">省电模式</string>
-    <string name="mobile_settings_battery_manual">省电模式</string>
-    <string name="mobile_settings_battery_manual_summary">立即关闭效果，无论手机的省电模式是否开启</string>
-    <string name="mobile_settings_battery_manual_on">省电模式已开启</string>
+    <string name="mobile_settings_battery_manual">Lite 模式</string>
+    <string name="mobile_settings_battery_manual_summary">适合较慢的手机并更省电：无动画、模糊、视频周围光晕和自动预览</string>
+    <string name="mobile_settings_battery_manual_on">Lite 模式已开启</string>
     <string name="mobile_settings_battery_when">省电模式开启时</string>
     <string name="mobile_settings_battery_light">关闭效果</string>
     <string name="mobile_settings_battery_light_desc">无动画，用普通玻璃代替磨砂模糊</string>
@@ -190,6 +190,8 @@
     <string name="mobile_settings_brand_font_script">手写体</string>
     <string name="mobile_settings_brand_font_casual">随意体</string>
     <string name="mobile_settings_brand_font_caps">小型大写字母</string>
+    <string name="mobile_settings_shorts_icon">YouTube 的 Shorts 图标</string>
+    <string name="mobile_settings_shorts_icon_summary">Shorts 标签使用 YouTube 的倾斜图标</string>
     <string name="mobile_settings_shorts_nav">Shorts 导航栏</string>
     <string name="mobile_settings_shorts_nav_summary">在 Short 下方保留导航栏。关闭时 Shorts 全屏显示，导航栏滑走</string>
     <string name="mobile_settings_top_bar">始终显示顶栏</string>
@@ -381,6 +383,11 @@
     <string name="mobile_settings_nav_style_meetube">MeeTube</string>
     <string name="mobile_settings_nav_style_glassy">玻璃感玻璃</string>
     <string name="mobile_settings_nav_style_jelly">极简果冻</string>
+    <string name="mobile_settings_nav_style_liquid">液态玻璃</string>
+    <string name="mobile_settings_nav_liquid_warning">这是真正的液态玻璃导航栏：每一帧都会让下方的页面产生折射。它更耗电，可能让手机发热，滚动也可能没那么流畅。你可以随时换回其他样式。</string>
+    <string name="mobile_settings_nav_liquid_weak">这台手机的性能低于液态玻璃导航栏的建议配置（6 GB 内存和 2.6 GHz 芯片），使用时 MeeTube 可能会卡顿。</string>
+    <string name="mobile_settings_nav_liquid_old_android">折射玻璃需要 Android 13 或更高版本。在这台手机上，导航栏会显示为“玻璃感玻璃”样式。</string>
+    <string name="mobile_settings_nav_liquid_use">使用液态玻璃</string>
     <string name="mobile_settings_nav_size">大小</string>
     <string name="mobile_settings_nav_spacing">与边缘的间距</string>
     <string name="mobile_settings_nav_clear">透明度</string>
@@ -665,6 +672,8 @@
     <string name="mobile_settings_progress_glow_summary">进度条末端和视频已观看线末端的柔和光效</string>
     <string name="mobile_settings_search_glow">搜索光晕</string>
     <string name="mobile_settings_search_glow_summary">打开搜索时，屏幕边缘以 Siri 的颜色亮起</string>
+    <string name="mobile_settings_search_glow_keep">保持搜索光晕</string>
+    <string name="mobile_settings_search_glow_keep_summary">搜索光晕会一直亮到结果出现，而不是马上淡出</string>
     <string name="mobile_settings_typing_glow">输入光效</string>
     <string name="mobile_settings_typing_glow_summary">输入时搜索框泛起 Siri 的色彩光效</string>
     <string name="mobile_settings_short_ends">Short 结束时</string>
@@ -684,6 +693,10 @@
     <string name="mobile_settings_bar_hidden">已隐藏。点按显示</string>
     <string name="mobile_settings_home_chips">首页标签</string>
     <string name="mobile_settings_home_chips_summary">在首页顶栏下方显示话题标签</string>
+    <string name="mobile_settings_subs_strip">订阅页频道栏</string>
+    <string name="mobile_settings_subs_strip_summary">在订阅页顶部显示频道头像栏</string>
+    <string name="mobile_settings_subs_posts">订阅页社区帖子</string>
+    <string name="mobile_settings_subs_posts_summary">在视频之间显示所订阅频道的最新帖子</string>
     <string name="mobile_settings_haptics">触感反馈</string>
     <string name="mobile_settings_haptics_summary">点按、拖动和长按时轻微震动</string>
     <string name="mobile_settings_haptics_shorts">Shorts 滑动</string>
@@ -766,12 +779,12 @@
     <string name="mobile_settings_home_preview_continue_summary">预览播放时点开视频，从预览播到的位置继续</string>
     <string name="mobile_settings_coffee_title">给开发者冲一杯 ☕</string>
     <string name="mobile_settings_coffee_subtitle">你在哪里喝这杯？</string>
-    <string name="mobile_settings_coffee_india_emoji">����</string>
     <string name="mobile_settings_coffee_india">印度</string>
     <string name="mobile_settings_coffee_india_summary">通过 UPI 支付 · ₹</string>
-    <string name="mobile_settings_coffee_elsewhere_emoji">��</string>
     <string name="mobile_settings_coffee_elsewhere">其他地区</string>
     <string name="mobile_settings_coffee_elsewhere_summary">Buy Me a Coffee · $</string>
+    <string name="mobile_settings_coffee_russia">俄罗斯</string>
+    <string name="mobile_settings_coffee_russia_summary">俄罗斯用户请用 Boosty</string>
     <string name="mobile_settings_coffee_upi_label">UPI ID</string>
     <string name="mobile_settings_coffee_upi_id">yashwynth@slc</string>
     <string name="mobile_settings_coffee_copy">复制</string>
@@ -925,4 +938,21 @@
     <string name="mobile_settings_new_ring">新视频圆环</string>
     <string name="mobile_settings_new_ring_accent">强调色</string>
     <string name="mobile_settings_new_ring_google">Google 彩虹</string>
+    <string name="mobile_settings_restore_session">恢复上次会话</string>
+    <string name="mobile_settings_restore_session_summary">重新打开 MeeTube 或 MeeTune 时回到上次的位置，包括上次的标签页、播放列表、搜索或暂停的视频</string>
+
+    <!-- issue #740 -->
+    <string name="mobile_settings_renderer">视频渲染方式</string>
+    <string name="mobile_settings_renderer_auto_desc">为每个视频选择最合适的方式：HDR 和高帧率用 SurfaceView，其余用 TextureView</string>
+    <string name="mobile_settings_renderer_texture_desc">始终使用 TextureView。与播放器动画和玻璃效果配合最流畅，但 HDR 视频会失去 HDR 效果</string>
+    <string name="mobile_settings_renderer_surface_desc">始终使用 SurfaceView。对手机负担更小并保留 HDR；Shorts 和迷你播放器仍使用 TextureView</string>
+    <string name="mobile_settings_solid">关闭透明效果</string>
+    <string name="mobile_settings_solid_summary">栏、按钮、菜单和面板使用纯色，不再透出后面的内容。开启或关闭 OG 模式都可使用</string>
+
+    <!-- issue #757 -->
+    <string name="mobile_settings_links">用 MeeTube 打开 YouTube 链接</string>
+    <string name="mobile_settings_links_on">已开启。其他应用中的 YouTube 链接会在这里打开</string>
+    <string name="mobile_settings_links_some">已开启 %1$d 个地址，共 %2$d 个。点按可添加其余地址</string>
+    <string name="mobile_settings_links_off">已关闭。点按并添加所有地址。如果仍由 YouTube 应用打开，请同时关闭该应用的支持的链接</string>
+    <string name="mobile_settings_links_choose">在 Android 设置中选择是否在这里打开其他应用中的 YouTube 链接</string>
 </resources>

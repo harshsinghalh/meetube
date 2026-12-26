@@ -189,6 +189,9 @@ public final class Joi {
             this(c, sample, Option.COVER.value(c) == 1);
         }
         public Palette(Context c, int sample, boolean card) {
+            this(c,sample,card,new JoiStyle());
+        }
+        public Palette(Context c, int sample, boolean card, JoiStyle style) {
             int[] fixed = {0, 0xff0b55b8, 0xffa3020b, 0xfff8fa48, 0xff10152a, 0xff532a91};
             int theme = Option.COLOUR.value(c);
             float[] hue = new float[3];
@@ -202,12 +205,12 @@ public final class Joi {
             boolean contrast = Option.CONTRAST.on(c);
             if (contrast) tone = ColorUtils.blendARGB(tone, Color.BLACK, .58f);
             else if (card) tone = ColorUtils.blendARGB(tone, 0xff090d19, .57f);
-            base = tone;
+            base = style.color(4,tone);
             boolean bright = ColorUtils.calculateContrast(Color.WHITE, base) < 4.5;
-            ink = !bright ? Color.WHITE :
-                    ColorUtils.calculateContrast(0xff07192d, base) >= 4.5 ? 0xff07192d : Color.BLACK;
+            ink = style.color(2,!bright ? Color.WHITE :
+                    ColorUtils.calculateContrast(0xff07192d, base) >= 4.5 ? 0xff07192d : Color.BLACK);
             int secondary = ColorUtils.blendARGB(ink, base, contrast ? .04f : .21f);
-            detail = ColorUtils.calculateContrast(secondary, base) >= 4.5 ? secondary : ink;
+            detail = style.color(1,ColorUtils.calculateContrast(secondary, base) >= 4.5 ? secondary : ink);
             accent = bright ? 0xff06355b : contrast ? ink : ColorUtils.blendARGB(ink, sample, .19f);
             int strength = new int[]{23, 44, 84}[Option.GLASS.value(c)];
             glass = alpha(Color.WHITE, strength);

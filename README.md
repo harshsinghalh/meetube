@@ -7,6 +7,12 @@
 
 ---
 
+### MeeTube Lighting 1.0.12 for Android 10 and up
+
+[Download the signed 64-bit ARM APK](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.12-1/MeeTube-Lighting-1.0.12.apk) · [32-bit ARM](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.12-1/MeeTube-Lighting-1.0.12-armeabi-v7a.apk) · [Previews, verification and offline installers](cinema/docs/lighting-1.0.12/README.md)
+
+Open **••• → Joi editor** in a MeeTune album or playlist. Go to **MeeTune → Settings → AETHER** to use the included music player. In MeeTube settings, choose **Customize My OTT** or **Lighting updates**. The phone build offers a separate download for two optional Automix models.
+
 ### MeeTube Lighting 1.0.11 with My OTT and Joi for MeeTune
 
 [Android component previews and test results](cinema/docs/lighting-1.0.11/README.md)

@@ -87,6 +87,33 @@ final class MeeTuneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
     }
 
     private final Host mHost;
+    private JoiStyle design;
+    private Joi.Palette colors;
+    void style(JoiStyle style,Joi.Palette palette) {
+        design=style;
+        colors=palette;
+    }
+    private static final class SongHolder extends RecyclerView.ViewHolder {
+        private final TextView name,by;
+        private final android.graphics.Typeface titleFace, subtitleFace;
+        private final int ink,detail;
+        SongHolder(View view) {
+            super(view);
+            name=view.findViewById(R.id.meetune_title);
+            by=view.findViewById(R.id.meetune_subtitle);
+            ink=name.getCurrentTextColor(); detail=by.getCurrentTextColor();
+            titleFace=name.getTypeface(); subtitleFace=by.getTypeface();
+        }
+        void theme(JoiStyle style,Joi.Palette p) {
+            name.setTextColor(p==null?ink:p.detail);
+            by.setTextColor(p==null?detail:Joi.alpha(p.detail,194));
+            if (style==null) {
+                name.setTypeface(titleFace); by.setTypeface(subtitleFace);
+            } else {
+                style.type(name,1); style.type(by,2);
+            }
+        }
+    }
     private final List<Row> mRows = new ArrayList<>();
     @Nullable
     private RecyclerView mList;
@@ -127,7 +154,9 @@ final class MeeTuneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
                             || mRows.get(at).type != SONG || mRows.get(at + 1).type != SONG) continue;
                     View text = (View) child.findViewById(R.id.meetune_subtitle).getParent();
                     float y = child.getBottom() + child.getTranslationY();
-                    canvas.drawLine(child.getLeft() + text.getLeft(), y, child.getRight() - end, y, paint);
+                    boolean rtl = parent.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+                    canvas.drawLine(child.getLeft() + (rtl ? end : text.getLeft()), y,
+                            rtl ? child.getLeft() + text.getRight() : child.getRight() - end, y, paint);
                 }
             }
         };
@@ -349,6 +378,7 @@ final class MeeTuneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
                 list.setFadingEdgeLength(dp(parent.getContext(), 36));
                 view = list;
         }
+        if (type == SONG) return new SongHolder(view);
         return new RecyclerView.ViewHolder(view) { };
     }
 
@@ -380,13 +410,15 @@ final class MeeTuneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
                 // A songs shelf with nothing more to show (Quick picks): Play all, then its radio plays on (#329).
                 boolean playAll = row.shelf.moreBrowseId == null && row.shelf.items.size() > 1 && row.shelf.allSongs();
                 more.setVisibility(row.shelf.moreBrowseId != null || playAll ? View.VISIBLE : View.GONE);
-                more.setText(playAll ? R.string.mobile_playlist_play_all : R.string.meetune_show_all);
+                more.setText(playAll ? R.string.mobile_playlist_play_all
+                        : MeeTuneActivity.SELECT.equals(row.shelf.moreBrowseId) ? R.string.meetune_select : R.string.meetune_show_all);
                 more.setOnClickListener(v -> {
                     if (playAll) mHost.playAll(row.shelf.items); else mHost.showAll(row.shelf);
                 });
                 break;
             case SONG:
                 bindItem(view, row.item);
+                ((SongHolder)holder).theme(design,colors);
                 TextView number = view.findViewById(R.id.meetune_number);
                 number.setText(String.valueOf(row.item.number));
                 number.setVisibility(row.item.number > 0 ? View.VISIBLE : View.GONE);
@@ -698,7 +730,7 @@ final class MeeTuneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
             text.setSpan(new android.text.style.RelativeSizeSpan(0.62f), percent.length(), text.length(), 0);
         }
         progress.setText(text);
-        bar.setPivotX(0);
+        bar.setPivotX(bar.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? bar.getWidth() : 0);
         bar.setScaleX(Math.max(0.02f, item.downloadPercent / 100f));
     }
 
@@ -798,7 +830,7 @@ final class MeeTuneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
                 column.setLayoutParams(new RecyclerView.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT));
                 for (int i = 0; i < 4; i++) {
                     View song = inflater.inflate(R.layout.meetune_song_row, column, false);
-                    song.setPadding(dp(parent.getContext(), 10), 0, 0, 0); // the pill (6dp in) wraps the cover
+                    song.setPaddingRelative(dp(parent.getContext(), 10), 0, 0, 0); // the pill (6dp in) wraps the cover
                     column.addView(song);
                 }
                 view = column;

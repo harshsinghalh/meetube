@@ -1,3 +1,5 @@
+// The forwarding sink API must match the Media3 packaged with the integrated player.
+project.ext.media3Version = "1.11.1"
 // Apply after the upstream flavor. Fork releases own their identity and version sequence.
 def release = new Properties()
 rootProject.file("cinema/release.properties").withInputStream { release.load(it) }
@@ -18,8 +20,8 @@ android.sourceSets.androidTest.java.srcDir '../cinema/src/androidTest/java'
 // Standalone Lighting installs alongside Cinema and has its own signing key.
 if (project.hasProperty('lighting')) {
     android.productFlavors.stmobile {
-        versionCode 10011
-        versionName '1.0.11 Lighting'
+        versionCode 10012
+        versionName '1.0.12 Lighting'
     }
     android.buildTypes.release {
         applicationIdSuffix '.lighting'
@@ -41,5 +43,42 @@ if (project.hasProperty('embeddedOtt')) {
         // EuthopiarApp implements Coil's public factory. Its runtime comes from ottApp.
         stmobileCompileOnly 'io.coil-kt.coil3:coil:3.0.4'
         stmobileImplementation files('../cinema/build/euthopiar/core/libs/lib-nuvio-engine-android-0.1.6.aar')
+    }
+}
+
+if (project.hasProperty('embeddedAether')) {
+    android.productFlavors.stmobile.minSdk = 29
+    android.sourceSets.stmobile.java.srcDir '../cinema/aether/host'
+    android.sourceSets.maybeCreate('stmobileRelease').manifest.srcFile '../cinema/aether/AndroidManifest.xml'
+    android.androidResources.noCompress += ['onnx']
+    android.packaging.jniLibs.excludes += ['lib/x86*/libonnxruntime*.so']
+    // Local AARs have no POM. Supply their runtime graph explicitly here.
+    dependencies {
+        stmobileImplementation fileTree(dir: '../cinema/build/aether-libs', include: ['*.aar','*.jar'])
+        stmobileImplementation platform('androidx.compose:compose-bom:2026.09.00')
+        ['ui:ui', 'ui:ui-tooling-preview', 'foundation:foundation', 'animation:animation'].each {
+            stmobileImplementation "androidx.compose.$it"
+        }
+        stmobileImplementation 'androidx.activity:activity-compose:1.13.0'
+        stmobileImplementation 'androidx.lifecycle:lifecycle-runtime-compose:2.11.0'
+        stmobileImplementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0'
+        stmobileImplementation 'androidx.lifecycle:lifecycle-process:2.11.0'
+        stmobileImplementation 'androidx.core:core-ktx:1.19.1'
+        stmobileImplementation 'androidx.profileinstaller:profileinstaller:1.4.1'
+        stmobileImplementation 'io.coil-kt.coil3:coil-compose:3.6.3'
+        stmobileImplementation 'io.coil-kt.coil3:coil-network-okhttp:3.6.3'
+        stmobileImplementation 'androidx.room3:room3-runtime:3.0.3'
+        stmobileImplementation 'androidx.sqlite:sqlite-bundled:2.7.1'
+        stmobileImplementation 'com.microsoft.onnxruntime:onnxruntime-android:1.28.0'
+        ['session','exoplayer','exoplayer-dash','exoplayer-hls','common','datasource','datasource-okhttp','database','ui','extractor'].each {
+            stmobileImplementation "androidx.media3:media3-$it:1.11.1"
+        }
+        stmobileImplementation 'io.github.kyant0:shapes:1.2.1'
+        stmobileImplementation 'com.google.android.gms:play-services-cast-framework:22.2.0'
+        stmobileImplementation 'androidx.mediarouter:mediarouter:1.8.1'
+        stmobileImplementation 'org.nanohttpd:nanohttpd:2.3.1'
+        ['coroutines-android','coroutines-guava','serialization-json'].each {
+            stmobileImplementation "org.jetbrains.kotlinx:kotlinx-$it:1.11.0"
+        }
     }
 }

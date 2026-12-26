@@ -27,6 +27,7 @@ internal object StudioCatalog {
             pick("accent","Accent color",0,"Coral","Sky","Mint","Orchid","Amber","Rose","Ice"),
             pick("material","Sheet style",0,"Glass","AMOLED","Mist"),
             toggle("blur","Allow background blur"),
+            toggle("adaptive","Optimize glass during transitions"),
             pick("navStyle","Navigation bar",0,"Euthopiar","Floating","Docked"),
             toggle("labels","Show tab labels",false),
             toggle("fixed","Keep navigation visible",false),

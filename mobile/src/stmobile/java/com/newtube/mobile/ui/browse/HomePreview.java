@@ -172,6 +172,7 @@ public final class HomePreview implements HomePreviewPlayer.Callback {
         mCaptions = prefs(mContext).getBoolean("home_preview_cc", false);
 
         mOverlay = new FrameLayout(mContext);
+        mOverlay.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); // a player's controls, placed from the left
         mTexture = new TextureView(mContext);
         mTexture.setAlpha(0f);
         mOverlay.addView(mTexture, new FrameLayout.LayoutParams(-1, -1));
@@ -392,7 +393,8 @@ public final class HomePreview implements HomePreviewPlayer.Callback {
 
     private boolean enabled() {
         int mode = mMode.getAsInt();
-        if (mode == OFF || !mAllowed.getAsBoolean()) {
+        if (mode == OFF || !mAllowed.getAsBoolean()
+                || com.newtube.mobile.ui.common.BatterySaver.isManual(mContext)) { // Lite mode: no previews
             return false;
         }
         ConnectivityManager cm = (ConnectivityManager) mContext.getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -538,7 +540,7 @@ public final class HomePreview implements HomePreviewPlayer.Callback {
         ImageView view = new ImageView(mContext);
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.OVAL);
-        bg.setColor(0x66000000);
+        bg.setColor(com.newtube.mobile.ui.common.Glass.solidOnDark(0x66000000));
         view.setBackground(bg);
         view.setPadding(dp(7), dp(7), dp(7), dp(7));
         view.setColorFilter(Color.WHITE);

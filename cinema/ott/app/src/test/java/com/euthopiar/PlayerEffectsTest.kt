@@ -135,7 +135,7 @@ class PlayerEffectsTest {
             // Exercise a real pointer sequence, including a reversal. Only the release commits.
             val track = nodes().single { it.config.getOrNull(SemanticsActions.SetProgress) != null }.boundsInWindow
             val start = SystemClock.uptimeMillis()
-            fun dispatch(action: Int, fraction: Float) {
+            fun dispatch(action: Int, fraction: Float, delayMs: Long = 40L) {
                 val event = MotionEvent.obtain(start,SystemClock.uptimeMillis(),action,
                     track.left + track.width * fraction,track.center.y,0)
                 try {
@@ -143,7 +143,7 @@ class PlayerEffectsTest {
                 } finally {
                     event.recycle()
                 }
-                Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(40))
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(delayMs))
             }
             dispatch(MotionEvent.ACTION_DOWN,.35f)
             for (n in 1..32) {
@@ -200,6 +200,33 @@ class PlayerEffectsTest {
             dispatch(MotionEvent.ACTION_UP,.73f)
             assertEquals(before+1,commits)
             assertTrue(kotlin.math.abs(position - 73000L) <= 100)
+
+            // Simulate 10 seconds at 120 inputs/sec through Compose. Every sweep
+            // reverses direction twice. Only the last move before lift may seek.
+            ShadowChoreographer.setFrameDelay(Duration.ofNanos(8_333_333))
+            repeat(10) { cycle ->
+                val old = commits
+                var last = 0f
+                repeat(120) { sample ->
+                    val x = if (sample<40) .05f+.90f*sample/40
+                        else if (sample<80) .95f-.90f*(sample-40)/40
+                        else .05f+.90f*(sample-80)/40
+                    val fraction = if (cycle%2==0) x else 1-x
+                    val action = when (sample) {
+                        0 -> MotionEvent.ACTION_DOWN
+                        119 -> MotionEvent.ACTION_UP
+                        else -> MotionEvent.ACTION_MOVE
+                    }
+                    dispatch(action,fraction, if (sample%3==2) 9L else 8L)
+                    if (sample<119) {
+                        assertEquals(old, commits)
+                        last=fraction
+                    }
+                }
+                assertEquals(old+1,commits)
+                assertTrue(kotlin.math.abs(position-last*100000f)<=100f)
+            }
+            pump()
         }
     }
 }

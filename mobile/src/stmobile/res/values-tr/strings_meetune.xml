@@ -13,6 +13,9 @@
     <string name="meetune_downloads_paused">%1$d indirme duraklatıldı</string>
     <string name="meetune_downloads_resumed">%1$d indirme sürdürüldü</string>
     <string name="meetune_downloads_cancelled">%1$d indirme iptal edildi</string>
+    <string name="meetune_downloads_delete_title">İndirilenler silinsin mi (%1$d)?</string>
+    <string name="meetune_downloads_delete_body">Şarkı dosyaları bu telefondan silinecek. Bu işlem geri alınamaz.</string>
+    <string name="meetune_downloads_deleted">%1$d indirme silindi</string>
     <string name="meetune_downloads_none_coming">İndirilen bir şey yok</string>
     <string name="meetune_local">Telefondaki müzik</string>
     <string name="meetune_local_summary">Kendi müzik dosyalarınız</string>
@@ -373,7 +376,7 @@
     <string name="meetune_stream_normal_summary">Yaklaşık 128 kbps, daha az veri kullanır</string>
     <string name="meetune_stream_low">Düşük</string>
     <string name="meetune_stream_low_summary">Yaklaşık 70 kbps, yavaş veya sınırlı veri için</string>
-    <string name="meetune_download_high_summary">AAC 128 kbps, bir şarkı indirmesinin sahip olduğu en iyi ses</string>
+    <string name="meetune_download_high_summary">Çevrimiçi dinlemeyle aynı ses: 160 kbps\'ye kadar Opus veya Premium ile AAC 256</string>
     <string name="meetune_download_low_summary">AAC 48 kbps, boyutun yaklaşık üçte biri</string>
     <plurals name="meetune_download_count">
         <item quantity="one">Bu telefonda %1$d şarkı</item>
@@ -561,11 +564,21 @@
     <string name="meetune_source_check">Tekrar kontrol et</string>
     <string name="meetune_source_remove">Kaldır</string>
     <string name="meetune_source_checking">Eklenti kontrol ediliyor</string>
-    <string name="meetune_source_added">Kaynak eklendi</string>
+    <string name="meetune_source_added">Kaynak eklendi. Açmak için dokunun.</string>
     <string name="meetune_source_works">Bu kaynak çalışıyor</string>
     <string name="meetune_source_unreachable">Eklenti yanıt vermedi. Bağlantıyı kontrol edip tekrar dene.</string>
     <string name="meetune_source_bad_link">Bu bir eklenti bağlantısı değil</string>
     <string name="meetune_source_not_addon">Bu bağlantıda bir müzik eklentisi yok</string>
     <string name="meetune_source_locked">Bu eklenti yalnızca BitChord uygulamasına yanıt veriyor, bu yüzden burada kullanılamaz</string>
     <string name="meetune_source_scripts">Bu eski bir BitChord betik modülü. Yalnızca sunucu bağlantısı olan eklentiler çalışır.</string>
+    <string name="meetune_artist_none">Bu şarkının sanatçı sayfası yok</string>
+    <string name="meetune_cache">Önbelleğe al</string>
+    <string name="meetune_caching">Önbelleğe alınan şarkılar: %1$d</string>
+    <string name="meetune_cache_done">Önbellekteki şarkılar: %1$d / %2$d</string>
+    <string name="meetune_cache_off">SABR oynatma açıkken şarkılar önbelleğe alınamaz</string>
+    <string name="meetune_delete_downloads">İndirilenleri sil</string>
+    <string name="meetune_no_downloads">Bu şarkıların hiçbiri indirilmemiş</string>
+    <string name="meetune_remove_cards_ask">Kitaplığınızdan %1$d öğe kaldırılsın mı? Oluşturduğunuz çalma listeleri kalıcı olarak silinir.</string>
+    <string name="meetune_swipe_anywhere">Küçültmek için her yerden aşağı kaydır</string>
+    <string name="meetune_swipe_anywhere_summary">Oynatıcının herhangi bir yerinden aşağı kaydırmak onu küçültür. Kapalıyken yalnızca üstten başlayan kaydırma küçültür</string>
 </resources>

@@ -95,6 +95,9 @@ public final class MeeTunePlayerSkin {
 
         void more();
 
+        /** The song's artist page (issue #709). */
+        void openArtist();
+
         @Nullable
         Format audioFormat();
 
@@ -104,6 +107,16 @@ public final class MeeTunePlayerSkin {
 
         /** MEETUNE(video song): the picture goes back to the video player's own view. */
         void videoBack();
+
+        /** MEETUNE(lyrics): shows a sheet over the page (the host's own way, for landscape and hidden bars). */
+        default void sheet(com.google.android.material.bottomsheet.BottomSheetDialog dialog) {
+            dialog.getBehavior().setSkipCollapsed(true);
+            dialog.getBehavior().setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
+            dialog.show();
+        }
+
+        /** MEETUNE(lock screen music): the song as a lock screen (a long press on the audio pill). */
+        void lockScreen();
     }
 
     private static final long TICK_MS = 250; // the sung line keeps up
@@ -178,6 +191,19 @@ public final class MeeTunePlayerSkin {
     @Nullable private android.graphics.drawable.GradientDrawable mLyricsOn;
     @Nullable
     private Lyrics mLyrics;
+    /** The lyrics page's row over the bar: whose lyrics these are, and translate or romanize. */
+    private final View mLyricsRow;
+    private final TextView mLyricsBy;
+    /** What the lyrics' sources have for this song; null until asked (saved and add-on lyrics come without it). */
+    @Nullable private Lyrics.Song mSong;
+    @Nullable private LyricsSheet.Chooser mChooser;
+    /** The chooser was tapped and waits for {@link #mSong}. */
+    private boolean mChooserAsked;
+    /** The language the lines are shown translated to, "" for none; and the translation being fetched. */
+    private String mTranslation = "";
+    private boolean mTranslating;
+    @Nullable private Lyrics mTranslatingOf;
+    private String mTranslatingTo = "";
     /** The menu's Lyrics offset, this song's: a positive one lights each line sooner. */
     private long mLyricsOffset;
     private boolean mLyricsAsked;
@@ -207,18 +233,37 @@ public final class MeeTunePlayerSkin {
     /** Songs whose maxresdefault the next-song fetch found missing (a failed load isn't cached). */
     private static final java.util.Set<String> NO_MAXRES = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
 
+    /** The player may move: nothing is over it, or only a glass menu that is standing still. */
+    private static boolean awake(View view) {
+        return view.hasWindowFocus() || com.newtube.mobile.ui.meetune.MeeTuneSongMenu.resting();
+    }
+
+    private boolean mRested;
+
+    /** The menu over the player stands still again: what stopped drawing under it moves on. */
+    private void wake() {
+        mRested = false;
+        mSeek.invalidate();
+        mArt.invalidate();
+        mRoot.findViewById(R.id.meetune_player_eq).invalidate();
+        if (mBlobs != null) mBlobs.invalidate();
+        if (mQueueBars != null) mQueueBars.invalidate();
+    }
+
     private final Runnable mTick = new Runnable() {
         @Override
         public void run() {
-            // Issue #488: under a menu or sheet the player rests; each tick redrew it (glass and all)
+            // Issue #488: under a sheet or a moving menu the player rests; each tick redrew it (glass and all)
             // and the menu's scrolling hitched once a second. Split screen still shows it unfocused.
             android.content.Context c = mRoot.getContext();
-            if (!mRoot.hasWindowFocus() && !(Build.VERSION.SDK_INT >= 24 && c instanceof android.app.Activity
+            if (!awake(mRoot) && !(Build.VERSION.SDK_INT >= 24 && c instanceof android.app.Activity
                     && ((android.app.Activity) c).isInMultiWindowMode())) {
                 mPulse.setRunning(false);
+                mRested = true;
                 mRoot.postDelayed(this, TICK_MS);
                 return;
             }
+            if (mRested) wake();
             update();
             sweep(MeeTune.videoSongLoading());
             boolean moving = mVideoSong || (mCanvasClip != null && mCanvasLevel > 0f);
@@ -275,6 +320,9 @@ public final class MeeTunePlayerSkin {
         mLineRow = mRoot.findViewById(R.id.meetune_player_line_row);
         mLineRipple = mLineRow.getBackground();
         mLine = mRoot.findViewById(R.id.meetune_player_line);
+        mLyricsRow = mRoot.findViewById(R.id.meetune_player_lyrics_row);
+        mLyricsBy = mRoot.findViewById(R.id.meetune_player_lyrics_by);
+        mLyricsBy.setPaintFlags(mLyricsBy.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
         mLyricsScroll = mRoot.findViewById(R.id.meetune_player_lyrics_scroll);
         mLyricLines = mRoot.findViewById(R.id.meetune_player_lyrics_lines);
         mHeadLike = mRoot.findViewById(R.id.meetune_player_head_like);
@@ -440,6 +488,9 @@ public final class MeeTunePlayerSkin {
         }
         bounce(mLike, this::like);
         bounce(mRoot.findViewById(R.id.meetune_player_more), mControls::more);
+        com.newtube.mobile.ui.party.PartyOutline.apply((View) mRoot.findViewById(R.id.meetune_player_more).getParent(), 0);
+        mArtist.setOnClickListener(v -> mControls.openArtist());
+        mRoot.findViewById(R.id.meetune_player_head_artist).setOnClickListener(v -> mControls.openArtist());
         bounce(mLyricsButton, () -> setMode(mMode == NORMAL ? LYRICS : NORMAL));
         bounce(mHeadLike, this::like);
         bounce(mHeadMore, () -> {
@@ -466,6 +517,8 @@ public final class MeeTunePlayerSkin {
         });
         mRoot.findViewById(R.id.meetune_player_focus).setOnClickListener(v -> setFocus(!mFocus));
         mLyricLines.setOnClickListener(v -> setMode(mMode == FULL ? LYRICS : FULL)); // a tap: the whole page, and back
+        mLyricsBy.setOnClickListener(v -> chooseLyrics());
+        bounce(mRoot.findViewById(R.id.meetune_player_lyrics_options), this::openLyricsOptions);
         mLyricsScroll.setOnTouchListener((v, event) -> {
             mTouchedAt = android.os.SystemClock.uptimeMillis(); // reading ahead: the sung line waits
             return false;
@@ -477,6 +530,7 @@ public final class MeeTunePlayerSkin {
         showPlayMode(mode, com.newtube.mobile.ui.meetune.MeeTune.playMode(mRoot.getContext()));
         bounce(mode, () -> {
             int next = com.newtube.mobile.ui.meetune.MeeTune.nextPlayMode(mode.getContext());
+            mode.setTag(next); // update() leaves the icon to this spin
             // No message: the old icon spins away and the new one springs in, turning on the way.
             mode.animate().cancel();
             mode.animate().scaleX(0f).scaleY(0f).rotation(-120f).setDuration(140)
@@ -539,6 +593,11 @@ public final class MeeTunePlayerSkin {
         showOutput();
         mRoot.findViewById(R.id.meetune_player_info).setOnClickListener(v ->
                 showDevice(mRoot.findViewById(R.id.meetune_player_device).getVisibility() != View.VISIBLE));
+        mRoot.findViewById(R.id.meetune_player_info).setOnLongClickListener(v -> {
+            Haptics.longPress(v);
+            mControls.lockScreen();
+            return true;
+        });
         if (mAudio != null) { // a speaker or headset connecting or leaving renames the line at once
             android.media.AudioDeviceCallback devices = new android.media.AudioDeviceCallback() {
                 @Override
@@ -780,6 +839,66 @@ public final class MeeTunePlayerSkin {
         else placeVideo();
     }
 
+    /** A muted, looping player for a song's moving cover (this page's, and the lock screen's). */
+    static androidx.media3.exoplayer.ExoPlayer canvasPlayer(Context host) {
+        Context context = host.getApplicationContext();
+        // A plain HTTP stack (not the InnerTube client), the clip kept in the media cache so a loop or replay is free;
+        // a music-video loop is a file already on the phone.
+        androidx.media3.datasource.DataSource.Factory http = new androidx.media3.datasource.DefaultHttpDataSource.Factory();
+        androidx.media3.datasource.cache.Cache cache = com.newtube.mobile.player.Media3PlayerCache.get(context);
+        androidx.media3.datasource.DataSource.Factory data = new androidx.media3.datasource.DefaultDataSource.Factory(context,
+                cache == null ? http : new androidx.media3.datasource.cache.CacheDataSource.Factory().setCache(cache)
+                .setUpstreamDataSourceFactory(http)
+                .setFlags(androidx.media3.datasource.cache.CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR));
+        androidx.media3.exoplayer.ExoPlayer player = new androidx.media3.exoplayer.ExoPlayer.Builder(context)
+                .setMediaSourceFactory(new androidx.media3.exoplayer.source.DefaultMediaSourceFactory(data))
+                .build();
+        player.setVolume(0f);
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, true).build());
+        player.setRepeatMode(androidx.media3.common.Player.REPEAT_MODE_ONE);
+        return player;
+    }
+
+    static androidx.media3.common.MediaItem canvasItem(com.newtube.mobile.ui.meetune.MeeTuneCanvas.Clip clip) {
+        androidx.media3.common.MediaItem.Builder item = new androidx.media3.common.MediaItem.Builder().setUri(clip.uri);
+        if (clip.endMs > 0) { // a loop cut from a music video: just its seconds, round and round
+            item.setClippingConfiguration(new androidx.media3.common.MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs(clip.startMs).setEndPositionMs(clip.endMs).build());
+        }
+        return item.build();
+    }
+
+    // ----------------------------------------------------------------------------- lock screen
+
+    private boolean mUnderLock;
+
+    /** MeeTune's lock screen covers this page: its own moving cover rests. Back, what it changed shows here. */
+    void underLock(boolean under) {
+        mUnderLock = under;
+        if (under && mCanvasPlayer != null) mCanvasPlayer.setPlayWhenReady(false);
+        if (!under) showPlayMode(mRoot.findViewById(R.id.meetune_player_mode), MeeTune.playMode(mRoot.getContext()));
+    }
+
+    /** This page's own tick rests under another window, and with it the fetching of the next song. */
+    void lockTick() {
+        update();
+    }
+
+    @Nullable
+    Video song() {
+        return mVideo;
+    }
+
+    @Nullable
+    Lyrics lyrics() {
+        return mLyrics;
+    }
+
+    boolean lyricsAsked() {
+        return mLyricsAsked;
+    }
+
     /** Play {@code clip} muted and looping over the cover; it fades in with its first frame. */
     private void startCanvas(com.newtube.mobile.ui.meetune.MeeTuneCanvas.Clip clip) {
         if (disc()) return; // a record spins its cover
@@ -787,22 +906,7 @@ public final class MeeTunePlayerSkin {
         // Battery saver, a hot phone or Reduce motion: the still cover (asked again with the next song or show).
         if (!com.newtube.mobile.ui.meetune.MeeTuneCanvas.mayMove(mRoot.getContext())) return;
         if (mCanvasPlayer == null) {
-            Context context = mRoot.getContext().getApplicationContext();
-            // A plain HTTP stack (not the InnerTube client), the clip kept in the media cache so a loop or replay is free;
-            // a music-video loop is a file already on the phone.
-            androidx.media3.datasource.DataSource.Factory http = new androidx.media3.datasource.DefaultHttpDataSource.Factory();
-            androidx.media3.datasource.cache.Cache cache = com.newtube.mobile.player.Media3PlayerCache.get(context);
-            androidx.media3.datasource.DataSource.Factory data = new androidx.media3.datasource.DefaultDataSource.Factory(context,
-                    cache == null ? http : new androidx.media3.datasource.cache.CacheDataSource.Factory().setCache(cache)
-                    .setUpstreamDataSourceFactory(http)
-                    .setFlags(androidx.media3.datasource.cache.CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR));
-            mCanvasPlayer = new androidx.media3.exoplayer.ExoPlayer.Builder(context)
-                    .setMediaSourceFactory(new androidx.media3.exoplayer.source.DefaultMediaSourceFactory(data))
-                    .build();
-            mCanvasPlayer.setVolume(0f);
-            mCanvasPlayer.setTrackSelectionParameters(mCanvasPlayer.getTrackSelectionParameters().buildUpon()
-                    .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, true).build());
-            mCanvasPlayer.setRepeatMode(androidx.media3.common.Player.REPEAT_MODE_ONE);
+            mCanvasPlayer = canvasPlayer(mRoot.getContext());
             mCanvasPlayer.addListener(new androidx.media3.common.Player.Listener() {
                 @Override
                 public void onRenderedFirstFrame() {
@@ -821,14 +925,9 @@ public final class MeeTunePlayerSkin {
             });
             mCanvasVideo.setPlayer(mCanvasPlayer);
         }
-        androidx.media3.common.MediaItem.Builder item = new androidx.media3.common.MediaItem.Builder().setUri(clip.uri);
-        if (clip.endMs > 0) { // a loop cut from a music video: just its seconds, round and round
-            item.setClippingConfiguration(new androidx.media3.common.MediaItem.ClippingConfiguration.Builder()
-                    .setStartPositionMs(clip.startMs).setEndPositionMs(clip.endMs).build());
-        }
-        mCanvasPlayer.setMediaItem(item.build());
+        mCanvasPlayer.setMediaItem(canvasItem(clip));
         mCanvasPlayer.prepare();
-        mCanvasPlayer.setPlayWhenReady(mControls.playing());
+        mCanvasPlayer.setPlayWhenReady(mControls.playing() && !mUnderLock);
         canvasShape();
         mCanvas.setVisibility(View.VISIBLE);
         fitArt();
@@ -1164,6 +1263,7 @@ public final class MeeTunePlayerSkin {
     private void stopCanvas() {
         mCanvasClip = null;
         if (mCanvasPlayer != null) mCanvasPlayer.stop();
+        if (mCanvasFade != null) mCanvasFade.cancel(); // run on, it showed this clip's last frame over the next song
         mCanvasLevel = 0f;
         mCanvas.setAlpha(0f);
         mCanvas.setVisibility(View.GONE);
@@ -1176,12 +1276,16 @@ public final class MeeTunePlayerSkin {
         fitArt();
     }
 
+    @Nullable private android.animation.ValueAnimator mCanvasFade;
+
     private void fadeCanvas(float to, long ms) {
+        if (mCanvasFade != null) mCanvasFade.cancel();
         android.animation.ValueAnimator fade = android.animation.ValueAnimator.ofFloat(mCanvasLevel, to).setDuration(ms);
         fade.addUpdateListener(a -> {
             mCanvasLevel = (float) a.getAnimatedValue();
             followArt();
         });
+        mCanvasFade = fade;
         fade.start();
     }
 
@@ -1401,8 +1505,8 @@ public final class MeeTunePlayerSkin {
 
         @Override
         protected void onDraw(android.graphics.Canvas canvas) {
-            // Under a menu or sheet the bars rest, so the player stops redrawing while it pops in.
-            boolean moving = mPlaying && hasWindowFocus();
+            // Under a sheet or a moving menu the bars rest, so the player stops redrawing while it pops in.
+            boolean moving = mPlaying && awake(this);
             mMotion = Math.max(0f, Math.min(1f, mMotion + (moving ? 0.08f : -0.06f)));
             // MEETUNE: drawn inside the padding, which holds the glow; at the edge it was cut square.
             canvas.save();
@@ -1527,8 +1631,11 @@ public final class MeeTunePlayerSkin {
         float from = now != null ? now : 0f;
         android.animation.ValueAnimator swing = android.animation.ValueAnimator.ofFloat(from, to);
         swing.setDuration(ms);
+        // Out from rest it gathers speed; out from where a finger or another swing had it, it carries on:
+        // started from a standstill again, a swiped cover hung half faded.
         swing.setInterpolator(to == 0f ? new android.view.animation.OvershootInterpolator(1.1f)
-                : new android.view.animation.AccelerateInterpolator(1.4f));
+                : from == 0f ? new android.view.animation.AccelerateInterpolator(1.4f)
+                : new android.view.animation.LinearInterpolator());
         swing.addUpdateListener(a -> place(view, (float) a.getAnimatedValue(), dist, turn));
         swing.addListener(new android.animation.AnimatorListenerAdapter() {
             private boolean mCancelled;
@@ -1550,6 +1657,12 @@ public final class MeeTunePlayerSkin {
         });
         SWINGS.put(view, swing);
         swing.start();
+    }
+
+    /** Swung all the way out (a swipe took it there before the song changed): no second wait. */
+    private static boolean isOut(View view) {
+        Float at = SWUNG.get(view);
+        return at != null && Math.abs(at) >= 0.99f;
     }
 
     private float artDist() {
@@ -1712,7 +1825,8 @@ public final class MeeTunePlayerSkin {
                 height = foot - under;
                 top = under;
             } else if (foot > height) {
-                top = foot - height;
+                // Best part off, no pill to sit on: in the middle, or the gap above it was half the screen.
+                top = com.newtube.mobile.ui.meetune.MeeTune.bestPart(mRoot.getContext()) || foot - under < height ? foot - height : under + (foot - under - height) / 2;
             }
         }
         boolean glide = mArtGlide;
@@ -1868,12 +1982,14 @@ public final class MeeTunePlayerSkin {
         if (width == 0 || controls.getTop() == 0) return;
         float dp = mRoot.getResources().getDisplayMetrics().density;
         // Midway between the round buttons and the song's name, which stays put (the column grows up from the
-        // bottom). The gap on both sides always holds the sung line or the Lyrics pill (46dp): their coming and
+        // bottom). The gap always holds the sung line or the Lyrics pill (46dp): their coming and
         // going between songs doesn't move the card.
         View minimize = mRoot.findViewById(R.id.meetune_player_handle);
         int gap = Math.round(50 * dp);
-        int under = Math.round(minimize.getBottom() + minimize.getTranslationY()) + gap;
-        int foot = controls.getTop() + mTitleRow.getTop() - gap;
+        int under = Math.round(minimize.getBottom() + minimize.getTranslationY() + 14 * dp); // only the glow's room: the rest is the cover's
+        // Two sung lines need more than that under the card, by the lyrics' own font: they touched it.
+        int lines = 2 * mLine.getLineHeight() + Math.round(26 * dp);
+        int foot = controls.getTop() + mTitleRow.getTop() - Math.max(gap, lines);
         // Focus (or the bare page): the sung line's row is weighted and grows up into that gap and past it,
         // big; the card ends over the row, not over the title, or the words land on the cover.
         if (mLineRow.getVisibility() != View.GONE && ((android.widget.LinearLayout.LayoutParams) mLineRow.getLayoutParams()).weight > 0) {
@@ -1905,6 +2021,7 @@ public final class MeeTunePlayerSkin {
             params.width = mArt.getWidth() + 2 * pad;
             params.height = mArt.getHeight() + 2 * pad;
             glow.setLayoutParams(params);
+            glow.layout(0, 0, params.width, params.height); // in this frame too: a frame late, the old card's glow stood beside the new one
         }
         glow.setVisibility(mArt.getVisibility());
         glow.setRound(disc());
@@ -2026,6 +2143,7 @@ public final class MeeTunePlayerSkin {
         badge.setColor((accent & 0x00FFFFFF) | 0x2E000000);
         badge.setStroke(Math.max(1, Math.round(0.75f * dp)), (accent & 0x00FFFFFF) | 0x80000000);
         mFormat.setBackground(badge);
+        to = com.newtube.mobile.ui.common.Glass.solidOnDark(to); // the player is dark in both themes
         int from = pill.getTint();
         if (from == to) return;
         android.animation.ValueAnimator shift = android.animation.ValueAnimator.ofArgb(from, to).setDuration(600);
@@ -2089,14 +2207,14 @@ public final class MeeTunePlayerSkin {
             mJoi.colour(accent);
             syncJoi();
         }
+        ((GlowSeek) mSeek).setTailColor(accent);
         if (mQueueBars != null) mQueueBars.setColor(accent);
         if (mGamesPage != null) mGamesPage.setAccent(accent);
         tintInfoPill(accent);
         if (mGlacier) tintGlacier(accent);
         if (mBlobs != null) mBlobs.setCover(art, accent);
         if (mCardGlow != null) mCardGlow.setColor(accent);
-        Float at = SWUNG.get(mArt);
-        if (at != null && Math.abs(at) >= 0.99f) { // it left: come in from the other side
+        if (isOut(mArt)) { // it left: come in from the other side
             place(mArt, mDir, artDist(), 24f);
             swing(mArt, 0f, 440, artDist(), 24f, null);
         }
@@ -2140,7 +2258,7 @@ public final class MeeTunePlayerSkin {
             int dir = mDir;
             mDir = 1;
             float nameDist = mRoot.getWidth() * 0.3f;
-            swing(nameBlock, -dir, 200, nameDist, 0f, () -> {
+            swing(nameBlock, -dir, isOut(nameBlock) ? 16 : 200, nameDist, 0f, () -> {
                 names.run();
                 place(nameBlock, dir, nameDist, 0f);
                 swing(nameBlock, 0f, 560, nameDist, 0f, null);
@@ -2149,8 +2267,7 @@ public final class MeeTunePlayerSkin {
             mArtLeaving = true;
             mPendingArt = null;
             mDir = dir; // showArt reads it until the cover is in
-            Float gone = SWUNG.get(mArt); // a swiped cover is already on its way out: no second wait
-            swing(mArt, -dir, gone != null && Math.abs(gone) >= 0.99f ? 16 : 240, artDist(), 24f, () -> {
+            swing(mArt, -dir, isOut(mArt) ? 16 : 240, artDist(), 24f, () -> {
                 mArtLeaving = false;
                 ((FadeImage) mArt).rewind(); // a new record from its start
                 android.graphics.drawable.Drawable art = mPendingArt;
@@ -2174,9 +2291,11 @@ public final class MeeTunePlayerSkin {
         if (mCanvasNoName && video.videoId != null && video.videoId.equals(mVideoId) && !mVideoSong
                 && video.getTitle() != null) {
             reloadCanvas(video); // the name came in after the song started: ask with it
+            if (mLyrics == null) fetchLyrics(video);
         }
         if (video.videoId != null && !video.videoId.equals(mVideoId)) {
             mVideoId = video.videoId;
+            if (mJoi != null) mJoi.design(mVideoId);
             mResolvedJoiCover = false;
             mNextArtFetched = false;
             String picked = mJoi == null ? null : Joi.cover(mRoot.getContext(), mVideoId);
@@ -2254,6 +2373,8 @@ public final class MeeTunePlayerSkin {
         mLyricsHeld = true;
         mLyricsHeldAt = android.os.SystemClock.uptimeMillis();
         mLyrics = null;
+        mSong = null;
+        closeChooser();
         mLyricsAsked = false;
         mLyricsOffset = 0;
         Lyrics kept = keptLyrics(mRoot.getContext(), video);
@@ -2264,21 +2385,22 @@ public final class MeeTunePlayerSkin {
             return;
         }
         showLyrics();
-        fetchLyrics(mRoot.getContext(), id, video.getTitle(), video.getAuthor(), lyrics -> {
+        fetchLyrics(mRoot.getContext(), id, video.getTitle(), video.getAuthor(), (lyrics, song) -> {
             if (!id.equals(mVideoId)) return; // an answer for the song before
             mLyricsAsked = true;
             mLyrics = lyrics;
+            mSong = song;
             showLyrics();
         });
     }
 
-    /** MEETUNE(add-ons): the song's lyrics from an add-on that has them, else from the usual sources; null: none. */
+    /** MEETUNE(add-ons): the song's lyrics from an add-on that has them, else from the usual sources (with what they have); null: none. */
     private static void fetchLyrics(Context context, String id, @Nullable String name, @Nullable String author,
-                                    androidx.core.util.Consumer<Lyrics> result) {
+                                    java.util.function.BiConsumer<Lyrics, Lyrics.Song> result) {
         Context app = context.getApplicationContext();
         String title = name != null ? name : "", artist = author != null ? author : "";
         Runnable usual = () -> Lyrics.fetch(id, title, artist,
-                song -> result.accept(song != null ? song.lyrics(song.shown) : null));
+                song -> result.accept(song != null ? song.lyrics(song.shown) : null, song));
         if (!com.newtube.mobile.ui.meetune.MeeTuneAddons.hasLyrics(app)) {
             usual.run();
             return;
@@ -2295,7 +2417,7 @@ public final class MeeTunePlayerSkin {
             }
             Lyrics lyrics = found;
             main.post(() -> {
-                if (lyrics != null) result.accept(lyrics); else usual.run();
+                if (lyrics != null) result.accept(lyrics, null); else usual.run();
             });
         });
     }
@@ -2307,7 +2429,7 @@ public final class MeeTunePlayerSkin {
 
     /** The player's own lyrics search (same sources and cache), answered on the main thread. */
     public static void findLyrics(Context context, String videoId, @Nullable String title, @Nullable String artist, LyricsResult result) {
-        fetchLyrics(context, videoId, title, artist, lyrics -> {
+        fetchLyrics(context, videoId, title, artist, (lyrics, song) -> {
             boolean any = lyrics != null && !lyrics.lines.isEmpty();
             java.util.List<CharSequence> lines = new java.util.ArrayList<>();
             for (int i = 0; any && i < lyrics.lines.size(); i++) lines.add(lyrics.text(i, MeeTune.romanizedLyrics(context)));
@@ -2326,7 +2448,7 @@ public final class MeeTunePlayerSkin {
     public static void keepLyrics(Context context, Video video) {
         if (video == null || video.videoId == null) return;
         java.io.File file = lyricsFile(context.getApplicationContext(), video.videoId);
-        fetchLyrics(context, video.videoId, video.getTitle(), video.getAuthor(), lyrics -> {
+        fetchLyrics(context, video.videoId, video.getTitle(), video.getAuthor(), (lyrics, song) -> {
                     if (lyrics == null || lyrics.lines.isEmpty()) return;
                     StringBuilder out = new StringBuilder(lyrics.times != null ? "T" : "U")
                             .append(lyrics.source != null ? lyrics.source : "").append('\n');
@@ -2385,20 +2507,25 @@ public final class MeeTunePlayerSkin {
         mLine.setTypeface(MeeTune.lyricsTypeface(context)); // the sung line over the bar too (issue #614)
         mLyricsMotion = MeeTune.lyricsMotion(context);
         mRomanized = MeeTune.romanizedLyrics(context);
+        mTranslation = MeeTune.lyricsTranslation(context);
         if (mLyrics == null || mLyrics.lines.isEmpty()) {
             mLyricLines.addView(lyricLine(context.getString(mLyricsAsked
                     ? R.string.meetune_lyrics_none : R.string.meetune_lyrics_finding), 22, 0x99FFFFFF));
         } else if (mLyrics.times == null) {
-            TextView text = lyricLine(mLyrics.text(mRomanized), 22, 0xE6FFFFFF);
+            TextView text = lyricLine(mLyrics.text(mRomanized, mTranslation), 22, 0xE6FFFFFF);
             text.setLineSpacing(0, 1.25f);
             mLyricLines.addView(text);
         } else {
             int space = mJoi == null ? 20 : new int[]{14,32,46}[Joi.Option.VERSE.value(context)];
             for (int i = 0; i < mLyrics.lines.size(); i++) {
-                TextView line = lyricLine(mLyrics.text(i, mRomanized), 30, dimWords());
+                TextView line = lyricLine(mLyrics.text(i, mRomanized, mTranslation), 30, dimWords());
                 line.setPadding(0, 0, 0, Math.round(space * density));
                 long at = Math.max(0, mLyrics.times[i] - mLyricsOffset);
                 line.setOnClickListener(v -> { // like Spotify: a tapped line plays from there
+                    if (mMode == FULL) { // the whole page's tap: back to the controls
+                        setMode(LYRICS);
+                        return;
+                    }
                     mControls.seek(at);
                     if (!mControls.playing()) mControls.playPause();
                     mTouchedAt = -HANDS_OFF_MS; // the tapped line is the sung one now: no reading-ahead wait
@@ -2407,12 +2534,7 @@ public final class MeeTunePlayerSkin {
                 mLyricLines.addView(line);
             }
         }
-        if (mLyrics != null && mLyrics.source != null && !mLyrics.source.isEmpty()) {
-            TextView source = lyricLine(context.getString(R.string.mobile_lyrics_source, mLyrics.source), 14, 0x99FFFFFF);
-            source.setTypeface(com.newtube.mobile.ui.common.AppFont.regular(source.getContext()));
-            source.setPadding(0, Math.round(12 * density), 0, 0);
-            mLyricLines.addView(source);
-        }
+        translateLyrics(); // the row over the bar with it
         mLineRow.setVisibility(lineRowVisibility(mMode));
         // While they load, the line over the bar says so; then the sung line takes over (or it goes).
         if (lyricsLoading()) showLine(context.getString(R.string.meetune_lyrics_coming));
@@ -2420,6 +2542,198 @@ public final class MeeTunePlayerSkin {
         followLyrics(mControls.position());
         if (mLyricsAsked && (mLyrics == null || mLyrics.lines.isEmpty()) && mMode == NORMAL) offerGames();
         else if (mLyrics != null && mLyrics.times == null && !mLyrics.lines.isEmpty() && mMode == NORMAL) offerPlainLyrics();
+    }
+
+    // --- MEETUNE(lyrics): whose they are, another source's, translated or romanized
+
+    private boolean lyricsOpen() {
+        return isShown() && (mMode == LYRICS || mMode == FULL);
+    }
+
+    /** The row over the bar: the lyrics page's alone. Without lyrics it keeps its room, so the controls stay put. */
+    private void showLyricsRow() {
+        boolean any = mLyrics != null && !mLyrics.lines.isEmpty();
+        mLyricsRow.setVisibility(mMode != LYRICS ? View.GONE : any ? View.VISIBLE : View.INVISIBLE);
+        if (!any) return;
+        Context context = mRoot.getContext();
+        mLyricsBy.setText(mChooserAsked ? context.getString(R.string.mobile_lyrics_provider_fetching)
+                : mTranslating ? context.getString(R.string.meetune_lyrics_translating)
+                : mLyrics.source == null || mLyrics.source.isEmpty() ? context.getString(R.string.mobile_lyrics_provider_choose)
+                : context.getString(R.string.meetune_lyrics_by, mLyrics.source));
+    }
+
+    @Nullable
+    private android.app.Activity host() {
+        Context host = mRoot.getContext();
+        while (host instanceof android.content.ContextWrapper && !(host instanceof android.app.Activity)) {
+            host = ((android.content.ContextWrapper) host).getBaseContext();
+        }
+        return host instanceof android.app.Activity ? (android.app.Activity) host : null;
+    }
+
+    /** The provider list. Saved and add-on lyrics came without the sources' own: those are asked now. */
+    private void chooseLyrics() {
+        if (mSong != null) {
+            openChooser(mSong, true);
+            return;
+        }
+        if (mChooserAsked || mVideo == null || mVideoId == null) return;
+        String id = mVideoId;
+        String title = mVideo.getTitle(), artist = mVideo.getAuthor();
+        mChooserAsked = true;
+        showLyricsRow();
+        Lyrics.fetch(id, title != null ? title : "", artist != null ? artist : "", song -> {
+            if (!id.equals(mVideoId) || !mChooserAsked) return; // the song before's
+            mChooserAsked = false;
+            showLyricsRow();
+            if (!lyricsOpen()) return;
+            if (song == null) com.newtube.mobile.ui.common.MobileSnackbar.show(mRoot.getContext(), R.string.mobile_lyrics_none);
+            else openChooser(song, false);
+        });
+    }
+
+    /** {@code current}: the lyrics on the page are {@code song}'s own, so its provider is marked. */
+    private void openChooser(Lyrics.Song song, boolean current) {
+        android.app.Activity host = host();
+        if (host == null || host.isFinishing()) return;
+        closeChooser();
+        mChooser = new LyricsSheet.Chooser(host, song, mControls::sheet, () -> {
+            mSong = song;
+            mLyrics = song.lyrics(song.shown);
+            mLyricsAsked = true;
+            showLyrics();
+        }, null);
+        mChooser.markCurrent = current;
+        mChooser.open();
+    }
+
+    private void closeChooser() {
+        mChooserAsked = false;
+        if (mChooser != null) mChooser.close();
+        mChooser = null;
+    }
+
+    /** Fetches the lyrics' translation when one is wanted and the page is open; the lines take it when it comes. */
+    private void translateLyrics() {
+        Lyrics lyrics = mLyrics;
+        String language = mTranslation;
+        boolean wanted = !language.isEmpty() && lyrics != null && !lyrics.lines.isEmpty()
+                && !lyrics.translated(language) && lyricsOpen();
+        if (wanted && mTranslating && lyrics == mTranslatingOf && language.equals(mTranslatingTo)) {
+            showLyricsRow();
+            return; // on its way
+        }
+        mTranslating = wanted;
+        mTranslatingOf = lyrics;
+        mTranslatingTo = language;
+        showLyricsRow();
+        if (!wanted) return;
+        lyrics.translate(language, ok -> {
+            if (lyrics != mLyrics || !language.equals(mTranslation)) return; // another song or language since
+            mTranslating = false;
+            showLyricsRow();
+            if (ok) retextLyrics();
+            else if (lyricsOpen()) {
+                com.newtube.mobile.ui.common.MobileSnackbar.show(mRoot.getContext(), R.string.meetune_lyrics_translate_failed);
+            }
+        });
+    }
+
+    /** The lines on the page again, romanized and translated as the settings say now. */
+    private void retextLyrics() {
+        setLyricTexts();
+        dimLine(mSung);
+        mSung = -2; // lit again, and scrolled to where it is now
+        mRoot.postOnAnimation(() -> followLyrics(mControls.position()));
+    }
+
+    private void setLyricTexts() {
+        mRomanized = MeeTune.romanizedLyrics(mRoot.getContext());
+        mTranslation = MeeTune.lyricsTranslation(mRoot.getContext());
+        if (mLyrics == null || mLyrics.lines.isEmpty()) return;
+        if (mLyrics.times == null) {
+            ((TextView) mLyricLines.getChildAt(0)).setText(mLyrics.text(mRomanized, mTranslation));
+            return;
+        }
+        for (int i = 0; i < mLyricLines.getChildCount(); i++) {
+            ((TextView) mLyricLines.getChildAt(i)).setText(mLyrics.text(i, mRomanized, mTranslation));
+        }
+    }
+
+    // The captions' translation languages (settings/PlayerPages.languageChoice).
+    private static final String[] TRANSLATIONS = {"en", "hi", "te", "ta", "kn", "ml", "mr", "bn", "gu", "pa", "ur", "ar",
+            "es", "fr", "de", "it", "pt", "ru", "uk", "pl", "nl", "ro", "tr", "fa", "iw", "ja", "ko",
+            "zh-Hans", "zh-Hant", "vi", "id", "th"};
+
+    /** Romanized lyrics on or off, and the language to translate to. */
+    private void openLyricsOptions() {
+        android.app.Activity host = host();
+        if (host == null || host.isFinishing()) return;
+        com.google.android.material.bottomsheet.BottomSheetDialog sheet =
+                Haptics.watch(new com.google.android.material.bottomsheet.BottomSheetDialog(host));
+        View content = LayoutInflater.from(host).inflate(R.layout.sheet_mobile_quality, null);
+        sheet.setContentView(content);
+        ((TextView) content.findViewById(R.id.quality_sheet_quality_title)).setText(R.string.meetune_lyrics_options);
+        LinearLayout list = content.findViewById(R.id.quality_sheet_quality_list);
+        if (Romanizer.AVAILABLE) {
+            LinearLayout row = optionRow(list, host.getString(R.string.mobile_settings_romanized_lyrics),
+                    host.getString(R.string.mobile_settings_romanized_lyrics_summary));
+            row.findViewById(R.id.quality_row_check).setVisibility(View.GONE);
+            com.newtube.mobile.ui.common.GlassSwitch knob = com.newtube.mobile.ui.common.GlassSwitch.addToRow(row,
+                    MeeTune.romanizedLyrics(host), Math.round(23 * host.getResources().getDisplayMetrics().density));
+            row.setOnClickListener(v -> {
+                boolean on = !knob.isChecked();
+                knob.setChecked(on);
+                MeeTune.setRomanizedLyrics(host, on);
+                retextLyrics();
+            });
+        }
+        View heading = optionRow(list, host.getString(R.string.meetune_lyrics_translate),
+                host.getString(R.string.meetune_lyrics_translate_summary));
+        heading.findViewById(R.id.quality_row_check).setVisibility(View.GONE);
+        heading.setClickable(false);
+        heading.setFocusable(false);
+        String chosen = MeeTune.lyricsTranslation(host);
+        java.util.List<String[]> languages = new java.util.ArrayList<>();
+        for (String code : TRANSLATIONS) {
+            Locale locale = Locale.forLanguageTag(code);
+            String name = locale.getDisplayName(), own = locale.getDisplayName(locale);
+            languages.add(new String[] {name.substring(0, 1).toUpperCase() + name.substring(1),
+                    own.equalsIgnoreCase(name) ? null : own, code});
+        }
+        java.util.Collections.sort(languages, (a, b) -> a[0].compareToIgnoreCase(b[0]));
+        languages.add(0, new String[] {host.getString(R.string.meetune_lyrics_translate_off), null, ""});
+        for (String[] language : languages) {
+            View row = optionRow(list, language[0], language[1]);
+            boolean current = language[2].equals(chosen);
+            row.findViewById(R.id.quality_row_check).setVisibility(current ? View.VISIBLE : View.INVISIBLE);
+            row.setSelected(current);
+            row.setOnClickListener(v -> {
+                sheet.dismiss(); // the page says it is translating
+                MeeTune.setLyricsTranslation(host, language[2]);
+                retextLyrics();
+                translateLyrics();
+            });
+        }
+        mControls.sheet(sheet);
+    }
+
+    /** A sheet row: its name, over a smaller grey {@code summary} when it has one. */
+    private static LinearLayout optionRow(LinearLayout list, String name, @Nullable String summary) {
+        Context context = list.getContext();
+        LinearLayout row = (LinearLayout) LayoutInflater.from(context).inflate(R.layout.item_mobile_quality_row, list, false);
+        android.text.SpannableStringBuilder label = new android.text.SpannableStringBuilder(name);
+        if (summary != null) {
+            label.append('\n').append(summary);
+            label.setSpan(new android.text.style.RelativeSizeSpan(0.87f), name.length(), label.length(),
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            label.setSpan(new android.text.style.ForegroundColorSpan(androidx.core.content.ContextCompat.getColor(
+                    context, R.color.mobile_color_on_surface_secondary)), name.length(), label.length(),
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        ((TextView) row.findViewById(R.id.quality_row_label)).setText(label);
+        list.addView(row);
+        return row;
     }
 
     private boolean mPlainHint;
@@ -2518,7 +2832,7 @@ public final class MeeTunePlayerSkin {
     /** No lyrics to read: for 6 s the line over the bar offers the games instead (once a song). */
     private void offerGames() {
         String id = mVideoId;
-        if (id == null || id.equals(mGamesHintFor)) return;
+        if (id == null || id.equals(mGamesHintFor) || !MeeTune.lyricsLine(mRoot.getContext())) return;
         mGamesHintFor = id;
         mGamesHint = true;
         mLineRow.setVisibility(View.VISIBLE);
@@ -2560,6 +2874,10 @@ public final class MeeTunePlayerSkin {
         line.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp);
         line.setTextColor(color);
         line.setTypeface(lyricsFace(line.getContext()));
+        if (mJoi != null) {
+            mJoi.styleLyrics(line);
+            if (color == 0xE6FFFFFF) line.setTextColor(Joi.alpha(mJoi.lyricsInk(),230));
+        }
         LyricsLayout.matchParentWidth(line);
         return line;
     }
@@ -2590,16 +2908,13 @@ public final class MeeTunePlayerSkin {
             }
             mLyricsMotion = motion;
         }
-        if (mRomanized != MeeTune.romanizedLyrics(context)) {
-            mRomanized = !mRomanized;
-            for (int i = 0; i < mLyrics.lines.size(); i++) ((TextView) mLyricLines.getChildAt(i)).setText(mLyrics.text(i, mRomanized));
-        }
+        if (mRomanized != MeeTune.romanizedLyrics(context)) setLyricTexts();
         int font = MeeTune.lyricsFont(context);
         if (font == mLyricsFont) return;
         mLyricsFont = font;
         android.graphics.Typeface face = lyricsFace(context);
         mLine.setTypeface(face);
-        int lines = mLyrics != null ? mLyrics.lines.size() : 0; // not the source line under them
+        int lines = mLyrics != null ? mLyrics.lines.size() : 0;
         for (int i = 0; i < Math.min(lines, mLyricLines.getChildCount()); i++) ((TextView) mLyricLines.getChildAt(i)).setTypeface(face);
     }
 
@@ -2607,8 +2922,9 @@ public final class MeeTunePlayerSkin {
     private void lightLine(int index, boolean color) {
         TextView line = (TextView) mLyricLines.getChildAt(index);
         float dp = mRoot.getResources().getDisplayMetrics().density;
-        if (mLyricsMotion == MeeTune.LYRICS_FADE && color) fadeLine(line, 0xFFFFFFFF);
-        else if (color) line.setTextColor(0xFFFFFFFF);
+        int ink=mJoi==null ? Color.WHITE : mJoi.lyricsInk();
+        if (mLyricsMotion == MeeTune.LYRICS_FADE && color) fadeLine(line, ink);
+        else if (color) line.setTextColor(ink);
         if (mLyricsMotion == MeeTune.LYRICS_GROW) {
             line.setPivotX(0f);
             line.setPivotY((line.getHeight() - line.getPaddingBottom()) / 2f);
@@ -2682,7 +2998,7 @@ public final class MeeTunePlayerSkin {
             mSung = sung;
             return;
         }
-        CharSequence karaoke = mWordLyrics && sung < mLyricLines.getChildCount() ? mLyrics.sung(sung, now, 0xFFFFFFFF, mRomanized) : null;
+        CharSequence karaoke = mWordLyrics && sung < mLyricLines.getChildCount() ? mLyrics.sung(sung, now, 0xFFFFFFFF, mRomanized, mTranslation) : null;
         if (karaoke != null) ((TextView) mLyricLines.getChildAt(sung)).setText(karaoke);
         if (sung == mSung && !mInBreak) return;
         lyricsLook();
@@ -2701,7 +3017,7 @@ public final class MeeTunePlayerSkin {
 
     /** Line {@code index} back to unsung, its lit words with it. */
     private int dimWords() {
-        return mJoi == null ? 0x59ffffff : Joi.Option.CONTRAST.on(mRoot.getContext()) ? 0xd9ffffff : 0x91ffffff;
+        return mJoi == null ? 0x59ffffff : Joi.alpha(mJoi.lyricsInk(),Joi.Option.CONTRAST.on(mRoot.getContext()) ? 217 : 145);
     }
 
     private void dimLine(int index) {
@@ -2715,7 +3031,7 @@ public final class MeeTunePlayerSkin {
         }
         if (line.getScaleX() != 1f) line.animate().scaleX(1f).scaleY(1f).setDuration(320).start();
         if (line.getShadowRadius() > 0f) line.setShadowLayer(0f, 0f, 0f, 0);
-        if (mLyrics != null && mLyrics.words != null && index < mLyrics.lines.size()) line.setText(mLyrics.text(index, mRomanized));
+        if (mLyrics != null && mLyrics.words != null && index < mLyrics.lines.size()) line.setText(mLyrics.text(index, mRomanized, mTranslation));
     }
 
     private boolean mInBreak;
@@ -2778,6 +3094,7 @@ public final class MeeTunePlayerSkin {
         float shift = 10 * mRoot.getResources().getDisplayMetrics().density;
         boolean lit = mLine.getAlpha() > 0f && mLine.length() > 0;
         boolean tappable = words.length() != 0;
+        if (tappable && !mLineRow.isClickable()) mLineRow.setPressed(false); // the page's press, from a swipe under way
         mLineRow.setClickable(tappable);
         // Not tappable, it takes the page's pressed state: its splash lit up as a grey box under the
         // Lyrics available pill at the start of every swipe down.
@@ -2923,6 +3240,8 @@ public final class MeeTunePlayerSkin {
             padPageTop();
         }
         mLineRow.setVisibility(lineRowVisibility(mode));
+        if (from == LYRICS || from == FULL) showLyricsRow();
+        else translateLyrics(); // the page opens: lyrics that came in while it was closed (the row with it)
         boolean full = mode == FULL;
         mHeadMore.setImageResource(full ? R.drawable.ic_watch_share : R.drawable.ic_meetune_more);
         mHeadMore.setContentDescription(mRoot.getContext().getString(full ? R.string.meetune_share : R.string.meetune_more));
@@ -3498,6 +3817,7 @@ public final class MeeTunePlayerSkin {
         } else if (mode == com.liskovsoft.smartyoutubetv2.common.app.models.playback.manager.PlayerConstants.PLAYBACK_MODE_PAUSE) {
             label = R.string.meetune_mode_off;
         }
+        button.setTag(mode);
         button.setImageResource(icon);
         button.setImageAlpha(label == R.string.meetune_mode_off ? 0x66 : 0xFF);
         button.setContentDescription(button.getContext().getString(label));
@@ -3532,6 +3852,7 @@ public final class MeeTunePlayerSkin {
         stopCheck();
         settleJoi();
         if (mJoi != null) Joi.refresh(mRoot.getContext(), false);
+        closeChooser();
         dropVideo();
         hide();
         ((ViewGroup) mRoot.getParent()).removeView(mRoot); // detached: the clip's player is released
@@ -3644,7 +3965,7 @@ public final class MeeTunePlayerSkin {
         @Override
         protected void onDraw(Canvas canvas) {
             if (mShaders[0] == null) return;
-            if (mMoving && hasWindowFocus()) {
+            if (mMoving && awake(this)) {
                 long now = android.os.SystemClock.uptimeMillis();
                 if (mLast != 0) mTime += Math.min(100, now - mLast) / 1000f;
                 mLast = now;
@@ -3754,6 +4075,10 @@ public final class MeeTunePlayerSkin {
             pill.setGlassShown(false);
             pill.setBackground(fill(0x33FFFFFF, 0x2EFFFFFF, 999 * dp, dp));
         }
+        // The lyrics page's translate button.
+        View options = mRoot.findViewById(R.id.meetune_player_lyrics_options);
+        ((GlassView) options.getParent()).setGlassShown(false);
+        options.setBackground(ripple(fill(0x33FFFFFF, 0x2EFFFFFF, 22 * dp, dp)));
         // The bar: a wave up to a round thumb; padded by the thumb so a drag lands where it is drawn.
         int thumb = Math.round(GlowSeek.THUMB_DP * dp);
         mSeek.setPadding(thumb, 0, thumb, 0);
@@ -3831,12 +4156,12 @@ public final class MeeTunePlayerSkin {
         for (int id : new int[] {R.id.meetune_player_previous, R.id.meetune_player_next}) {
             refill(mRoot.findViewById(id).getBackground(), (soft & 0x00FFFFFF) | 0x33000000);
         }
-        if (mLyricsOn != null) mLyricsOn.setColor((soft & 0x00FFFFFF) | 0x66000000);
+        if (mLyricsOn != null) mLyricsOn.setColor(com.newtube.mobile.ui.common.Glass.solidOnDark((soft & 0x00FFFFFF) | 0x66000000));
     }
 
     private static android.graphics.drawable.GradientDrawable rounded(int color, float radius) {
         android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
-        shape.setColor(color);
+        shape.setColor(com.newtube.mobile.ui.common.Glass.solidOnDark(color));
         shape.setCornerRadius(radius);
         return shape;
     }
@@ -3863,14 +4188,15 @@ public final class MeeTunePlayerSkin {
             ((android.graphics.drawable.GradientDrawable) ((android.graphics.drawable.LayerDrawable) fill).getDrawable(0))
                     .setColors(sheen(color));
         } else {
-            ((android.graphics.drawable.GradientDrawable) fill).setColor(color);
+            ((android.graphics.drawable.GradientDrawable) fill).setColor(com.newtube.mobile.ui.common.Glass.solidOnDark(color));
         }
     }
 
     /** {@code fill} brighter at the top, fainter at the bottom (top to bottom). */
     private static int[] sheen(int fill) {
         int a = fill >>> 24, rgb = fill & 0x00FFFFFF;
-        return new int[] {Math.min(255, a * 3 / 2) << 24 | rgb, (a * 2 / 3) << 24 | rgb};
+        return new int[] {com.newtube.mobile.ui.common.Glass.solidOnDark(Math.min(255, a * 3 / 2) << 24 | rgb),
+                com.newtube.mobile.ui.common.Glass.solidOnDark((a * 2 / 3) << 24 | rgb)};
     }
 
     private static android.graphics.drawable.RippleDrawable ripple(android.graphics.drawable.Drawable content) {
@@ -4080,12 +4406,19 @@ public final class MeeTunePlayerSkin {
      * quick second swipe used to land beside it and do nothing.
      */
     private boolean onCover(float rawX, float rawY) {
-        if (mMode != NORMAL || mArt.getVisibility() != View.VISIBLE) return false;
         int[] at = new int[2];
         ((View) mArt.getParent()).getLocationOnScreen(at);
         float left = at[0] + mArt.getLeft();
+        return rawX >= left && rawX <= left + mArt.getWidth() && besideCover(rawY);
+    }
+
+    /** As {@link #onCover}, beside it too: a tall moving cover is a narrow card, and a swipe often starts next to it. */
+    private boolean besideCover(float rawY) {
+        if (mMode != NORMAL || mArt.getVisibility() != View.VISIBLE) return false;
+        int[] at = new int[2];
+        ((View) mArt.getParent()).getLocationOnScreen(at);
         float top = at[1] + mArt.getTop();
-        return rawX >= left && rawX <= left + mArt.getWidth() && rawY >= top && rawY <= top + mArt.getHeight();
+        return rawY >= top && rawY <= top + mArt.getHeight();
     }
 
     /** Where a touch that began on the cover went down (raw px), or null. */
@@ -4093,6 +4426,8 @@ public final class MeeTunePlayerSkin {
     @Nullable private android.view.VelocityTracker mSwipeVelocity;
     /** The cover is following the finger (a sideways drag that began on it at rest). */
     private boolean mCoverDragging;
+    /** The travel that began the drag: the cover moves from there, or it jumped by it. */
+    private float mCoverFrom;
 
     /**
      * MEETUBE(issue #413): a swipe across the cover changes the song. Sideways drags reach the page:
@@ -4103,7 +4438,7 @@ public final class MeeTunePlayerSkin {
     private void swipeCover(android.view.MotionEvent event) {
         switch (event.getActionMasked()) {
             case android.view.MotionEvent.ACTION_DOWN:
-                mSwipeDown = onCover(event.getRawX(), event.getRawY())
+                mSwipeDown = (mLand ? onCover(event.getRawX(), event.getRawY()) : besideCover(event.getRawY()))
                         ? new float[] {event.getRawX(), event.getRawY()} : null;
                 if (mSwipeVelocity != null) mSwipeVelocity.clear();
                 else mSwipeVelocity = android.view.VelocityTracker.obtain();
@@ -4116,16 +4451,17 @@ public final class MeeTunePlayerSkin {
                 if (!mCoverDragging && Math.abs(dx) > android.view.ViewConfiguration.get(mRoot.getContext()).getScaledTouchSlop()
                         && Math.abs(dx) > Math.abs(event.getRawY() - mSwipeDown[1]) * 1.5f
                         && !mArtLeaving && SWINGS.get(mArt) == null) {
+                    mCoverFrom = dx;
                     mCoverDragging = true; // not while a song change swings it: that swing owns it
                 }
                 // The cover rides the finger the way a song change swings it: turning, shrinking and
                 // fading as it goes, so letting go just carries on the same motion.
-                if (mCoverDragging) place(mArt, Math.max(-1f, Math.min(1f, dx / artDist())), artDist(), 24f);
+                if (mCoverDragging) place(mArt, Math.max(-1f, Math.min(1f, (dx - mCoverFrom) / artDist())), artDist(), 24f);
                 break;
             case android.view.MotionEvent.ACTION_POINTER_DOWN:
             case android.view.MotionEvent.ACTION_CANCEL:
                 mSwipeDown = null; // a pinch, or the container took the drag down to minimize
-                settleCover(0);
+                settleCover(0, 0f);
                 break;
             case android.view.MotionEvent.ACTION_UP:
                 float[] down = mSwipeDown;
@@ -4135,34 +4471,49 @@ public final class MeeTunePlayerSkin {
                 mSwipeVelocity.computeCurrentVelocity(1000);
                 int swipe = coverSwipe(event.getRawX() - down[0], event.getRawY() - down[1],
                         mSwipeVelocity.getXVelocity(), mArt.getWidth(), mRoot.getResources().getDisplayMetrics().density);
-                settleCover(swipe);
+                if (swipe > 0 && !MiniPlayerBridge.hasPrevious()) { // Previous only restarts this song: the cover stays
+                    settleCover(0, 0f);
+                    Haptics.nav(mRoot, 22, 255);
+                    playPrevious();
+                    break;
+                }
+                long out = settleCover(swipe, mSwipeVelocity.getXVelocity());
                 if (swipe == 0) break;
                 Haptics.nav(mRoot, 22, 255); // a firm buzz the song changed (the platform click went unfelt)
-                if (swipe < 0) playNext();
-                else playPrevious();
+                // Once the cover is out: changing the song holds the screen up for some frames, and a
+                // cover half way out stood still for them.
+                mRoot.postDelayed(swipe < 0 ? this::playNext : this::playPrevious, out);
                 break;
         }
     }
 
     /**
      * A dragged cover let go: back to rest on its spring (no swipe), or on out to the side it was
-     * pulled to; the song change then carries it from there. A song that never changes (no next
-     * one) brings it back.
+     * pulled to at the finger's {@code speed} (px a second), the song's name with it; the new song
+     * comes in once they are out. A song that never changes (no next one) brings both back.
+     * Returns how long the way out takes.
      */
-    private void settleCover(int swipe) {
-        if (!mCoverDragging) return;
+    private long settleCover(int swipe, float speed) {
+        if (!mCoverDragging) return 0;
         mCoverDragging = false;
         if (swipe == 0) {
             swing(mArt, 0f, 320, artDist(), 24f, null);
-            return;
+            return 0;
         }
         String id = mVideoId;
-        swing(mArt, swipe, 200, artDist(), 24f, null);
+        View names = (View) mTitle.getParent();
+        float nameDist = mRoot.getWidth() * 0.3f;
+        Float at = SWUNG.get(mArt);
+        float left = artDist() * (1f - Math.min(1f, Math.abs(at != null ? at : 0f)));
+        long ms = Math.max(90, Math.min(180, Math.round(left / Math.max(1f, Math.abs(speed)) * 1000)));
+        swing(mArt, swipe, ms, artDist(), 24f, null);
+        swing(names, swipe, ms, nameDist, 0f, null);
         mRoot.postDelayed(() -> {
-            if (java.util.Objects.equals(id, mVideoId) && !mArtLeaving && SWINGS.get(mArt) == null) {
-                swing(mArt, 0f, 440, artDist(), 24f, null);
-            }
+            if (!java.util.Objects.equals(id, mVideoId) || mArtLeaving) return;
+            if (SWINGS.get(mArt) == null) swing(mArt, 0f, 440, artDist(), 24f, null);
+            if (SWINGS.get(names) == null) swing(names, 0f, 440, nameDist, 0f, null);
         }, 1500);
+        return ms;
     }
 
     /**
@@ -4213,7 +4564,7 @@ public final class MeeTunePlayerSkin {
             mSeekLabel.setTextSize(14);
             mSeekLabel.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
             android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
-            pill.setColor(0x73000000);
+            pill.setColor(com.newtube.mobile.ui.common.Glass.solidOnDark(0x73000000));
             pill.setCornerRadius(100 * dp);
             mSeekLabel.setBackground(pill);
             mSeekLabel.setPadding(Math.round(14 * dp), Math.round(7 * dp), Math.round(14 * dp), Math.round(7 * dp));
@@ -4238,17 +4589,30 @@ public final class MeeTunePlayerSkin {
         mRoot.postDelayed(mHideSeekLabel, 700);
     }
 
-    /** The queue scrolled down: a swipe down scrolls it back, it doesn't minimize the player. */
-    /** A swipe from (rawX, rawY) is the page's own: a game's board plays swipes, a scrolled queue scrolls back. */
+    /** A swipe from (rawX, rawY) is the page's own: a game's board plays swipes, a scrolled queue, lyrics or games list scrolls back. */
     boolean holdsSwipeDown(float rawX, float rawY) {
         if (mMode == GAMES) {
-            if (mGamesPage == null || !mGamesPage.hasGame()) return false;
-            View field = mGamesPage.findViewById(R.id.game_field);
-            int[] at = new int[2];
-            field.getLocationOnScreen(at);
-            return rawX >= at[0] && rawX < at[0] + field.getWidth() && rawY >= at[1] && rawY < at[1] + field.getHeight();
+            if (mGamesPage == null) return false;
+            if (mGamesPage.hasGame()) {
+                View field = mGamesPage.findViewById(R.id.game_field);
+                return isOver(field, field.getHeight(), rawX, rawY);
+            }
+            return scrollsBack(mGamesPage.findViewById(R.id.game_picker), rawX, rawY);
         }
-        return mMode == QUEUE && mQueueList.canScrollVertically(-1);
+        if (mMode == QUEUE) return scrollsBack(mQueueList, rawX, rawY);
+        return (mMode == LYRICS || mMode == FULL) && scrollsBack(mLyricsScroll, rawX, rawY);
+    }
+
+    private static boolean scrollsBack(View list, float rawX, float rawY) {
+        // The lyrics run on under the controls: only the part that shows is theirs.
+        int height = list instanceof LyricsScroll ? ((LyricsScroll) list).room() : list.getHeight();
+        return list.canScrollVertically(-1) && isOver(list, height, rawX, rawY);
+    }
+
+    static boolean isOver(View view, int height, float rawX, float rawY) {
+        int[] at = new int[2];
+        view.getLocationOnScreen(at);
+        return rawX >= at[0] && rawX < at[0] + view.getWidth() && rawY >= at[1] && rawY < at[1] + height;
     }
 
     /** The tapped card's cover on screen: the opening page grows its own out of it (follow, 1 to 0). */
@@ -4422,13 +4786,13 @@ public final class MeeTunePlayerSkin {
     }
 
     /** The heart is YouTube Music's like (MeeTube's video like never takes for a song). */
-    private void like() {
+    void like() {
         if (mVideo != null && mRoot.getContext() instanceof android.app.Activity) {
             com.newtube.mobile.ui.meetune.MeeTune.toggleLike((android.app.Activity) mRoot.getContext(), mVideo, this::update);
         }
     }
 
-    private boolean liked() {
+    boolean liked() {
         return mVideo != null && com.newtube.mobile.ui.meetune.MeeTune.liked(mVideo.videoId);
     }
 
@@ -4455,8 +4819,8 @@ public final class MeeTunePlayerSkin {
         if (mBlobs != null) mBlobs.setMoving(playing);
         if (mWasPlaying != null && mWasPlaying != playing) popTitle(playing);
         mWasPlaying = playing;
-        if (mCanvasPlayer != null && mCanvasPlayer.getPlayWhenReady() != playing) {
-            mCanvasPlayer.setPlayWhenReady(playing); // the moving cover rests while the song does
+        if (mCanvasPlayer != null && mCanvasPlayer.getPlayWhenReady() != (playing && !mUnderLock)) {
+            mCanvasPlayer.setPlayWhenReady(playing && !mUnderLock); // the moving cover rests while the song does
         }
         int star = liked() ? R.drawable.ic_meetune_heart_filled : R.drawable.ic_meetune_heart;
         mLike.setImageResource(star);
@@ -4472,6 +4836,11 @@ public final class MeeTunePlayerSkin {
             Format heard = mControls.audioFormat();
             mJoi.update(liked(), ((TextView)mRoot.findViewById(R.id.meetune_player_device)).getText(),
                     mFormat.getText(), heard == null ? 0 : heard.sampleRate);
+        }
+        android.widget.ImageView modeButton = mRoot.findViewById(R.id.meetune_player_mode);
+        int playMode = MeeTune.playMode(mRoot.getContext());
+        if (modeButton != null && !Integer.valueOf(playMode).equals(modeButton.getTag())) {
+            showPlayMode(modeButton, playMode); // changed from the notification or the lock screen
         }
         followLyrics(position);
         if (mAudio != null && !mVolume.isPressed()) { // the keys moved it, or the drag ended between steps
@@ -4832,7 +5201,7 @@ public final class MeeTunePlayerSkin {
         }
 
         private void drawDisc(Canvas canvas) {
-            if (mSpinning && hasWindowFocus() && mStraight == 0f) {
+            if (mSpinning && awake(this) && mStraight == 0f) {
                 long now = android.os.SystemClock.uptimeMillis();
                 if (mSpunAt != 0) mAngle = (mAngle + (now - mSpunAt) * 360f / TURN_MS) % 360f;
                 mSpunAt = now;
@@ -4940,10 +5309,31 @@ public final class MeeTunePlayerSkin {
 
         public GlowSeek(Context context, AttributeSet attrs) {
             super(context, attrs);
+            setLayoutDirection(LAYOUT_DIRECTION_LTR);
             mDensity = getResources().getDisplayMetrics().density;
             mFill.setColor(0xF2FFFFFF);
             mHalo.setColor(0x73FFFFFF);
             mHalo.setMaskFilter(new BlurMaskFilter(7 * mDensity, BlurMaskFilter.Blur.NORMAL));
+        }
+
+        /** MEETUNE(seek glow): the song's bar only, once it knows its song's colour; null: no glow picked, or none to draw. */
+        @Nullable private MeeTuneSeekTail mTail;
+        private int mTailAccent;
+
+        void setTailColor(int accent) {
+            if (mTail == null) mTail = new MeeTuneSeekTail(mDensity);
+            mTailAccent = accent;
+            invalidate();
+        }
+
+        /** The glow under the played part, whose paint turns to its colours; false when it is off. */
+        private boolean drawTail(Canvas canvas, float left, float x, float cy, float half) {
+            int kind = mTail != null ? com.newtube.mobile.ui.meetune.MeeTune.seekGlow(getContext()) : MeeTuneSeekTail.OFF;
+            if (kind == MeeTuneSeekTail.OFF || x <= left) return false;
+            int color = MeeTuneSeekTail.color(kind, mTailAccent);
+            mTail.draw(canvas, left, x, cy, half, color);
+            mFill.setShader(mTail.shader(left, x, color));
+            return true;
         }
 
         /** The song's bar only (not the volume): the picture picked in MeeTune's Settings, in place of the dot. */
@@ -5087,8 +5477,9 @@ public final class MeeTunePlayerSkin {
             if (mMoving) {
                 long now = android.os.SystemClock.uptimeMillis();
                 if (mPhaseAt != 0) mPhase = (mPhase + (now - mPhaseAt) * WAVE_SPEED) % (float) (2 * Math.PI);
-                mPhaseAt = now;
-                if (hasWindowFocus()) postInvalidateOnAnimation(); // under a menu the wave holds (issue #488)
+                boolean flowing = awake(this); // under a sheet or a moving menu the wave holds (issue #488)
+                mPhaseAt = flowing ? now : 0; // and flows on from there, without a jump
+                if (flowing) postInvalidateOnAnimation();
             } else {
                 mPhaseAt = 0;
             }
@@ -5100,8 +5491,13 @@ public final class MeeTunePlayerSkin {
                     mWave.lineTo(t, cy + amp * (float) Math.sin(2 * Math.PI * (t - start) / wave - mPhase));
                 }
                 mWave.lineTo(played, cy + amp * (float) Math.sin(2 * Math.PI * (played - start) / wave - mPhase));
-                mFill.setColor(mWaveColor);
+                mFill.setColor(0xFFFFFFFF);
+                mFill.setStyle(Paint.Style.FILL);
+                boolean tail = drawTail(canvas, start, played, cy, stroke / 2f);
+                mFill.setStyle(Paint.Style.STROKE);
+                if (!tail) mFill.setColor(mWaveColor);
                 canvas.drawPath(mWave, mFill);
+                mFill.setShader(null);
             }
             mFill.setStyle(Paint.Style.FILL);
             if (mPicture != null) {
@@ -5136,26 +5532,36 @@ public final class MeeTunePlayerSkin {
                 canvas.clipPath(mCapsule);
                 mFill.setColor(0x47FFFFFF);
                 canvas.drawRect(0, cy - half, w, cy + half, mFill);
+                canvas.restoreToCount(save);
                 mFill.setColor(0xF2FFFFFF);
+                drawTail(canvas, 0, x, cy, half); // around the track, so not inside its clip
+                save = canvas.save();
+                canvas.clipPath(mCapsule);
                 canvas.drawRect(0, cy - half, x, cy + half, mFill);
                 canvas.restoreToCount(save);
+                mFill.setShader(null);
             } else {
                 // ponytail: a drawn pattern, the same for every song: YouTube gives no waveform to show.
                 float bar = 3 * mDensity, step = 5.5f * mDensity;
                 int count = (int) ((w + step - bar) / step);
                 float lead = (w - (count * step - (step - bar))) / 2f;
+                boolean tail = drawTail(canvas, 0, x, cy, 3 * mDensity);
+                Shader glow = tail ? mFill.getShader() : null;
                 for (int i = 0; i < count; i++) {
                     float left = lead + i * step;
                     double level = 0.5 + 0.28 * Math.sin(i * 0.55) + 0.22 * Math.sin(i * 1.9 + 1);
                     float half = (float) (2 + 9 * level) * mDensity * (1f + 0.15f * mPop);
+                    mFill.setShader(null);
                     mFill.setColor(0x47FFFFFF);
                     canvas.drawRoundRect(left, cy - half, left + bar, cy + half, bar / 2f, bar / 2f, mFill);
                     float done = Math.max(0f, Math.min(1f, (x - left) / bar)); // the bar being played fills up
                     if (done > 0f) {
+                        mFill.setShader(glow);
                         mFill.setColor(Math.round(0xF2 * done) << 24 | 0x00FFFFFF);
                         canvas.drawRoundRect(left, cy - half, left + bar, cy + half, bar / 2f, bar / 2f, mFill);
                     }
                 }
+                mFill.setShader(null);
             }
             if (mPicture != null) drawPicture(canvas, x, cy);
         }
@@ -5197,7 +5603,9 @@ public final class MeeTunePlayerSkin {
                 int left = getPaddingLeft();
                 float x = left + (getWidth() - left - getPaddingRight()) * (float) progress / range;
                 float cy = getHeight() / 2f;
+                drawTail(canvas, left, x, cy, half);
                 canvas.drawRoundRect(left, cy - half, Math.max(x, left + 2 * half), cy + half, half, half, mFill);
+                mFill.setShader(null);
             }
             if (mPicture != null && range > 0) {
                 int left = getPaddingLeft();

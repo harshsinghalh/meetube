@@ -36,8 +36,9 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
     private final ImageView image;
     private final Matrix matrix = new Matrix();
     private final float focus;
-    private final boolean moves;
-    private final long cycle;
+    private boolean moves;
+    private JoiStyle design = new JoiStyle();
+    private long cycle;
     private final long start = SystemClock.uptimeMillis();
     private PlayerView surface;
     private Uri video;
@@ -61,6 +62,27 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
         image.setScaleType(ImageView.ScaleType.MATRIX);
         image.setImageDrawable(new MeeTuneCover(title));
         addView(image, new LayoutParams(-1, -1));
+    }
+
+    void design(JoiStyle style) {
+        design = style;
+        int motion = style.range("motion",0,3);
+        moves = motion != 1 && Joi.animate(getContext());
+        cycle = motion < 2 ? new long[]{24000,15500,9500}[Option.SPEED.value(getContext())]
+                : motion == 2 ? 18000 : 9000;
+        android.graphics.ColorMatrix matrix = new android.graphics.ColorMatrix();
+        float saturation = new float[]{1f,0f,1.52f,.7f,.42f}[style.range("filter",0,4)];
+        matrix.setSaturation(saturation);
+        float light = style.range("light",-60,60);
+        float warm = style.get("filter") == 3 ? 22 : style.get("filter") == 4 ? -22 : 0;
+        float k = 1 + style.range("contrast",-40,50)*.01f;
+        light += (1-k)*128;
+        matrix.postConcat(new android.graphics.ColorMatrix(new float[]{
+            k,0,0,0,light+warm, 0,k,0,0,light, 0,0,k,0,light-warm, 0,0,0,1,0}));
+        image.setColorFilter(new android.graphics.ColorMatrixColorFilter(matrix));
+        frame();
+        removeCallbacks(tick);
+        if (moves && isAttachedToWindow()) postOnAnimation(tick);
     }
 
     void load(String url, String picked, boolean isVideo) {
@@ -111,11 +133,14 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
         int iw = image.getDrawable().getIntrinsicWidth(), ih = image.getDrawable().getIntrinsicHeight();
         if (iw <= 0 || ih <= 0 || w <= 0 || h <= 0) return;
         double t = (SystemClock.uptimeMillis() - start) * Math.PI * 2 / cycle;
+        if (design.get("spatial") == 1 && moves) t += getY()*.001f;
         float zoom = moves ? (float)(1.035 - .035 * Math.cos(t)) : 1;
-        float scale = Math.max(w / iw, h / ih) * zoom;
+        float scale = (design.get("crop") == 2 ? Math.min(w / iw, h / ih) : Math.max(w / iw, h / ih))
+                * zoom * (1f + design.range("zoom",0,65)*.01f);
         matrix.setScale(scale, scale);
         matrix.postTranslate((w - iw * scale) * (moves ? .5f + .13f * (float)Math.sin(t) : .5f),
-                (h - ih * scale) * focus);
+                (h - ih * scale) * (design.get("focus") == 0 ? focus : (design.range("focus",1,3)-1)*.5f)
+                + (moves && design.get("spatial")==1 ? (float)Math.sin(t)*h*.012f : 0));
         image.setImageMatrix(matrix);
     }
 

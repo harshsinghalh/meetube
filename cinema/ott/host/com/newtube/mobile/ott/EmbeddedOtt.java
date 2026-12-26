@@ -57,7 +57,7 @@ public final class EmbeddedOtt implements View.OnAttachStateChangeListener, Play
             Bundle result = context.getContentResolver().call(uri,"save",null,changes);
             return result != null && result.getBoolean("saved");
         };
-        HostHooks.search = activity -> com.newtube.mobile.ui.search.SiriGlow.play(activity,true);
+        HostHooks.search = activity -> com.newtube.mobile.ui.search.SiriGlow.playOnce(activity);
         HostHooks.refresh = context -> {
             if (context.getSharedPreferences(EFFECTS,0).getBoolean("sound",true))
                 com.newtube.mobile.ui.common.RefreshFeedback.sound(context,
@@ -89,6 +89,13 @@ public final class EmbeddedOtt implements View.OnAttachStateChangeListener, Play
     private final Runnable applyVideoOptions = this::recreateLayers;
     private final SharedPreferences.OnSharedPreferenceChangeListener onOptions = this::changed;
     private void changed(SharedPreferences ignored, String key) {
+        if (key != null) switch (key) {
+            case "safe": case "motion": case "seek": case "particles": case "words":
+            case "edges": case "left": case "right": case "corners": case "sparkle":
+            case "gradient": case "spread": case "falloff": case "cuts": case "brightness":
+            case "colour": case "strength": case "smooth": case "precision": case "performance": break;
+            default: return; // no Surface or WebView teardown for labels, captions, haptics, etc.
+        }
         video.removeCallbacks(applyVideoOptions);
         video.post(applyVideoOptions);
     }

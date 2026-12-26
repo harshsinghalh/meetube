@@ -487,6 +487,8 @@
     <string name="mobile_settings_progress_glow_summary">Uma luz suave no fim da barra de progresso e na linha de assistido dos vídeos</string>
     <string name="mobile_settings_search_glow">Brilho da pesquisa</string>
     <string name="mobile_settings_search_glow_summary">As bordas da tela acendem nas cores da Siri quando a Pesquisa abre</string>
+    <string name="mobile_settings_search_glow_keep">Manter o brilho da pesquisa</string>
+    <string name="mobile_settings_search_glow_keep_summary">O brilho da pesquisa fica até os resultados chegarem, em vez de sumir logo</string>
     <string name="mobile_settings_typing_glow">Brilho ao digitar</string>
     <string name="mobile_settings_typing_glow_summary">Sua pesquisa brilha nas cores da Siri enquanto você digita</string>
     <string name="mobile_settings_short_ends">Quando um Short termina</string>
@@ -501,6 +503,10 @@
     <string name="mobile_settings_home_cast">Botão de transmitir</string>
     <string name="mobile_settings_home_chips">Chips da Início</string>
     <string name="mobile_settings_home_chips_summary">Mostrar os chips de tópicos sob a barra superior da Início</string>
+    <string name="mobile_settings_subs_strip">Canais em Inscrições</string>
+    <string name="mobile_settings_subs_strip_summary">Mostrar a fileira de fotos dos canais no topo de Inscrições</string>
+    <string name="mobile_settings_subs_posts">Posts da comunidade em Inscrições</string>
+    <string name="mobile_settings_subs_posts_summary">Mostrar os posts mais recentes dos seus canais entre os vídeos</string>
     <string name="mobile_settings_haptics">Vibração tátil</string>
     <string name="mobile_settings_haptics_summary">Uma pequena vibração nos toques, arrastos e toques longos</string>
     <string name="mobile_settings_haptics_strength">Intensidade</string>
@@ -577,6 +583,8 @@
     <string name="mobile_settings_coffee_elsewhere_emoji">🌍</string>
     <string name="mobile_settings_coffee_elsewhere">Outro lugar</string>
     <string name="mobile_settings_coffee_elsewhere_summary">Buy Me a Coffee · $</string>
+    <string name="mobile_settings_coffee_russia">Rússia</string>
+    <string name="mobile_settings_coffee_russia_summary">Para quem apoia da Rússia · Boosty</string>
     <string name="mobile_settings_coffee_upi_label">ID UPI</string>
     <string name="mobile_settings_coffee_copy">Copiar</string>
     <string name="mobile_settings_coffee_copied">ID UPI copiado</string>
@@ -668,6 +676,8 @@
     <string name="mobile_settings_notify_channels_master_summary">Desativado: nenhum canal notifica você. O sino de cada canal fica como você deixou</string>
     <string name="mobile_settings_notify_select_all">Selecionar tudo</string>
     <string name="mobile_settings_widget_glass">Transparência do widget</string>
+    <string name="mobile_settings_shorts_icon">Ícone dos Shorts do YouTube</string>
+    <string name="mobile_settings_shorts_icon_summary">O ícone inclinado dos Shorts, como no YouTube, na aba Shorts</string>
     <string name="mobile_settings_shorts_nav">Barra de navegação nos Shorts</string>
     <string name="mobile_settings_shorts_nav_summary">Mantém a barra de navegação abaixo do short. Desativada, os Shorts ocupam a tela inteira e a barra se esconde</string>
     <string name="mobile_settings_shake_report">Agitar para relatar um erro</string>
@@ -761,4 +771,30 @@
     <string name="mobile_settings_new_ring">Anel de vídeos novos</string>
     <string name="mobile_settings_new_ring_accent">Cor de destaque</string>
     <string name="mobile_settings_new_ring_google">Arco-íris do Google</string>
+    <string name="mobile_settings_restore_session">Restaurar última sessão</string>
+    <string name="mobile_settings_restore_session_summary">Reabre o MeeTube ou o MeeTune de onde você parou, incluindo a última aba, playlist, busca ou vídeo pausado</string>
+    <string name="mobile_settings_nav_style_liquid">Líquido</string>
+    <string name="mobile_settings_nav_liquid_warning">Esta barra é vidro líquido de verdade: ela distorce a página embaixo dela a cada quadro. Gasta mais bateria, pode esquentar o celular e a rolagem pode ficar menos fluida. Você pode voltar para outro estilo quando quiser.</string>
+    <string name="mobile_settings_nav_liquid_weak">Este celular é mais lento do que a barra Líquido pede (6 GB de memória e um processador de 2,6 GHz), então o MeeTube pode travar um pouco com ela.</string>
+    <string name="mobile_settings_nav_liquid_old_android">O vidro que distorce a página precisa do Android 13 ou mais recente. Neste celular a barra Líquido fica como Glassy.</string>
+    <string name="mobile_settings_nav_liquid_use">Usar Líquido</string>
+
+    <!-- issue #740 -->
+    <string name="mobile_settings_renderer">Renderizador de vídeo</string>
+    <string name="mobile_settings_renderer_auto_desc">A melhor opção para cada vídeo: SurfaceView para HDR e altas taxas de quadros, TextureView para o resto</string>
+    <string name="mobile_settings_renderer_texture_desc">Sempre TextureView. Mais fluido com as animações e o vidro do player; vídeos HDR perdem o visual HDR</string>
+    <string name="mobile_settings_renderer_surface_desc">Sempre SurfaceView. Mais leve para o celular e mantém o HDR; Shorts e o miniplayer continuam no TextureView</string>
+    <string name="mobile_settings_solid">Desativar transparência</string>
+    <string name="mobile_settings_solid_summary">Barras, botões, menus e painéis em cores sólidas, sem nada aparecendo por trás. Funciona com ou sem o OG Mode</string>
+    <string name="mobile_settings_battery_manual">Modo Lite</string>
+    <string name="mobile_settings_battery_manual_summary">Para celulares mais lentos e mais bateria: sem animações, desfoque, brilho ao redor do vídeo ou prévias automáticas</string>
+    <string name="mobile_settings_battery_manual_on">Modo Lite ativado</string>
+    <string name="mobile_settings_codec_auto">Automático</string>
+
+    <!-- issue #757 -->
+    <string name="mobile_settings_links">Abrir links do YouTube no MeeTube</string>
+    <string name="mobile_settings_links_on">Ativado. Links do YouTube de outros apps abrem aqui</string>
+    <string name="mobile_settings_links_some">Ativado para %1$d de %2$d endereços. Toque para adicionar o restante</string>
+    <string name="mobile_settings_links_off">Desativado. Toque e adicione todos os endereços. Se o app do YouTube ainda abrir os links, desative também os links compatíveis dele</string>
+    <string name="mobile_settings_links_choose">Escolha nas configurações do Android se os links do YouTube de outros apps abrem aqui</string>
 </resources>

@@ -80,6 +80,49 @@ public class GlassSource extends FrameLayout {
         }
     }
 
+    /**
+     * MEETUBE(shorts slide): this page as it is now, without its background effect, and the bars
+     * {@code over} it: one GPU copy. Null where the page isn't recorded (Android 11 and older,
+     * Battery saving) or the copy fails.
+     */
+    @Nullable
+    public android.graphics.Bitmap picture(View... over) {
+        if (!HARDWARE || !sampling || Glass.flat() || !node.hasDisplayList()) return null;
+        try {
+            return android.graphics.Bitmap.createBitmap(new android.graphics.Picture() {
+                @Override
+                public int getWidth() {
+                    return GlassSource.this.getWidth();
+                }
+
+                @Override
+                public int getHeight() {
+                    return GlassSource.this.getHeight();
+                }
+
+                @Override
+                public boolean requiresHardwareAcceleration() {
+                    return true;
+                }
+
+                @Override
+                public void draw(@NonNull Canvas canvas) {
+                    canvas.drawRenderNode(node);
+                    for (View bar : over) {
+                        if (bar != null && bar.isShown() && bar.getAlpha() > 0f) {
+                            int save = canvas.save();
+                            canvas.translate(bar.getX(), bar.getY());
+                            bar.draw(canvas);
+                            canvas.restoreToCount(save);
+                        }
+                    }
+                }
+            });
+        } catch (RuntimeException | OutOfMemoryError e) {
+            return null;
+        }
+    }
+
     @Override
     public void onViewAdded(View child) {
         super.onViewAdded(child);
@@ -88,7 +131,7 @@ public class GlassSource extends FrameLayout {
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
-        if (node != null && sampling && !BatterySaver.lite() && canvas.isHardwareAccelerated()) {
+        if (node != null && sampling && !Glass.flat() && canvas.isHardwareAccelerated()) {
             if (mEffect != null && mEffect.getVisibility() == VISIBLE) {
                 super.drawChild(canvas, mEffect, getDrawingTime());
             }

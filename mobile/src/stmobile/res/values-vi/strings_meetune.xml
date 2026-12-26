@@ -216,7 +216,7 @@
     <string name="meetune_stream_normal_summary">Khoảng 128 kbps, tốn ít dữ liệu hơn</string>
     <string name="meetune_stream_low">Thấp</string>
     <string name="meetune_stream_low_summary">Khoảng 70 kbps, dành cho mạng chậm hoặc tiết kiệm dữ liệu</string>
-    <string name="meetune_download_high_summary">AAC 128 kbps, chất lượng âm thanh tốt nhất khi tải bài hát</string>
+    <string name="meetune_download_high_summary">Âm thanh như khi nghe trực tuyến: Opus tới 160 kbps, hoặc AAC 256 với Premium</string>
     <string name="meetune_download_low_summary">AAC 48 kbps, dung lượng chỉ khoảng một phần ba</string>
     <plurals name="meetune_download_count">
         <item quantity="one">%1$d bài hát trên điện thoại này</item>
@@ -384,6 +384,9 @@
     <string name="meetune_downloads_paused">Đã tạm dừng %1$d lượt tải</string>
     <string name="meetune_downloads_resumed">Đã tiếp tục %1$d lượt tải</string>
     <string name="meetune_downloads_cancelled">Đã hủy %1$d lượt tải</string>
+    <string name="meetune_downloads_delete_title">Xóa bản tải xuống (%1$d)?</string>
+    <string name="meetune_downloads_delete_body">Các tệp bài hát sẽ bị xóa khỏi điện thoại này. Không thể hoàn tác.</string>
+    <string name="meetune_downloads_deleted">Đã xóa %1$d bản tải xuống</string>
     <string name="meetune_downloads_none_coming">Không có gì đang tải</string>
     <string name="meetune_local">Nhạc trên điện thoại</string>
     <string name="meetune_local_summary">Tệp nhạc của bạn</string>
@@ -425,4 +428,14 @@
     <string name="meetune_min_total">Hiện tổng thời lượng</string>
     <string name="meetune_min_no_volume">Ẩn thanh âm lượng</string>
     <string name="meetune_min_no_handle">Ẩn tay cầm trình phát</string>
+    <string name="meetune_artist_none">Bài hát này không có trang nghệ sĩ</string>
+    <string name="meetune_cache">Lưu vào bộ nhớ đệm</string>
+    <string name="meetune_caching">Đang lưu bài hát vào bộ nhớ đệm: %1$d</string>
+    <string name="meetune_cache_done">Bài hát trong bộ nhớ đệm: %1$d trên %2$d</string>
+    <string name="meetune_cache_off">Không thể lưu bài hát vào bộ nhớ đệm khi đang bật phát SABR</string>
+    <string name="meetune_delete_downloads">Xóa bản tải xuống</string>
+    <string name="meetune_no_downloads">Chưa tải xuống bài hát nào trong số này</string>
+    <string name="meetune_remove_cards_ask">Xóa %1$d mục khỏi thư viện? Danh sách phát do bạn tạo sẽ bị xóa vĩnh viễn.</string>
+    <string name="meetune_swipe_anywhere">Vuốt xuống ở bất kỳ đâu để thu nhỏ</string>
+    <string name="meetune_swipe_anywhere_summary">Vuốt xuống từ bất kỳ phần nào của trình phát để thu nhỏ. Khi tắt, chỉ vuốt từ phía trên mới thu nhỏ</string>
 </resources>

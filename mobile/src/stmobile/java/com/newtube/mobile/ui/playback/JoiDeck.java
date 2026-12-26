@@ -133,8 +133,15 @@ final class JoiDeck extends FrameLayout {
         requestLayout();
     }
 
+    private com.newtube.mobile.ui.meetune.JoiStyle design = com.newtube.mobile.ui.meetune.JoiStyle.playing(getContext(),null);
+    void design(String id) { design = com.newtube.mobile.ui.meetune.JoiStyle.playing(getContext(), id); }
+    int lyricsInk() { return design.lyricsInk(); }
+    void styleLyrics(TextView line) { design.type(line,3); }
+
     void colour(int colour) {
-        palette = new Joi.Palette(getContext(), colour, Joi.card(getContext()));
+        palette = new Joi.Palette(getContext(), colour, Joi.card(getContext()),design);
+        design.type(title,1);
+        design.type(artist,2);
         for (JoiButton b : new JoiButton[]{previous, next, play, queue, more, cast}) b.style(palette, false, false);
         lyrics.style(palette, words, false);
         queue.style(palette, queueOpen, false);

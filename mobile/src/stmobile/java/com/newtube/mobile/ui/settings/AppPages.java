@@ -70,6 +70,11 @@ public final class AppPages {
         rows.add(SettingsRow.fromRadio(language.createCountryCategory(),
                 context.getString(R.string.mobile_settings_country)).needsRestart());
 
+        // MEETUBE(issue #757): only YouTube's own site can make an app the default for its links, so
+        // this opens Android's page for it; the line under it is read again on coming back.
+        rows.add(SettingsRow.action(0, context.getString(R.string.mobile_settings_links),
+                () -> linksState(context), page -> openLinkSettings(page.requireContext())));
+
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_voice_search),
                 context.getString(R.string.mobile_settings_voice_search_summary),
                 searchData::isInstantVoiceSearchEnabled, searchData::setInstantVoiceSearchEnabled));
@@ -95,6 +100,11 @@ public final class AppPages {
                 () -> com.newtube.mobile.ui.common.MobileSnackbar.isEnabled(context),
                 on -> com.newtube.mobile.ui.common.MobileSnackbar.setEnabled(context, on)));
 
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_restore_session),
+                context.getString(R.string.mobile_settings_restore_session_summary),
+                () -> com.newtube.mobile.ui.common.LastSession.isEnabled(context),
+                on -> com.newtube.mobile.ui.common.LastSession.setEnabled(context, on)));
+
         // MEETUBE(performance): every screen at the display's top refresh rate.
         rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_performance)));
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_high_refresh),
@@ -107,7 +117,54 @@ public final class AppPages {
                     }
                 }));
 
+        // MEETUBE(setup): the first-run setup again: effects picked for this phone, look, sign-in.
+        rows.add(SettingsRow.action(0, context.getString(R.string.setup_again),
+                () -> context.getString(R.string.setup_again_summary),
+                page -> page.startActivity(new android.content.Intent(page.requireContext(), MobileSetupActivity.class))));
+
         return new SettingsPages.Page(context.getString(R.string.mobile_settings_general), rows);
+    }
+
+    static String linksState(Context context) {
+        if (android.os.Build.VERSION.SDK_INT < 31) { // links ask which app to use there, and no app can read the answer
+            return context.getString(R.string.mobile_settings_links_choose);
+        }
+        int on = 0;
+        int all = 0;
+        try {
+            android.content.pm.verify.domain.DomainVerificationUserState state =
+                    context.getSystemService(android.content.pm.verify.domain.DomainVerificationManager.class)
+                            .getDomainVerificationUserState(context.getPackageName());
+            if (state != null) {
+                for (int host : state.getHostToStateMap().values()) {
+                    all++;
+                    if (state.isLinkHandlingAllowed()
+                            && host != android.content.pm.verify.domain.DomainVerificationUserState.DOMAIN_STATE_NONE) {
+                        on++;
+                    }
+                }
+            }
+        } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException e) {
+            return context.getString(R.string.mobile_settings_links_choose);
+        }
+        return on == 0 ? context.getString(R.string.mobile_settings_links_off)
+                : on < all ? context.getString(R.string.mobile_settings_links_some, on, all)
+                : context.getString(R.string.mobile_settings_links_on);
+    }
+
+    static void openLinkSettings(Context context) {
+        android.net.Uri app = android.net.Uri.parse("package:" + context.getPackageName());
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                context.startActivity(new android.content.Intent(
+                        android.provider.Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, app));
+                return;
+            }
+        } catch (android.content.ActivityNotFoundException | SecurityException e) {
+            // some phones leave this page out: the app's own page has it under "Open by default"
+        }
+        context.startActivity(new android.content.Intent(
+                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app));
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -146,6 +203,11 @@ public final class AppPages {
                 context.getString(R.string.mobile_settings_youtube_mode_summary),
                 () -> com.newtube.mobile.ui.common.YouTubeMode.isOn(context),
                 on -> com.newtube.mobile.ui.common.YouTubeMode.setOn(context, on)).needsRestart(), Tiles.YOUTUBE_MODE));
+        // MEETUBE(issue #740): every bar, button and sheet opaque, with OG Mode or without it.
+        rows.add(Tiles.toggle(SettingsRow.toggle(context.getString(R.string.mobile_settings_solid),
+                context.getString(R.string.mobile_settings_solid_summary),
+                () -> com.newtube.mobile.ui.common.Glass.solidPref(context),
+                on -> com.newtube.mobile.ui.common.Glass.setSolidPref(context, on)).needsRestart(), Tiles.SOLID));
 
         rows.add(Tiles.of(SettingsRow.<Integer>choice(context.getString(R.string.mobile_theme))
                 .option(context.getString(R.string.mobile_theme_system), ThemeMode.SYSTEM)
@@ -362,19 +424,21 @@ public final class AppPages {
             previewParams.topMargin = Math.round(10 * dp);
             root.addView(preview, previewParams);
 
-            // The three styles as pills; the picked one is filled.
+            // The styles as pills, two to a row; the picked one is filled.
             android.widget.LinearLayout styles = new android.widget.LinearLayout(ui);
+            styles.setOrientation(android.widget.LinearLayout.VERTICAL);
             android.widget.LinearLayout lensSection = new android.widget.LinearLayout(ui);
             lensSection.setOrientation(android.widget.LinearLayout.VERTICAL);
             int[] names = {R.string.mobile_settings_nav_style_meetube, R.string.mobile_settings_nav_style_glassy,
-                    R.string.mobile_settings_nav_style_jelly};
-            int[] values = {NavStyle.MEETUBE, NavStyle.GLASSY, NavStyle.JELLY};
+                    R.string.mobile_settings_nav_style_jelly, R.string.mobile_settings_nav_style_liquid};
+            int[] values = {NavStyle.MEETUBE, NavStyle.GLASSY, NavStyle.JELLY, NavStyle.LIQUID};
+            boolean liquidOk = com.newtube.mobile.ui.common.NavLens.liquidCapable(context);
             android.widget.TextView[] pills = new android.widget.TextView[names.length];
             int accent = ContextCompat.getColor(ui, R.color.mobile_color_primary);
             int onSurface = ContextCompat.getColor(ui, R.color.mobile_color_on_surface);
             Runnable light = () -> {
                 int picked = NavStyle.pickedStyle(context);
-                lensSection.setVisibility(picked == NavStyle.JELLY ? android.view.View.GONE : android.view.View.VISIBLE);
+                lensSection.setVisibility(picked == NavStyle.JELLY || picked == NavStyle.LIQUID ? android.view.View.GONE : android.view.View.VISIBLE);
                 for (int i = 0; i < pills.length; i++) {
                     boolean on = values[i] == picked;
                     android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
@@ -386,6 +450,7 @@ public final class AppPages {
                     pills[i].setSelected(on);
                 }
             };
+            android.widget.LinearLayout pillRow = null;
             for (int i = 0; i < names.length; i++) {
                 android.widget.TextView pill = new android.widget.TextView(ui);
                 pill.setText(names[i]);
@@ -395,8 +460,16 @@ public final class AppPages {
                 pill.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 pill.setPadding(Math.round(8 * dp), 0, Math.round(8 * dp), 0);
                 android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(0, Math.round(40 * dp), 1f);
-                if (i > 0) lp.setMarginStart(Math.round(8 * dp));
-                styles.addView(pill, lp);
+                if (i % 2 == 0) {
+                    pillRow = new android.widget.LinearLayout(ui);
+                    android.widget.LinearLayout.LayoutParams rowParams = new android.widget.LinearLayout.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+                    if (i > 0) rowParams.topMargin = Math.round(8 * dp);
+                    styles.addView(pillRow, rowParams);
+                } else {
+                    lp.setMarginStart(Math.round(8 * dp));
+                }
+                pillRow.addView(pill, lp);
                 pills[i] = pill;
             }
             light.run();
@@ -421,7 +494,10 @@ public final class AppPages {
                         preview.sync();
                     });
             IntConsumer blurShown = navSlider(root, context.getString(R.string.mobile_settings_nav_blur), 0,
-                    NavStyle.BLUR_MAX, NavStyle.blur(context), "%d dp", value -> NavStyle.setBlur(context, value));
+                    NavStyle.BLUR_MAX, NavStyle.blur(context), "%d dp", value -> {
+                        NavStyle.setBlur(context, value);
+                        preview.sync();
+                    });
 
             root.addView(lensSection);
             android.widget.TextView lensTitle = new android.widget.TextView(ui);
@@ -451,7 +527,7 @@ public final class AppPages {
 
             for (int i = 0; i < pills.length; i++) {
                 int value = values[i];
-                pills[i].setOnClickListener(v -> {
+                Runnable pick = () -> {
                     NavStyle.setStyle(context, value);
                     light.run();
                     preview.sync();
@@ -462,6 +538,25 @@ public final class AppPages {
                     lensRefractionShown.accept(NavStyle.lensRefraction(context));
                     lensFrostShown.accept(NavStyle.lensFrost(context));
                     lensClearShown.accept(NavStyle.lensClear(context));
+                };
+                pills[i].setOnClickListener(v -> {
+                    // MEETUBE(liquid nav): any phone, but never without saying what it costs.
+                    if (value != NavStyle.LIQUID || NavStyle.pickedStyle(context) == NavStyle.LIQUID) {
+                        pick.run();
+                        return;
+                    }
+                    String warning = context.getString(R.string.mobile_settings_nav_liquid_warning);
+                    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
+                        warning = context.getString(R.string.mobile_settings_nav_liquid_old_android);
+                    } else if (!liquidOk) {
+                        warning = context.getString(R.string.mobile_settings_nav_liquid_weak) + "\n\n" + warning;
+                    }
+                    com.newtube.mobile.ui.common.Haptics.watch(new MaterialAlertDialogBuilder(ui, R.style.MobileAlertDialog)
+                            .setTitle(R.string.mobile_settings_nav_style_liquid)
+                            .setMessage(warning)
+                            .setPositiveButton(R.string.mobile_settings_nav_liquid_use, (dialog, which) -> pick.run())
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .show());
                 });
             }
             return root;
@@ -489,6 +584,7 @@ public final class AppPages {
             screenBg.setCornerRadius(18 * dp);
             screen.setBackground(screenBg);
             screen.setClipToOutline(true);
+            screen.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LTR); // a picture, drawn from the left
             // The feed under the card: a thumbnail and its title lines, in the theme's placeholder grey.
             int placeholder = ContextCompat.getColor(ui, R.color.mobile_color_placeholder);
             int[][] blocks = {{12, 12, 12, 104}, {12, 126, 120, 10}, {12, 142, 180, 8}};
@@ -862,6 +958,14 @@ public final class AppPages {
                 context.getString(R.string.mobile_settings_home_chips_summary),
                 () -> com.newtube.mobile.ui.common.HomeBar.chipsShown(context),
                 on -> com.newtube.mobile.ui.common.HomeBar.setChipsShown(context, on)), Tiles.FX_TOP_BAR));
+        rows.add(Tiles.toggle(SettingsRow.toggle(context.getString(R.string.mobile_settings_subs_strip),
+                context.getString(R.string.mobile_settings_subs_strip_summary),
+                () -> com.newtube.mobile.ui.common.HomeBar.subsStripShown(context),
+                on -> com.newtube.mobile.ui.common.HomeBar.setSubsStripShown(context, on)), Tiles.FX_TOP_BAR));
+        rows.add(Tiles.toggle(SettingsRow.toggle(context.getString(R.string.mobile_settings_subs_posts),
+                context.getString(R.string.mobile_settings_subs_posts_summary),
+                () -> com.newtube.mobile.ui.common.HomeBar.subsPostsShown(context),
+                on -> com.newtube.mobile.ui.common.HomeBar.setSubsPostsShown(context, on)), Tiles.FX_TOP_BAR));
 
         // MEETUBE(fixed bars): the top bar and the nav bar stay put while a list scrolls.
         rows.add(Tiles.toggle(SettingsRow.toggle(context.getString(R.string.mobile_settings_fixed_top),
@@ -880,6 +984,10 @@ public final class AppPages {
                 .bind(() -> com.newtube.mobile.ui.common.Glass.chipStyle(context),
                         style -> com.newtube.mobile.ui.common.Glass.setChipStyle(context, style)),
                 56, Tiles.CHIPS_SEGMENT, Tiles.CHIPS_PILLS));
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_chips_spread),
+                context.getString(R.string.mobile_settings_chips_spread_summary),
+                () -> com.newtube.mobile.ui.common.Glass.chipsSpread(context),
+                on -> com.newtube.mobile.ui.common.Glass.setChipsSpread(context, on)));
 
         rows.add(Tiles.toggle(SettingsRow.toggle(context.getString(R.string.mobile_settings_brand_name),
                 context.getString(R.string.mobile_settings_brand_name_summary),
@@ -973,6 +1081,10 @@ public final class AppPages {
                 () -> com.newtube.mobile.ui.common.NavHider.isFixed(context, false),
                 on -> com.newtube.mobile.ui.common.NavHider.setFixed(context, false, on)), Tiles.FX_MOTION));
 
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_shorts_icon),
+                context.getString(R.string.mobile_settings_shorts_icon_summary),
+                () -> NavTabs.youTubeShortsIcon(context), on -> NavTabs.setYouTubeShortsIcon(context, on)));
+
         // MEETUBE(shorts nav): off, a short fills the whole screen and the bar slides away, as before.
         rows.add(Tiles.toggle(SettingsRow.toggle(context.getString(R.string.mobile_settings_shorts_nav),
                 context.getString(R.string.mobile_settings_shorts_nav_summary),
@@ -1013,11 +1125,20 @@ public final class AppPages {
     static SettingsPages.Page customizeEffects(Context context) {
         List<SettingsRow> rows = new ArrayList<>();
 
+        rows.add(Tiles.toggle(SettingsRow.toggle(context.getString(R.string.setup_blur),
+                context.getString(R.string.setup_blur_summary),
+                () -> com.newtube.mobile.ui.common.Glass.isBlur(context),
+                on -> com.newtube.mobile.ui.common.Glass.setBlur(context, on)).needsRestart(), Tiles.FX_FROST)
+                .enabledWhen(() -> !com.newtube.mobile.ui.common.Glass.isSolid()));
         // MEETUBE(glass): the lens shader runs every frame something scrolls under the glass.
         rows.add(Tiles.toggle(SettingsRow.toggle(context.getString(R.string.mobile_settings_liquid_glass),
                 context.getString(R.string.mobile_settings_liquid_glass_summary),
                 () -> com.newtube.mobile.ui.common.Glass.isLiquid(context),
-                on -> com.newtube.mobile.ui.common.Glass.setLiquid(context, on)).needsRestart(), Tiles.FX_GLASS));
+                on -> {
+                    com.newtube.mobile.ui.common.Glass.setLiquid(context, on);
+                    if (on) com.newtube.mobile.ui.common.Glass.setBlur(context, true); // the lens bends the blur
+                }).needsRestart(), Tiles.FX_GLASS)
+                .enabledWhen(() -> !com.newtube.mobile.ui.common.Glass.isSolid()));
 
         // MEETUBE(progress glow): the light at the head of the seek bar and the cards' watched line.
         rows.add(Tiles.toggle(SettingsRow.toggle(context.getString(R.string.mobile_settings_progress_glow),
@@ -1030,6 +1151,11 @@ public final class AppPages {
                 context.getString(R.string.mobile_settings_search_glow_summary),
                 () -> com.newtube.mobile.ui.search.SiriGlow.enabled(context),
                 on -> com.newtube.mobile.ui.search.SiriGlow.setEnabled(context, on)), Tiles.FX_SEARCH));
+        rows.add(Tiles.toggle(SettingsRow.toggle(context.getString(R.string.mobile_settings_search_glow_keep),
+                context.getString(R.string.mobile_settings_search_glow_keep_summary),
+                () -> com.newtube.mobile.ui.search.SiriGlow.keeps(context),
+                on -> com.newtube.mobile.ui.search.SiriGlow.setKeeps(context, on)), Tiles.FX_SEARCH)
+                .enabledWhen(() -> com.newtube.mobile.ui.search.SiriGlow.enabled(context)));
         rows.add(Tiles.toggle(SettingsRow.toggle(context.getString(R.string.mobile_settings_typing_glow),
                 context.getString(R.string.mobile_settings_typing_glow_summary),
                 () -> com.newtube.mobile.ui.search.GlowEditText.enabled(context),
@@ -1150,6 +1276,21 @@ public final class AppPages {
                         context.getString(R.string.mobile_player_audio_only)), "mobile_player_audio")
                 .bind(() -> com.newtube.mobile.ui.playback.WatchLook.speedReplaces(context),
                         key -> com.newtube.mobile.ui.playback.WatchLook.setSpeedReplaces(context, key)));
+        // MEETUBE(party): the outline that turns around the time pill in a party
+        rows.add(SettingsRow.<Integer>choice(context.getString(R.string.party_outline))
+                .option(context.getString(R.string.party_outline_rainbow),
+                        context.getString(R.string.party_outline_rainbow_desc), com.newtube.mobile.ui.party.PartyOutline.RAINBOW)
+                .option(context.getString(R.string.party_outline_accent),
+                        context.getString(R.string.party_outline_accent_desc), com.newtube.mobile.ui.party.PartyOutline.ACCENT)
+                .option(context.getString(R.string.party_outline_custom),
+                        context.getString(R.string.party_outline_custom_desc), com.newtube.mobile.ui.party.PartyOutline.CUSTOM)
+                .bind(() -> com.newtube.mobile.ui.party.PartyOutline.color(context), mode -> {
+                    com.newtube.mobile.ui.party.PartyOutline.setColor(context, mode);
+                    if (mode == com.newtube.mobile.ui.party.PartyOutline.CUSTOM) { // pick the colour now, again on each pick
+                        ColorPickerSheet.show(context, com.newtube.mobile.ui.party.PartyOutline.custom(context),
+                                color -> com.newtube.mobile.ui.party.PartyOutline.setCustom(context, color));
+                    }
+                }));
         // the order lists (#393) sit in ButtonsPreview, under the picture of their own tab
         rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_player_buttons_note)));
         return new SettingsPages.Page(context.getString(R.string.mobile_settings_player_buttons), rows);
@@ -1303,6 +1444,7 @@ public final class AppPages {
         rows.add(SettingsRow.action(context.getString(R.string.mobile_settings_tabs_reset),
                 context.getString(R.string.mobile_settings_tabs_reset_summary), page -> {
                     NavTabs.setLayout(context, MediaGroup.TYPE_SHORTS, MediaGroup.TYPE_SUBSCRIPTIONS, 1, false);
+                    BrowsePresenter.instance(context).enableSection(MediaGroup.TYPE_SUBSCRIPTIONS, true); // as BarEditor does
                     page.rebuild();
                 }));
         rows.add(startScreen(context)); // MEETUBE(start screen): next to the bar it opens on
@@ -1316,8 +1458,8 @@ public final class AppPages {
                 () -> com.newtube.mobile.ui.browse.MobileBrowseActivity.isYouAvatarShown(context),
                 on -> com.newtube.mobile.ui.browse.MobileBrowseActivity.setYouAvatarShown(context, on)));
         rows.add(SettingsRow.toggle(context.getString(R.string.header_history), null,
-                () -> sidebar.isSectionPinned(MediaGroup.TYPE_HISTORY),
-                on -> BrowsePresenter.instance(context).enableSection(MediaGroup.TYPE_HISTORY, on)));
+                () -> NavTabs.isShownInYou(context, MediaGroup.TYPE_HISTORY),
+                on -> NavTabs.setShownInYou(context, MediaGroup.TYPE_HISTORY, on)));
         rows.add(SettingsRow.header(context.getString(R.string.mobile_you_library)));
         rows.add(YouSectionEditor.row(context, true)); // MEETUBE(you order): save each group's order on drop
         rows.add(SettingsRow.header(context.getString(R.string.mobile_you_explore)));
@@ -1497,6 +1639,11 @@ public final class AppPages {
         GeneralData generalData = GeneralData.instance(context);
         SearchData searchData = SearchData.instance(context);
         boolean signedIn = MediaServiceManager.instance().getSelectedAccount() != null;
+
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_incognito),
+                context.getString(R.string.mobile_incognito_summary),
+                () -> com.liskovsoft.youtubeapi.app.Incognito.sOn,
+                on -> com.newtube.mobile.PhoneOnlyPrefs.setIncognito(context, on)));
 
         rows.add(SettingsRow.<Integer>choice(context.getString(R.string.mobile_settings_watch_history))
                 .option(context.getString(R.string.mobile_settings_watch_history_auto),

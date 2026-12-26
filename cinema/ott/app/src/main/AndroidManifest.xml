@@ -6,6 +6,8 @@
         <provider android:name="com.newtube.mobile.ott.OttStyleProvider"
             android:authorities="${applicationId}.myott.styles" android:exported="false"
             android:grantUriPermissions="false"/>
+        <activity android:name="com.euthopiar.StudioActivity" android:exported="false"
+            android:process=":myott" android:theme="@style/Theme.Euthopiar"/>
         <activity android:name="com.euthopiar.MainActivity" android:exported="false"
             android:process=":myott" android:launchMode="singleTop"
             android:supportsPictureInPicture="true"

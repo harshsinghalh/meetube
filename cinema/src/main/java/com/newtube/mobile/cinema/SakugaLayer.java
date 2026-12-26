@@ -102,14 +102,19 @@ public final class SakugaLayer extends WebView {
     private void drawAt(View view, String key, int dir) {
         if (getWidth() <= 0 || Cinema.conserve(getContext())) return;
         getLocationInWindow(at);
-        view.getLocationInWindow(target);
+        // Both bounds use screen pixels, including ancestor scale/translation and clipping.
+        android.graphics.Rect bounds = new android.graphics.Rect();
+        if (!view.getGlobalVisibleRect(bounds)) return;
+        view.getRootView().getLocationInWindow(target);
+        bounds.offset(target[0] - at[0], target[1] - at[1]);
+        if (!bounds.intersect(0, 0, getWidth(), getHeight())) return;
         float d = getResources().getDisplayMetrics().density;
-        int w = Math.round(view.getWidth() / d), h = Math.round(view.getHeight() / d);
-        int x = Math.round((target[0] - at[0]) / d) + w / 2;
-        int y = Math.round((target[1] - at[1]) / d) + h / 2;
+        int w = Math.round(bounds.width() / d), h = Math.round(bounds.height() / d);
+        int x = Math.round(bounds.exactCenterX() / d);
+        int y = Math.round(bounds.exactCenterY() / d);
         if (key.equals("seek")) {
-            x = Math.round(getWidth() / d * (dir < 0 ? .23f : .77f));
-            y = Math.round(getHeight() / d / 2);
+            x = Math.round((bounds.left + bounds.width() * (dir < 0 ? .23f : .77f)) / d);
+
             w = h = 48;
         }
         // Keys come from the fixed mapping in SakugaMotion. No titles, URLs or account data.

@@ -24,6 +24,7 @@
 
         <TextView
             android:id="@+id/mobile_watch_title"
+            android:textAlignment="viewStart"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:contentDescription="@null"
@@ -71,6 +72,7 @@
 
             <TextView
                 android:id="@+id/mobile_watch_meta"
+                android:textAlignment="viewStart"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
@@ -311,6 +313,20 @@
                         android:layout_height="19dp"
                         android:contentDescription="@string/mobile_ask"
                         android:src="@drawable/ic_watch_ask" />
+
+                </LinearLayout>
+
+                <!-- MEETUBE(party): PartySheet; wears the accent while a party is on (WatchLook.lightParty). -->
+                <LinearLayout
+                    android:id="@+id/mobile_watch_party"
+                    style="@style/MobileWatchIconPill">
+
+                    <ImageView
+                        android:layout_width="19dp"
+                        android:layout_height="19dp"
+                        android:contentDescription="@string/party_title"
+                        android:src="@drawable/ic_about_groups"
+                        android:tint="@color/mobile_color_on_surface" />
 
                 </LinearLayout>
 

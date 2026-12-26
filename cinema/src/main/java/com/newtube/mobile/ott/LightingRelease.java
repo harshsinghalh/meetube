@@ -19,10 +19,11 @@ final class LightingRelease {
     static final String PROJECT = "harshsinghalh/meetube";
     private static final String SIGNER = "32fdbc9099baba6726b2e3d133d611d3539445df5e9d6eb71f86b6384d425055";
     private static final Pattern TAG = Pattern.compile("lighting-(1[.]0[.]([1-9][0-9]{0,3}))-([1-9][0-9]{0,3})");
-    final String version, url;
+    final String version, url, tag;
     final long code;
 
     private LightingRelease(Matcher match) {
+        tag = match.group(0);
         version = match.group(1);
         code = 10000 + Long.parseLong(match.group(2));
         url = "https://raw.githubusercontent.com/" + PROJECT + "/refs/tags/lighting-apk-"
@@ -42,6 +43,7 @@ final class LightingRelease {
             Matcher match = TAG.matcher(entry.optString("tag_name"));
             if (entry.optBoolean("draft",true) || !match.matches()) continue;
             LightingRelease candidate = new LightingRelease(match);
+            if (candidate.code >= 10012 && Build.VERSION.SDK_INT < 29) continue;
             if (candidate.code > current) {
                 best = candidate;
                 current = best.code;
@@ -72,8 +74,18 @@ final class LightingRelease {
         File file = File.createTempFile("lighting-", ".apk", dir);
         boolean verified = false;
         try {
+            String raw = downloadUrl(Build.SUPPORTED_ABIS[0]);
+            String asset = "https://github.com/" + PROJECT + "/releases/download/" + tag
+                    + raw.substring(raw.lastIndexOf('/'));
             try (FileOutputStream out = new FileOutputStream(file)) {
-                Euthopiar.fetch(downloadUrl(Build.SUPPORTED_ABIS[0]),out,160L*1024*1024);
+                Euthopiar.fetch(code < 10012 ? raw : asset, out, 256L*1024*1024);
+            } catch (IOException unavailable) {
+                if (code < 10012) throw unavailable;
+                // Raw Git objects are limited to 100 MiB. Reassemble the exact signed APK
+                // into a new, truncated file before inspecting its identity and signer.
+                try (FileOutputStream out = new FileOutputStream(file)) {
+                    for (int i=1;i<=3;i++) Euthopiar.fetch(raw+".part"+i,out,100L*1024*1024);
+                }
             }
             PackageManager pm = context.getPackageManager();
             PackageInfo apk = pm.getPackageArchiveInfo(file.getAbsolutePath(),Euthopiar.FLAGS);

@@ -307,7 +307,7 @@
     <string name="meetune_stream_normal_summary">约 128 kbps，更省流量</string>
     <string name="meetune_stream_low">低</string>
     <string name="meetune_stream_low_summary">约 70 kbps，适合慢速或流量受限的网络</string>
-    <string name="meetune_download_high_summary">AAC 128 kbps，歌曲下载的最佳音质</string>
+    <string name="meetune_download_high_summary">与在线播放音质相同：Opus 最高 160 kbps，Premium 为 AAC 256</string>
     <string name="meetune_download_low_summary">AAC 48 kbps，体积约为三分之一</string>
     <string name="meetune_download_deleted">下载已删除</string>
     <string name="meetune_download_lyrics">下载歌词</string>
@@ -439,6 +439,9 @@
     <string name="meetune_downloads_paused">已暂停 %1$d 个下载</string>
     <string name="meetune_downloads_resumed">已恢复 %1$d 个下载</string>
     <string name="meetune_downloads_cancelled">已取消 %1$d 个下载</string>
+    <string name="meetune_downloads_delete_title">删除下载（%1$d）？</string>
+    <string name="meetune_downloads_delete_body">歌曲文件将从此手机中删除，且无法撤销。</string>
+    <string name="meetune_downloads_deleted">已删除 %1$d 个下载</string>
     <string name="meetune_downloads_none_coming">没有正在下载的内容</string>
     <string name="meetune_discover">MeeTune Reels</string>
     <string name="meetune_discover_summary">滑动浏览为你挑选的歌曲</string>
@@ -475,4 +478,14 @@
     <string name="meetune_min_total">显示总时长</string>
     <string name="meetune_min_no_volume">隐藏音量条</string>
     <string name="meetune_min_no_handle">隐藏播放器手柄</string>
+    <string name="meetune_artist_none">这首歌没有艺人页面</string>
+    <string name="meetune_cache">缓存</string>
+    <string name="meetune_caching">正在缓存歌曲：%1$d</string>
+    <string name="meetune_cache_done">已缓存歌曲：%1$d/%2$d</string>
+    <string name="meetune_cache_off">开启 SABR 播放时无法缓存歌曲</string>
+    <string name="meetune_delete_downloads">删除下载</string>
+    <string name="meetune_no_downloads">这些歌曲都没有下载</string>
+    <string name="meetune_remove_cards_ask">从媒体库中移除 %1$d 项？你创建的播放列表将被永久删除。</string>
+    <string name="meetune_swipe_anywhere">在任意位置下滑以最小化</string>
+    <string name="meetune_swipe_anywhere_summary">从播放器任意位置下滑即可最小化。关闭后，只有从顶部开始的下滑才有效</string>
 </resources>

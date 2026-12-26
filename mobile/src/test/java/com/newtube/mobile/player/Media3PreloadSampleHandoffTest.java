@@ -64,6 +64,7 @@ public class Media3PreloadSampleHandoffTest {
     private final MemorySource source = new MemorySource();
     private final Control control = new Control();
     private DefaultTrackSelector selector;
+    private DefaultBandwidthMeter bandwidth;
     private DefaultLoadControl loadControl;
     private DefaultAllocator allocations;
     private PreloadMediaSource preload;
@@ -74,8 +75,8 @@ public class Media3PreloadSampleHandoffTest {
     public void setUp() {
         Application context = RuntimeEnvironment.getApplication();
         selector = new DefaultTrackSelector(context);
-        DefaultBandwidthMeter bandwidth = new DefaultBandwidthMeter.Builder(context).build();
-        selector.init(() -> { }, bandwidth);
+        bandwidth = new DefaultBandwidthMeter.Builder(context).build();
+        selector.init(parameters -> { }, bandwidth);
         allocations = new DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE);
         loadControl = new DefaultLoadControl.Builder().setAllocator(allocations)
                 .setPlayerTargetBufferBytes(PlayerId.PRELOAD.name, 4 * 1024 * 1024)
@@ -175,7 +176,7 @@ public class Media3PreloadSampleHandoffTest {
     private void adopt(long positionUs) {
         loadControl.onPrepared(FOREGROUND);
         foregroundCaller = (mediaSource, timeline) -> { };
-        preload.prepareSource(foregroundCaller, null, FOREGROUND);
+        preload.prepareSource(foregroundCaller, FOREGROUND, bandwidth);
         foregroundPeriod = preload.createPeriod(new MediaSource.MediaPeriodId(source.timeline.getUidOfPeriod(0)),
                 loadControl.getAllocator(FOREGROUND), positionUs);
         foregroundPeriod.prepare(new MediaPeriod.Callback() {
