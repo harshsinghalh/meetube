@@ -536,6 +536,7 @@ public class MobileBrowseActivity extends MobileActivity
         // Its ghost thumbs are the real cards' 16:9, so the cards land exactly where they stood.
         mFeedSkeleton.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.post(this::fitSkeletonThumbs));
         setupSwipeRefresh();
+        com.newtube.mobile.ui.common.Prism.attach(findViewById(R.id.mobile_nav_glass));
         mBottomNav = findViewById(R.id.mobile_bottom_nav);
         mYouPanel = findViewById(R.id.mobile_you_panel);
         // The page melts away under the top pills as it scrolls: an eased fade to the page colour,

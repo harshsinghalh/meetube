@@ -84,17 +84,21 @@ public final class HableSettings extends Activity {
         LinearLayout.LayoutParams lens=new LinearLayout.LayoutParams(ui.dp(82),ui.dp(82));
         lens.gravity=Gravity.CENTER_HORIZONTAL;
         page.addView(orb,lens);
-        notice=ui.text("Tap the orb to speak or type. Hold it for settings.",15,0xffcddcf8);
+        notice=ui.text("Double-tap with two fingers to speak or type. Hable hides when finished.",15,0xffcddcf8);
         notice.setGravity(Gravity.CENTER);
         notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         ui.add(page,notice,2);
         section("Appearance");
-        toggle("Show the orb",p.show,on->{p.show=on;if(!on)p.wake=false;});
-        toggle("Dock on the left",p.left,on->p.left=on);
+        toggle("Enable Hable",p.show,on->{p.show=on;if(!on)p.wake=false;});
+        if(getPackageManager().resolveActivity(new Intent().setClassName(this,"com.euthopiar.HableCueSettings"),0)!=null)
+            ui.add(page,ui.button("Captions and transcript style",()->startActivity(new Intent().setClassName(this,"com.euthopiar.HableCueSettings"))),12);
+        toggle("Always shimmer on navigation",p.shimmer,on->{p.shimmer=on;com.newtube.mobile.ui.common.Prism.configure(on);});
+        note("By default the color follows gestures and Hable. Continuous motion uses more power.");
         toggle("Animate while active",p.motion,on->p.motion=on);
         choice("Glass",new String[]{"Aurora","Ember","Silver"},p.palette,i->p.palette=i);
         choice("Size",new String[]{"Small","Balanced","Large"},p.size,i->p.size=i);
-        choice("Position",new String[]{"High","Middle","Low"},p.vertical<.34f?0:p.vertical<.66f?1:2,i->p.vertical=.18f+i*.30f);
+        choice("Portrait height",new String[]{"Raised","Sensor","Lower"},p.vertical<.8f?0:p.vertical<.865f?1:2,i->p.vertical=new float[]{.74f,.83f,.89f}[i]);
+        note("Centered at 80% in landscape. The portrait position is approximate.");
         section("Voice");
         note("Typing works offline. Voice is optional. Android’s on-device recognizer is used when available.");
         toggle("Voice commands",p.voice && permitted(),on->{
@@ -142,7 +146,7 @@ public final class HableSettings extends Activity {
                 if(count==draft.length){
                     p.samples=draft.clone();clearDraft();
                     p.wake=false;p.save(HableSettings.this,false);render();
-                    Toast.makeText(HableSettings.this,p.show?"Ready. Turn on Listen for Hable.":"Show the orb to enable wake.",Toast.LENGTH_LONG).show();
+                    Toast.makeText(HableSettings.this,p.show?"Ready. Turn on Listen for Hable.":"Enable Hable to enable wake.",Toast.LENGTH_LONG).show();
                 } else learn.setText(trainingLabel());
             }
         });

@@ -35,6 +35,7 @@ final class JoiDock extends LinearLayout {
         more.addView(menu);
         addView(new View(c), new LayoutParams(0, 1, 1));
         tabs = glass(source);
+        com.newtube.mobile.ui.common.Prism.attach(tabs);
         addView(tabs, new LayoutParams(Math.min(Joi.dp(c, 180),
                 Math.round(getResources().getDisplayMetrics().widthPixels * .51f)), edge));
         inside = new JoiRail(c);
@@ -71,6 +72,7 @@ final class JoiDock extends LinearLayout {
     }
 
     void select(int tab, boolean browsing) {
+        if(isAttachedToWindow())com.newtube.mobile.ui.common.Prism.pulseAll();
         active = tab == MeeTuneActivity.SEARCH ? search : tab == MeeTuneActivity.HOME ? home
                 : tab == MeeTuneActivity.EXPLORE ? (browsing ? left : null) : library;
     }

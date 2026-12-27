@@ -31,7 +31,6 @@ public final class HableOrb extends View {
         super(c);
         paint.setStrokeJoin(Paint.Join.ROUND);
         paint.setStrokeCap(Paint.Cap.ROUND);
-        paint.setStrokeCap(Paint.Cap.ROUND);
         for(int i=0;i<3;i++){
             bands[i]=new SweepGradient(0,0,palettes[i],null);
             cores[i]=new RadialGradient(-.23f,-.19f,1.03f,new int[]{0xff13152e,0xff07091b,
@@ -133,6 +132,16 @@ public final class HableOrb extends View {
                 c.drawLine(-.23f,0,-.06f,.16f,paint);
                 c.drawLine(-.06f,.16f,.23f,-.18f,paint);
             } else {c.drawLine(0,-.2f,0,.03f,paint);c.drawPoint(0,.19f,paint);}
+        }
+        if(active){
+            // The cursor is part of the lens and never obscures another control.
+            float q=(float)(phase*1.64);
+            float x=(float)Math.cos(q)*.755f,y=(float)Math.sin(q)*.755f;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(tone==1?0x61ff996a:0x619ccfff);
+            c.drawCircle(x,y,.149f+level*.028f,paint);
+            paint.setColor(0xffffffff);
+            c.drawCircle(x,y,.056f+level*.025f,paint);
         }
         if(armed) {
             paint.setStyle(Paint.Style.FILL);

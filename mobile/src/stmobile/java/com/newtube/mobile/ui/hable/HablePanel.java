@@ -14,11 +14,13 @@ import android.widget.*;
 import java.util.*;
 
 /** A transient in-app sheet. It never records in the background or acts on partial text. */
-final class HablePanel extends Dialog {
+final class HablePanel extends androidx.activity.ComponentDialog {
     private final Activity host;
     private final Profile p;
     private final HableOrb orb;
-    private final TextView status,mic,send;
+    private final TextView status,mic,send,transcript;
+    private final FrameLayout stage;
+    private final LinearLayout field;
     private final EditText input;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final HableViews ui;
@@ -36,30 +38,32 @@ final class HablePanel extends Dialog {
         host=a;p=profile;ui=new HableViews(a);
         Window w=getWindow();
         w.setBackgroundDrawable(new ColorDrawable(0));
-        w.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);
-        w.setDimAmount(.12f);
+        w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        w.setDimAmount(0);
         w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE |
                 WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
-        setCanceledOnTouchOutside(true);
-        LinearLayout body=ui.box(true);
-        body.setBackground(ui.glass(32,0xf3242840,0xf9111426,0xf41d172f));
-        body.setPadding(ui.dp(12),ui.dp(8),ui.dp(12),ui.dp(14));
-        LinearLayout header=ui.box(false);
+        stage=new FrameLayout(a);
+        stage.setOnClickListener(v->dismiss());
+        stage.setContentDescription("Close Hable");
         orb=new HableOrb(a);
         orb.style(p.palette,p.motion);
-        int size=ui.dp(54+8*p.size);
-        header.addView(orb,size,size);
-        LinearLayout lines=ui.box(true);
-        ui.add(lines,ui.text("Hable",17,0xfffafaff),0);
-        status=ui.text(p.voice?"Tap Speak or type":"Type a command",13,0xffbfcbed);
+        orb.setContentDescription("Hable · tap to type, hold for settings");
+        int size=ui.dp(58+10*p.size);
+        stage.addView(orb,new FrameLayout.LayoutParams(size,size,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
+        transcript=new TextView(a);
+        status=ui.text("",14,0xfffafaff);
+        status.setGravity(Gravity.CENTER);
+        status.setMaxLines(2);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        ui.add(lines,status,3);
-        ui.weight(header,lines,6);
-        TextView done=ui.button("×",this::dismiss);
-        done.setTextSize(23);done.setContentDescription("Close Hable");
-        header.addView(done);
-        ui.add(body,header,0);
-        LinearLayout field=ui.box(false);
+        status.setPadding(ui.dp(14),ui.dp(6),ui.dp(14),ui.dp(6));
+        status.setBackground(ui.glass(21,0xe5242840,0xeb111426));
+        status.setVisibility(View.GONE);
+        status.setMaxWidth(ui.dp(330));
+        stage.addView(status,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
+        field=ui.box(false);
+        field.setPadding(ui.dp(4),ui.dp(4),ui.dp(4),ui.dp(4));
+        field.setBackground(ui.glass(28,0xec23263c,0xf20c0f1c));
+        field.setElevation(ui.dp(5));
         input=new EditText(getContext());
         input.setHint("Ask Hable");input.setContentDescription("Hable command");
         input.setSingleLine();input.setTextSize(16);input.setTextColor(0xfff4f7ff);input.setHintTextColor(0xffaeb4cc);
@@ -79,24 +83,33 @@ final class HablePanel extends Dialog {
         send=ui.button("Go",this::submit);
         send.setTextColor(0xff121629);send.setBackground(ui.glass(24,0xffb1e9ff,0xffbbb1ff));
         LinearLayout.LayoutParams go=new LinearLayout.LayoutParams(-2,-2);go.setMarginStart(ui.dp(6));
-        field.addView(send,go);ui.add(body,field,4);
-        LinearLayout actions=ui.box(false);
-        mic=ui.button(p.voice?"Speak":"Enable voice",()->{
-            if(recognition!=null){cancelTurn();status.setText("Stopped");}
-            else if(!p.voice || !permitted()) settings();
-            else startVoice(false);
+        field.addView(send,go);
+        stage.addView(field,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
+        mic=new TextView(a);
+        orb.setOnClickListener(v->{
+            cancelTurn();typing(true);
+            input.requestFocus();
+            input.post(()->host.getSystemService(InputMethodManager.class).showSoftInput(input,InputMethodManager.SHOW_IMPLICIT));
         });
-        ui.weight(actions,mic,0);
-        ui.weight(actions,ui.button("Settings",this::settings),6);
-        ui.add(body,actions,8);
-        ScrollView scroll=new ScrollView(getContext());
-        scroll.addView(body);setContentView(scroll);
-        if(p.wake) ui.add(body,ui.button("Stop listening",this::mute),6);
+        orb.setOnLongClickListener(v->{settings();return true;});
+        stage.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->place());
+        status.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->place());
+        field.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->place());
+        setContentView(stage);
+        try{
+            Class.forName("com.euthopiar.HableCaptions").getMethod("attach",Activity.class,FrameLayout.class,TextView.class,View.class,boolean.class)
+                .invoke(null,host,stage,transcript,orb,p.motion);
+        }catch(ReflectiveOperationException|LinkageError absent){ /* Non-embedded Cinema. */ }
+        typing(!p.voice);
         input.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int i,int old,int n){}
             public void onTextChanged(CharSequence s,int i,int old,int n){
                 if(awaiting!=null || recognition!=null || speech!=null)cancelTurn();
                 main.removeCallbacks(close);
+                if(s.length()>0){
+                    status.setVisibility(View.GONE);
+                    if(field.getVisibility()==View.VISIBLE)orb.state(HableOrb.State.THINKING);
+                }
             }
             public void afterTextChanged(android.text.Editable e){}
         });
@@ -106,19 +119,45 @@ final class HablePanel extends Dialog {
     @Override public void show(){
         super.show();
         Window w=getWindow();
-        WindowManager.LayoutParams attrs=w.getAttributes();
-        attrs.y=ui.dp(10);
-        attrs.width=Math.min(ui.dp(358),host.getWindow().getDecorView().getWidth()-ui.dp(22));
-        if(attrs.width<=0) attrs.width=WindowManager.LayoutParams.MATCH_PARENT;
-        attrs.height=WindowManager.LayoutParams.WRAP_CONTENT;
-        w.setAttributes(attrs);
+        w.setLayout(-1,-1);
+        if(p.motion && android.animation.ValueAnimator.areAnimatorsEnabled()){
+            orb.setScaleX(.68f);orb.setScaleY(.68f);orb.setAlpha(0f);
+            orb.animate().scaleX(1).scaleY(1).alpha(1).setDuration(200)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(2)).start();
+        }
+    }
+    static int center(int width,int height,int size,float portrait){
+        return Math.max(size/2,Math.min(height-size/2,Math.round(height*(width>height?.8f:portrait))));
+    }
+    private void place(){
+        int height=stage.getHeight(), width=stage.getWidth();
+        if(height<1||width<1)return;
+        int size=orb.getLayoutParams().width;
+        int y=center(width,height,size,p.vertical)-size/2;
+        orb.setTranslationY(y);
+        int row=Math.min(ui.dp(358),Math.max(1,width-ui.dp(28)));
+        if(field.getLayoutParams().width!=row){field.getLayoutParams().width=row;field.requestLayout();}
+        int above=y-ui.dp(6);
+        if(field.getVisibility()==View.VISIBLE){
+            above-=Math.max(field.getHeight(),ui.dp(56));field.setTranslationY(Math.max(0,above));
+        }
+        status.setTranslationY(Math.max(0,above-status.getHeight()-ui.dp(6)));
+    }
+    private void typing(boolean active){
+        field.setVisibility(active?View.VISIBLE:View.GONE);
+        status.setVisibility(View.GONE);
+        if(active){transcript.setText("");orb.state(HableOrb.State.THINKING);}
+        place();
+    }
+    private void message(String value){
+        status.setText(value);status.setVisibility(View.VISIBLE);place();
     }
     private boolean permitted(){
         return host.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED;
     }
     private void begin(){target=Hable.session(host);expires=SystemClock.elapsedRealtime()+45000;}
     private void settings(){dismiss();HableSettings.open(host);}
-    private void mute(){p.wake=false;Profile.mute(host);cancelTurn();status.setText("Wake word off");main.postDelayed(close,1200);}
+    private void mute(){p.wake=false;Profile.mute(host);cancelTurn();message("Wake word off");main.postDelayed(close,1200);}
     private void cancelTurn(){
         turn++;main.removeCallbacksAndMessages(null);
         awaiting=null;
@@ -128,7 +167,7 @@ final class HablePanel extends Dialog {
         send.setText("Go");mic.setText(p.voice?"Speak":"Enable voice");
     }
     private void failure(String message){
-        cancelTurn();status.setText(message);orb.state(HableOrb.State.ERROR);
+        cancelTurn();typing(false);transcript.setText("");message(message);orb.state(HableOrb.State.ERROR);main.postDelayed(close,3200);
         begin();
     }
     private void submit(){
@@ -147,8 +186,8 @@ final class HablePanel extends Dialog {
         switch(cmd.kind){
             case PIN_CAPTION:case PIN_AUDIO:case PIN_SERVER:case LIGHTS:case SPARKS:
                 if(!confirmed){
-                    awaiting=cmd;send.setText("Confirm");
-                    status.setText("Save this preference for future playback?");
+                    awaiting=cmd;typing(true);send.setText("Confirm");
+                    message("Save this preference for future playback?");
                     return;
                 }
                 break;
@@ -165,11 +204,13 @@ final class HablePanel extends Dialog {
             failure("Control unavailable. Try the player.");return;
         }
         if(!isShowing())return;
-        status.setText(reply);
-        input.setText("");
+        String said=input.getText().toString();
+        input.setText("");typing(false);
+        transcript.setText(said);status.setText(reply);orb.announceForAccessibility(reply);
         begin();
         boolean unavailable=reply.contains("unavailable") || reply.contains("Unavailable") ||
                 reply.contains("changed") || reply.startsWith("No ") || reply.startsWith("Couldn");
+        if(unavailable){transcript.setText("");message(reply);}
         orb.state(unavailable?HableOrb.State.ERROR:HableOrb.State.DONE);
         main.postDelayed(close,unavailable?3200:1950);
         if(p.spoken)say(reply);
@@ -202,12 +243,12 @@ final class HablePanel extends Dialog {
     }
     void startVoice(boolean auto){
         if(!isShowing() || !p.voice || !permitted()) {failure("Enable voice in Hable settings");return;}
-        cancelTurn();begin();
+        cancelTurn();begin();typing(false);transcript.setText("");
         int token=turn;
         try{
             boolean local=Build.VERSION.SDK_INT>=31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(host);
             if(!local && (!p.system || auto)){
-                failure(p.system?"Tap Speak for system recognition":"No offline recognizer. Type or open settings.");
+                failure(p.system?"Double-tap with two fingers for system speech":"No offline recognizer. Tap the orb to type.");
                 if(auto) main.postDelayed(close,3000);
                 return;
             }
@@ -216,14 +257,14 @@ final class HablePanel extends Dialog {
             orb.state(HableOrb.State.THINKING);
             recognition.setRecognitionListener(new RecognitionListener(){
                 private boolean active(){return isShowing() && token==turn && recognition!=null;}
-                @Override public void onReadyForSpeech(Bundle p){if(active()){status.setText(local?"Listening":"Listening · System");orb.state(HableOrb.State.LISTENING);}}
+                @Override public void onReadyForSpeech(Bundle p){if(active()){orb.announceForAccessibility("Listening");status.setText(local?"Listening":"Listening · System");orb.state(HableOrb.State.LISTENING);}}
                 @Override public void onBeginningOfSpeech(){}
                 @Override public void onRmsChanged(float n){if(active())orb.signal((n+3)/14f);}
                 @Override public void onBufferReceived(byte[] b){}
                 @Override public void onEndOfSpeech(){if(active()){status.setText("Processing…");orb.state(HableOrb.State.THINKING);}}
                 @Override public void onError(int e){if(active()){failure("No clear command. Speak again or type.");if(auto)main.postDelayed(close,2500);}}
                 @Override public void onEvent(int e,Bundle b){}
-                @Override public void onPartialResults(Bundle b){if(active() && !words(b).isEmpty())status.setText(words(b));}
+                @Override public void onPartialResults(Bundle b){if(active() && !words(b).isEmpty())transcript.setText(words(b));}
                 @Override public void onResults(Bundle b){
                     if(!active())return;
                     String text=words(b);cancelTurn();
@@ -246,7 +287,7 @@ final class HablePanel extends Dialog {
     }
     @Override public void onWindowFocusChanged(boolean focus){
         super.onWindowFocusChanged(focus);
-        if(!focus && (speech!=null || recognition!=null || awaiting!=null)) {cancelTurn();status.setText("Stopped");}
+        if(!focus && (speech!=null || recognition!=null || awaiting!=null)) {cancelTurn();status.setText("Stopped");main.postDelayed(close,650);}
     }
     @Override protected void onStop(){cancelTurn();super.onStop();}
 }

@@ -110,80 +110,43 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
         }
     }
 
-    static final class Dock implements ViewTreeObserver.OnWindowFocusChangeListener,View.OnLayoutChangeListener {
+    static final class Dock implements ViewTreeObserver.OnWindowFocusChangeListener {
         final Activity a;
         final FrameLayout root;
-        final FrameLayout hit;
-        final HableViews ui;
-        final HableOrb orb;
+        final Window.Callback original, touch;
         Profile profile;
         HablePanel panel;
         WakeRecorder mic;
         boolean closed,unavailable;
-        int top=-1;
         final Runnable check=this::update;
         final Runnable arm=this::listen;
         Dock(Activity activity, FrameLayout view){
-            a=activity;root=view;ui=new HableViews(a);
-            hit=new FrameLayout(a);
-            hit.setFocusable(true);
-            hit.setContentDescription("Hable");
-            hit.setOnClickListener(v->open(false));
-            hit.setOnLongClickListener(v->{HableSettings.open(a);return true;});
-            orb=new HableOrb(a);
-            hit.setVisibility(View.GONE);
-            Profile.load(a,p->{
-                if(closed || !p.show) return;
-                profile=p;
-                int size=ui.dp(36+6*p.size);
-                hit.addView(orb,new FrameLayout.LayoutParams(size,size,Gravity.CENTER));
-                orb.style(p.palette,p.motion);
-                root.addView(hit,new FrameLayout.LayoutParams(ui.dp(48),ui.dp(48),Gravity.TOP|Gravity.LEFT));
-                root.addOnLayoutChangeListener(this);
-                root.getViewTreeObserver().addOnWindowFocusChangeListener(this);
-                hit.setOnTouchListener(new View.OnTouchListener(){
-                    float x,y;
-                    boolean dragging;
-                    @Override public boolean onTouch(View v,MotionEvent e){
-                        switch(e.getActionMasked()){
-                            case MotionEvent.ACTION_DOWN:
-                                x=e.getRawX();y=e.getRawY();dragging=false;break;
-                            case MotionEvent.ACTION_MOVE:
-                                if(Math.hypot(e.getRawX()-x,e.getRawY()-y)>ui.dp(9)) {
-                                    dragging=true;v.cancelLongPress();v.setPressed(false);
-                                }
-                                if(dragging){
-                                    top=Math.round(e.getRawY())-ui.dp(24);
-                                    position(e.getRawX()<root.getWidth()/2f);
-                                    return true;
-                                }
-                                break;
-                            case MotionEvent.ACTION_UP: case MotionEvent.ACTION_CANCEL:
-                                if(dragging){v.setPressed(false);return true;}
-                        }
-                        return false;
+            a=activity;root=view;
+            original=a.getWindow().getCallback();
+            touch=new androidx.appcompat.view.WindowCallbackWrapper(original){
+                final TwoFingerTap taps=new TwoFingerTap(Math.max(ViewConfiguration.get(a).getScaledTouchSlop()*2,12));
+                @Override public boolean dispatchTouchEvent(MotionEvent event){
+                    if(!closed)com.newtube.mobile.ui.common.Prism.touch(event);
+                    if(!closed && profile!=null && profile.show && panel==null && taps.accept(event)
+                            && a.hasWindowFocus() && !blocked(a)){
+                        MotionEvent cancel=MotionEvent.obtain(event);
+                        cancel.setAction(MotionEvent.ACTION_CANCEL);
+                        try { super.dispatchTouchEvent(cancel); } finally { cancel.recycle(); }
+                        root.post(()->open(false));
+                        return true;
                     }
-                });
-                position(p.left);update();
+                    return super.dispatchTouchEvent(event);
+                }
+            };
+            a.getWindow().setCallback(touch);
+            Profile.load(a,p->{
+                if(closed)return;
+                com.newtube.mobile.ui.common.Prism.configure(p.shimmer);
+                if(!p.show)return;
+                profile=p;
+                root.getViewTreeObserver().addOnWindowFocusChangeListener(this);
+                update();
             });
-        }
-        void position(boolean left){
-            if(hit.getParent()==null) return;
-            WindowInsets in=root.getRootWindowInsets();
-            int padding=ui.dp(6);
-            int l=padding,r=padding,t=ui.dp(52),b=ui.dp(78);
-            if(in!=null){
-                l+=in.getSystemWindowInsetLeft();r+=in.getSystemWindowInsetRight();
-                t+=in.getSystemWindowInsetTop();b+=in.getSystemWindowInsetBottom();
-            }
-            int high=Math.max(0,root.getHeight()-ui.dp(48)-b);
-            t=Math.min(high,t);
-            int y=top<0?(int)(root.getHeight()*profile.vertical)-ui.dp(24):top;
-            hit.setTranslationX(left?l:Math.max(l,root.getWidth()-r-ui.dp(48)));
-            hit.setTranslationY(Math.max(t,Math.min(y,high)));
-        }
-        @Override public void onLayoutChange(View v,int l,int t,int r,int b,int ol,int ot,int or,int ob){
-            if(r-l!=or-ol || b-t!=ob-ot) {top=-1;position(profile.left);}
         }
         void update(){
             root.removeCallbacks(check);
@@ -191,23 +154,18 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
             boolean blocked=blocked(a);
             if(blocked && panel!=null) panel.dismiss();
             boolean visible=!blocked && panel==null && a.hasWindowFocus();
-            hit.setVisibility(visible?View.VISIBLE:View.GONE);
             if(visible && profile.wake && !unavailable) {
                 if(mic==null){root.removeCallbacks(arm);root.postDelayed(arm,400);}
             } else stop();
-            if(ott!=null || profile.wake || blocked) root.postDelayed(check,850);
+            if((ott!=null && panel!=null) || profile.wake) root.postDelayed(check,850);
         }
         void stop(){
             root.removeCallbacks(arm);
             if(mic!=null){mic.stop();mic=null;}
-            orb.armed(false);
-            hit.setContentDescription("Hable");
         }
         void listen(){
             if(closed || panel!=null || !profile.wake || blocked(a) || !a.hasWindowFocus() || mic!=null ||
                a.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) return;
-            orb.armed(true);
-            hit.setContentDescription("Hable · Wake word on");
             mic=new WakeRecorder(a,profile.samples,new WakeRecorder.Result(){
                 public void level(float value){}
                 public void finished(float[][] sample,String error){
@@ -219,22 +177,21 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
             });
         }
         void open(boolean auto){
-            if(closed || panel!=null || profile==null || blocked(a)) return;
+            if(closed || panel!=null || profile==null || !a.hasWindowFocus() || blocked(a)) return;
             stop();
-            hit.setVisibility(View.GONE);
             panel=new HablePanel(a,profile);
             panel.setOnDismissListener(d->{panel=null;update();});
             panel.show();
-            if(auto) panel.startVoice(true);
+            if(profile.voice) panel.startVoice(auto);
+            com.newtube.mobile.ui.common.Prism.pulseAll();
         }
         @Override public void onWindowFocusChanged(boolean focus){update();}
         void close(){
             closed=true;stop();
+            if(a.getWindow().getCallback()==touch)a.getWindow().setCallback(original);
             root.removeCallbacks(check);
-            root.removeOnLayoutChangeListener(this);
             if(root.getViewTreeObserver().isAlive())root.getViewTreeObserver().removeOnWindowFocusChangeListener(this);
             if(panel!=null) panel.dismiss();
-            if(hit.getParent()==root)root.removeView(hit);
         }
     }
 }

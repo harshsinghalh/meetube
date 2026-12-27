@@ -72,22 +72,22 @@ public class HableBoundaryTest {
             FrameLayout root=(FrameLayout)a.getWindow().getDecorView();
             Hable.Dock dock=new Hable.Dock(a,root);
             flush();
-            assertEquals(View.VISIBLE,dock.hit.getVisibility());
+            assertSame(dock.touch,a.getWindow().getCallback());
             assertNull(dock.mic);
-            assertTrue(dock.hit.performClick());
+            dock.open(false);
             assertNotNull(dock.panel);
             HablePanel panel=dock.panel;
             assertTrue(panel.isShowing());
             Shadows.shadowOf(a.getSystemService(KeyguardManager.class)).setKeyguardLocked(true);
             dock.update();
             assertFalse(panel.isShowing());
-            assertEquals(View.GONE,dock.hit.getVisibility());
+            dock.open(false);assertFalse(panel.isShowing());
             assertNull(dock.mic);
             assertTrue(Hable.run(a,Command.parse("turn on lighting"),null).contains("changed"));
             Shadows.shadowOf(a.getSystemService(KeyguardManager.class)).setKeyguardLocked(false);
             assertTrue(Hable.run(a,Command.parse("open settings"),"stale").contains("changed"));
             dock.close();
-            assertNull(dock.hit.getParent());
+            assertSame(dock.original,a.getWindow().getCallback());
         }
     }
 

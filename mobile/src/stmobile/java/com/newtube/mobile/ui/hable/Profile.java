@@ -15,21 +15,23 @@ final class Profile {
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     boolean show=true, motion=true, left, voice, system, wake, spoken;
     int palette, size=1, language;
-    float vertical=.2f;
+    float vertical=.83f;
+    boolean shimmer;
     float[][][] samples;
 
     private static File path(Context c,String name){ return new File(c.getNoBackupFilesDir(),"hable-"+name); }
     private static Profile read(Context c) {
         Profile v=new Profile();
         try (DataInputStream in=new DataInputStream(new BufferedInputStream(new FileInputStream(path(c,"preferences"))))){
-            if(in.readInt()!=1) return v;
+            int version=in.readInt(); if(version<1 || version>2)return v;
             v.show=in.readBoolean();v.motion=in.readBoolean();v.left=in.readBoolean();
             v.voice=in.readBoolean();v.system=in.readBoolean();v.spoken=in.readBoolean();
             v.palette=in.readUnsignedByte()%3;v.size=in.readUnsignedByte()%3;v.language=in.readUnsignedByte()%3;
             v.vertical=in.readFloat();
-            if(!(v.vertical>=0 && v.vertical<=1)) v.vertical=.2f;
+            if(version==1 || !(v.vertical>=.68f && v.vertical<=.92f)) v.vertical=.83f;
             v.wake=in.readBoolean();
             if(in.readBoolean()) v.samples=WakePhrase.read(in);
+            if(version==2)v.shimmer=in.readBoolean();
             v.wake &= v.samples!=null && v.show && v.voice && !path(c,"muted").exists();
             return v;
         } catch(IOException bad){return new Profile();}
@@ -57,12 +59,13 @@ final class Profile {
         try {
             ByteArrayOutputStream bytes=new ByteArrayOutputStream();
             DataOutputStream out=new DataOutputStream(bytes);
-            out.writeInt(1);
+            out.writeInt(2);
             out.writeBoolean(show);out.writeBoolean(motion);out.writeBoolean(left);
             out.writeBoolean(voice);out.writeBoolean(system);out.writeBoolean(spoken);
             out.writeByte(palette);out.writeByte(size);out.writeByte(language);
             out.writeFloat(vertical);out.writeBoolean(wake);out.writeBoolean(samples!=null);
             if(samples!=null) WakePhrase.write(out,samples);
+            out.writeBoolean(shimmer);
             data=bytes.toByteArray();
         } catch(IOException e){failure(app);return;}
         FILES.execute(()->{

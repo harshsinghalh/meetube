@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <application>
+        <activity android:name="com.euthopiar.HableCueSettings" android:exported="false"
+            android:process=":myott" android:theme="@style/Theme.Euthopiar"/>
         <provider android:name="com.newtube.mobile.ott.OttStyleProvider"
             android:authorities="${applicationId}.myott.styles" android:exported="false"
             android:grantUriPermissions="false"/>
