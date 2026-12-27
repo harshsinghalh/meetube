@@ -7,6 +7,14 @@
 
 ---
 
+### Lighting 1.0.15 · Hable preview
+
+[Download for most phones (ARM64)](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.15-1/MeeTube-Lighting-1.0.15.apk) · [32-bit ARM](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.15-1/MeeTube-Lighting-1.0.15-armeabi-v7a.apk) · [Screenshots and test results](cinema/docs/lighting-1.0.15/README.md) · [Checksums](cinema/docs/lighting-1.0.15/SHA256SUMS)
+
+Tap the small orb in Lighting to type a command. Try **Open Joi editor** on a MeeTune playlist, **Pause** during playback or **Show servers** in My OTT. Hold the orb to change its size, position, colors and motion. You can also go to **MeeTube → Settings → Hable**.
+
+This manual Android 10+ preview keeps voice off until you enable it. The optional wake word needs three examples and works only in the foreground. It can miss speech in noise and respond to other words. Hands-free commands need a supported on-device recognizer on Android 12 or newer. Phone performance and live streaming still need verification.
+
 ### Lighting 1.0.14 Android preview
 
 [Download for most phones (ARM64)](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.14-1/MeeTube-Lighting-1.0.14.apk) · [32-bit ARM](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.14-1/MeeTube-Lighting-1.0.14-armeabi-v7a.apk) · [Screenshots, limits and test results](cinema/docs/lighting-1.0.14/README.md) · [Checksums](cinema/docs/lighting-1.0.14/SHA256SUMS)

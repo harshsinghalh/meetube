@@ -323,6 +323,35 @@ public final class JoiProbe extends Instrumentation {
         throw new AssertionError("Embedded My OTT did not open");
     }
 
+    // Android can time out waiting for the click response while opening the next
+    // window. Never replay a command after sending it. Every caller verifies its
+    // actual postcondition (a new control, host focus or the media clock).
+    private void sendOnce(String label) {
+        long until=SystemClock.elapsedRealtime()+90000;
+        while (SystemClock.elapsedRealtime()<until) {
+            var node=locate(label);
+            while (node!=null && !node.isClickable()) node=node.getParent();
+            if (node!=null && node.isEnabled()) {
+                boolean acknowledged=node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                Log.i(TAG,"Sent "+label+" once. Acknowledged="+acknowledged);
+                return;
+            }
+            SystemClock.sleep(300);
+        }
+        throw new AssertionError("Missing button "+label);
+    }
+
+    private void waitForFocus(Activity owner) {
+        long until=SystemClock.elapsedRealtime()+150000;
+        boolean[] focused={false};
+        while (SystemClock.elapsedRealtime()<until) {
+            runOnMainSync(()->focused[0]=owner.hasWindowFocus());
+            if (focused[0]) return;
+            SystemClock.sleep(500);
+        }
+        throw new AssertionError("Window did not regain focus");
+    }
+
     // Drive the signed app's own dialog and check the player, not the reply string.
     private void command(Activity owner, String text, boolean screenshot) throws Exception {
         tap(owner, "Hable");
@@ -331,10 +360,23 @@ public final class JoiProbe extends Instrumentation {
         Bundle value = new Bundle();
         value.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
         var field = locate("Hable command");
-        if (field == null || !field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, value))
-            throw new AssertionError("Cannot type a command");
+        if (field == null) throw new AssertionError("No command field");
+        field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, value);
         visible(text, false);
-        visible("Go", true);
+        sendOnce("Go");
+    }
+
+    private void checkHableSettings(Activity host) throws Exception {
+        waitForFocus(host);
+        tap(host,"Hable");
+        visible("Hable command",false);
+        sendOnce("Settings");
+        visible("Show the orb",false);
+        visible("Aurora",false);
+        capture("hable-settings");
+        sendOnce("Done");
+        waitForFocus(host);
+        visible("Hable",false);
     }
 
     private void assertPlayer(Activity player, boolean expected) throws Exception {
@@ -367,7 +409,10 @@ public final class JoiProbe extends Instrumentation {
                 throw new AssertionError("Emulator only");
             Context c = getTargetContext();
             Log.i(TAG, "Starting " + stage);
-            boolean hable = stage.equals("hable");
+            // Keep the post-resume stress path. The alternate order exercises
+            // the same settings round trip on the album before audio starts.
+            boolean early = stage.equals("hable-album");
+            boolean hable = early || stage.equals("hable");
             boolean play = hable || cached() || stage.equals("failure") || stage.equals("play") || stage.equals("all");
             boolean editor = stage.equals("editor") || stage.equals("journey") || stage.equals("all");
             if (play || editor) prepare(c);
@@ -379,12 +424,16 @@ public final class JoiProbe extends Instrumentation {
                 awaitFrames(music);
                 visible("Joi editor",false);
                 visible("Hable",false);
+                SystemClock.sleep(5000);
                 capture("hable-dock");
                 command(music,"Open Joi editor",true);
                 visible("Cancel",false);
                 capture("hable-editor");
-                visible("Cancel",true);
+                sendOnce("Cancel");
+                waitForFocus(music);
+                visible("Hable",false);
                 visible("Joi editor",false);
+                if (early) checkHableSettings(music);
             }
             if (stage.equals("mode")) mode(music);
             if (stage.equals("studio")) pins(music);
@@ -441,23 +490,28 @@ public final class JoiProbe extends Instrumentation {
                 assertPlayer(player,true);
                 command(player,"Pause",false);
                 assertPlayer(player,false);
+                waitForFocus(player);
+                long[] paused = {0};
+                runOnMainSync(() -> {
+                    try { paused[0] = (long)get.invoke(player); }
+                    catch (Exception e) { throw new AssertionError(e); }
+                });
+                Log.i(TAG,"Paused at "+paused[0]);
                 command(player,"Play",false);
                 assertPlayer(player,true);
                 long[] resumed = {0};
-                for (int retry=0; retry<60 && resumed[0] <= pos[0]; retry++) {
+                for (int retry=0; retry<60 && resumed[0] <= paused[0]; retry++) {
                     SystemClock.sleep(500);
                     runOnMainSync(() -> {
                         try { resumed[0] = (long)get.invoke(player); }
                         catch (Exception e) { throw new AssertionError(e); }
                     });
                 }
-                if (resumed[0] <= pos[0]) throw new AssertionError("Player clock did not advance");
-                tap(player,"Hable");
-                visible("Settings",true);
-                visible("Show the orb",false);
-                capture("hable-settings");
-                result.putString("outcome","PASS Hable editor, pause and play, settings. Local audio ms "
-                        + pos[0]+" to "+resumed[0]);
+                if (resumed[0] <= paused[0]) throw new AssertionError("Player clock did not advance");
+                Log.i(TAG,"Resumed at "+resumed[0]);
+                if (!early) checkHableSettings(player);
+                result.putString("outcome","PASS " + stage + " editor, pause and play, settings. Local audio ms "
+                        + pos[0]+" paused "+paused[0]+" resumed "+resumed[0]);
                 finish(Activity.RESULT_OK,result);
                 return;
             }

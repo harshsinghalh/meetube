@@ -1,0 +1,28 @@
+{
+  "io.github.harshsinghalh.meetube.lighting/com.newtube.mobile.ui.meetune.MeeTuneActivity": {
+    "samples": 82,
+    "p50_ms": 1109.001,
+    "p90_ms": 3165.85,
+    "p95_ms": 7204.083,
+    "p99_ms": 22279.635,
+    "max_ms": 22279.635,
+    "over_budget": {
+      "60": 82,
+      "90": 82,
+      "120": 82
+    }
+  },
+  "io.github.harshsinghalh.meetube.lighting/com.newtube.mobile.ui.hable.HableSettings": {
+    "samples": 544,
+    "p50_ms": 549.538,
+    "p90_ms": 1311.611,
+    "p95_ms": 1680.567,
+    "p99_ms": 3009.186,
+    "max_ms": 4258.498,
+    "over_budget": {
+      "60": 544,
+      "90": 544,
+      "120": 544
+    }
+  }
+}
