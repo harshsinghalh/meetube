@@ -4,6 +4,16 @@ Manual preview for the Lighting application ID. Keep a working copy and your dat
 
 [Coverage by playback path, architecture and reproducible tests](ENGINE.md) · [Repository audit](INVENTORY.md)
 
+## Verified downloads
+
+* [Download Lighting 1.0.16 for most Android phones (ARM64)](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.16-1/MeeTube-Lighting-1.0.16.apk)
+* [Alternative ARM64 download](https://github.com/harshsinghalh/meetube/raw/refs/tags/lighting-apk-1.0.16-1/MeeTube-Lighting-1.0.16.apk)
+* [32-bit ARM](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.16-1/MeeTube-Lighting-1.0.16-armeabi-v7a.apk)
+* [x86_64](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.16-1/MeeTube-Lighting-1.0.16-x86_64.apk)
+* [SHA-256 checksums](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.16-1/SHA256SUMS)
+
+[Public download checks](evidence/downloads.txt) include HTTP results, byte counts and comparisons to the signed artifacts. All three APKs use version code 10016. Only install one architecture. Automatic stable updates remain off for this preview.
+
 ## Try it
 
 1. **Hable**. Double-tap with two fingers on a supported screen in MeeTube, MeeTune or My OTT. Voice starts off. Type a command such as “pause” or “open Joi editor”. During speech, tap the orb to type. Hold it for settings. The light moving along the ring is the activity cursor. Tap outside to dismiss.
@@ -45,3 +55,9 @@ These images are direct draws of the Android views with Robolectric native graph
 [Looks](evidence/framework/vision-Looks.png) · [Match](evidence/framework/vision-Match.png) · [Adjust](evidence/framework/vision-Adjust.png) · [Library](evidence/framework/vision-Library.png) · [Export](evidence/framework/vision-Export.png)
 
 <img src="evidence/framework/hable-landscape.png" width="700" alt="Hable manual input and lens, centered near the bottom of the landscape test window">
+
+[Six-second lens motion](evidence/framework/hable-motion.mp4) shows the production Android drawing code driven by a synthetic level curve. The test supplies 720 intervals of 8 or 9 ms and records every second draw. The exported clip has 360 frames at 60 fps and no audio. It is separate from the installed-app check.
+
+[Focused results](evidence/focused.txt) cover 27 tests. [Packaging checks](evidence/package.txt) cover the integrated debug build, release packaging with vital lint, manifest comparison against 1.0.15, signature, alignment, checksums and cross-ABI payload equality. The permission set and existing exported flags are unchanged. The two additional settings activities are private. An independent security review is still pending.
+
+[My OTT Player settings](evidence/framework/studio-player.png) shows the Color grading entry with the existing pin controls. Hindi and the example server are values selected in this test fixture.

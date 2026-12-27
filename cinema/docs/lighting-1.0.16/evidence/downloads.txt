@@ -1,0 +1,13 @@
+200 103941248 bytes
+byte match https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.16-1/MeeTube-Lighting-1.0.16.apk
+200 99128478 bytes
+byte match https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.16-1/MeeTube-Lighting-1.0.16-armeabi-v7a.apk
+200 93115321 bytes
+byte match https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.16-1/MeeTube-Lighting-1.0.16-x86_64.apk
+200 301 bytes
+byte match https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.16-1/SHA256SUMS
+MeeTube-Lighting-1.0.16-armeabi-v7a.apk: OK
+MeeTube-Lighting-1.0.16-x86_64.apk: OK
+MeeTube-Lighting-1.0.16.apk: OK
+200 103941248 bytes
+byte match https://github.com/harshsinghalh/meetube/raw/refs/tags/lighting-apk-1.0.16-1/MeeTube-Lighting-1.0.16.apk

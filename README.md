@@ -7,6 +7,12 @@
 
 ---
 
+### Lighting 1.0.16 · MeeVision and Hable preview
+
+[Download for most Android 10+ phones (ARM64)](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.16-1/MeeTube-Lighting-1.0.16.apk) · [32-bit ARM](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.16-1/MeeTube-Lighting-1.0.16-armeabi-v7a.apk) · [x86_64](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.16-1/MeeTube-Lighting-1.0.16-x86_64.apk) · [Guide and test results](cinema/docs/lighting-1.0.16/README.md)
+
+**Double-tap with two fingers** to open Hable. Hold the active orb for settings. Voice and wake detection start off. For custom colors, open **Settings → MeeVision → Library**, pick a display-ready SDR .cube and choose **Use in all players**. The selected look is shared by supported MeeTube, MeeTune and My OTT video surfaces. [Coverage and limitations](cinema/docs/lighting-1.0.16/ENGINE.md) include DRM, HDR, casting and AETHER. This preview requires manual installation and real-device validation.
+
 ### Lighting 1.0.15 · Hable preview
 
 [Download for most phones (ARM64)](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.15-1/MeeTube-Lighting-1.0.15.apk) · [32-bit ARM](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.15-1/MeeTube-Lighting-1.0.15-armeabi-v7a.apk) · [Screenshots and test results](cinema/docs/lighting-1.0.15/README.md) · [Checksums](cinema/docs/lighting-1.0.15/SHA256SUMS)

@@ -1,0 +1,20 @@
+BUILD SUCCESSFUL in 23m
+264 actionable tasks: 26 executed, 238 up-to-date
+BUILD SUCCESSFUL in 25m 50s
+491 actionable tasks: 35 executed, 456 up-to-date
+Signer #1 certificate SHA-256 digest: 32fdbc9099baba6726b2e3d133d611d3539445df5e9d6eb71f86b6384d425055
+Identical permission declarations across ARM64 releases
+135 preexisting components unchanged, two private settings activities added
+Signature and ZIP alignment verified for arm64-v8a
+Signature and ZIP alignment verified for armeabi-v7a
+Signature and ZIP alignment verified for x86_64
+MeeTube-Lighting-1.0.16-armeabi-v7a.apk: OK
+MeeTube-Lighting-1.0.16-x86_64.apk: OK
+MeeTube-Lighting-1.0.16.apk: OK
+b451728b3e654f0fe416be76f1872df105af8a79dbe9f02aadc0ca7a68fb313d  MeeTube-Lighting-1.0.16-armeabi-v7a.apk
+eeb5c174581c980c7314b3997634bc0a77b331c1f34061b02f975cc08ae65c54  MeeTube-Lighting-1.0.16-x86_64.apk
+78f925a1f3d8ecab211c6aeb23b8d872f2e4cfd508beba028b0f51d5a11d6ee4  MeeTube-Lighting-1.0.16.apk
+Non-native files 3235 Dex files 9
+MeeTube-Lighting-1.0.16-armeabi-v7a.apk matches packaged x86_64 package except ABI libraries and signature metadata
+MeeTube-Lighting-1.0.16-x86_64.apk matches packaged x86_64 package except ABI libraries and signature metadata
+MeeTube-Lighting-1.0.16.apk matches packaged x86_64 package except ABI libraries and signature metadata
