@@ -267,7 +267,7 @@ public final class MeeTuneMiniPill {
                 return;
             }
             Haptics.click(v);
-            player.setPlayWhenReady(!player.getPlayWhenReady());
+            MiniPlayerBridge.toggleSongPlayback();
             refresh(); // the icon morphs and the glow blooms (fill)
         });
         mTab.setOnClickListener(v -> { // the bar opens back on Home, as a tap on its Home tab

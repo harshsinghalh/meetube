@@ -15,6 +15,11 @@ public final class JoiStyle {
     static final String[] FAMILIES = {"sans-serif","sans-serif-medium","serif","monospace",
             "sans-serif-condensed","cursive","sans-serif-black","sans-serif-light"};
     private final JSONObject data;
+    private static final String[] PORTABLE = {
+            "crop","motion","spatial","focus","zoom","pan","tilt","fade","flat","filter","light","contrast",
+            "warmth","saturation","c0","c1","c2","c3","c4","f0","f1","f2","f3","size","wrap","visibility",
+            "blend","align","spacing","shadow","glow","caps","italic","lines","weight","autoTone"
+    };
     JoiStyle() { this(null); }
     JoiStyle(String source) {
         JSONObject parsed;
@@ -26,25 +31,79 @@ public final class JoiStyle {
     static String key(String id) { return id == null ? DEFAULT : "joi_design:" + id; }
     static JoiStyle read(Context c, String id) {
         SharedPreferences p = MeeTune.prefs(c);
-        return new JoiStyle(p.getString(key(id), p.getString(DEFAULT,null)));
+        JoiStyle style = new JoiStyle(p.getString(DEFAULT,null));
+        if (id != null && p.contains(key(id))) {
+            JoiStyle local = new JoiStyle(p.getString(key(id),null));
+            // Existing saved collections are full snapshots. Only new partial designs inherit.
+            if (local.get("_partial") != 1) return local;
+            for (java.util.Iterator<String> it = local.data.keys(); it.hasNext();) {
+                String name = it.next();
+                if (!name.startsWith("_")) style.put(name, local.data.opt(name));
+            }
+        }
+        return style;
     }
     public static JoiStyle playing(Context c, String video) { return read(c, Joi.page(c,video)); }
     void save(Context c, String id, boolean defaults, boolean inherit) {
         SharedPreferences p = MeeTune.prefs(c);
         SharedPreferences.Editor edit = p.edit();
         if (defaults || id == null) {
-            JoiStyle reusable = new JoiStyle(toString());
-            reusable.put("title",null);
-            reusable.put("logo",null);
-            reusable.put("useLogo",null);
+            JoiStyle reusable = portable();
             edit.putString(DEFAULT,reusable.toString());
         }
         if (id != null) {
             if (inherit) edit.remove(key(id));
-            else edit.putString(key(id),toString());
+            else {
+                JoiStyle local = new JoiStyle(toString());
+                JoiStyle global = defaults ? portable() : read(c,null);
+                JoiStyle previous = new JoiStyle(p.getString(key(id),null));
+                // Save only changed fields. Explicit zeros (e.g. Automatic over a fixed
+                // global color) must survive subsequent changes to the defaults.
+                for (String name : PORTABLE) {
+                    if (java.util.Objects.equals(data.opt(name), global.data.opt(name))
+                            && !previous.data.has(name)) local.put(name,null);
+                    else if (!data.has(name) && global.data.has(name)) local.put(name,0);
+                }
+                local.put("_partial",1);
+                edit.putString(key(id),local.toString());
+            }
         }
         edit.putLong("joi_revision",p.getLong("joi_revision",0)+1).apply();
     }
+    /** No URIs, titles, untrusted fields or file references can cross collection boundaries. */
+    JoiStyle portable() {
+        JoiStyle copy = new JoiStyle();
+        for (String name : PORTABLE) if (data.opt(name) instanceof Number) copy.put(name,get(name));
+        return copy;
+    }
+
+    void replaceStyle(JoiStyle source) {
+        for (String name : PORTABLE) put(name, source.data.has(name) ? source.get(name) : null);
+    }
+
+    // Keep deliberate color choices. Automatic roles derive from the actual artwork
+    // whenever that artwork changes, even when MeeTune has a fixed global theme.
+    void automatic() {
+        put("autoTone",1);
+        put("motion",0);
+        put("spatial",1);
+    }
+
+    static final String[] LOOKS = {"Automatic","Cinematic","AMOLED","Porcelain","Midnight","Monochrome","Sunset"};
+    void look(int index) {
+        automatic();
+        int[] bases = {0,0xff241c2b,Color.BLACK,0xfff8f4ed,0xff101833,0xff171717,0xff492031};
+        int[] inks = {0,0xffffdcb5,Color.WHITE,0xff2b2027,0xffb1cbff,Color.WHITE,0xffffc396};
+        if (index < 0 || index >= bases.length) index=0;
+        put("c4",bases[index]);
+        put("c2",inks[index]);
+        put("flat",index==2 ? 1 : 0);
+        put("filter",new int[]{0,3,0,4,0,1,3}[index]);
+        put("f0",new int[]{0,2,0,2,1,6,5}[index]);
+        put("motion",new int[]{0,2,1,1,2,1,3}[index]);
+        put("visibility",1);
+    }
+
     String string(String key) { return data.optString(key,""); }
     int get(String key) { return data.optInt(key,0); }
     int range(String key,int min,int max) { return Math.max(min,Math.min(max,get(key))); }
@@ -70,6 +129,11 @@ public final class JoiStyle {
                     (role == 0 || role == 1 ? Typeface.BOLD : Typeface.NORMAL)));
         }
         if (role == 0) {
+            if (get("weight")!=0 || get("italic")!=0) {
+                int weight = new int[]{700,400,600,800}[range("weight",0,3)];
+                text.setTypeface(Typeface.create(Typeface.create(FAMILIES[font],Typeface.NORMAL),weight,get("italic")==1));
+            }
+            text.setLineSpacing(Joi.dp(text.getContext(),range("lines",-2,10)),1);
             text.setLetterSpacing(range("spacing",-8,20)*.01f);
             text.setAllCaps(get("caps")==1);
             text.setGravity(android.view.Gravity.CENTER_VERTICAL | new int[]{

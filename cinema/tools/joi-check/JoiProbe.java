@@ -52,8 +52,50 @@ public final class JoiProbe extends Instrumentation {
         return uri;
     }
 
+    private boolean cached() { return stage.equals("cached") || stage.equals("classic"); }
+    private volatile boolean consumed;
+
+    // The fixture is in the instrumentation APK only. Go through format lookup and
+    // openProgressive, using the same generated tone for the resolved content URI.
+    // This deliberately does not exercise the network or a provider's CDN.
+    private void seedFormat(String id, String source) throws Exception {
+        ClassLoader loader = getTargetContext().getClassLoader();
+        Class<?> service = loader.loadClass("com.liskovsoft.youtubeapi.service.YouTubeMediaItemService");
+        Class<?> type = loader.loadClass("com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo");
+        Object info = java.lang.reflect.Proxy.newProxyInstance(loader, new Class<?>[]{type},
+                (proxy, method, args) -> {
+                    switch (method.getName()) {
+                        case "getVideoId": return id;
+                        case "getTitle": return "Chime";
+                        case "containsUrlFormats":
+                        case "isCacheActual":
+                        case "containsMedia": return true;
+                        case "createUrlList":
+                            consumed = true;
+                            return java.util.Collections.singletonList(source);
+                        case "hashCode": return System.identityHashCode(proxy);
+                        case "equals": return proxy == args[0];
+                        case "toString": return "Synthetic progressive audio";
+                    }
+                    Class<?> t = method.getReturnType();
+                    if (t == boolean.class) return false;
+                    if (t == int.class) return 0;
+                    if (t == long.class) return 0L;
+                    if (t == float.class) return 0f;
+                    if (t == double.class) return 0d;
+                    return null;
+                });
+        var seed = service.getDeclaredMethod("setCachedFormatInfo",String.class,type,String.class);
+        seed.setAccessible(true);
+        seed.invoke(service.getMethod("instance").invoke(null), id, info, null);
+    }
+
     private void prepare(Context c) throws Exception {
-        String local = "local:" + sample(true).getLastPathSegment();
+        // A deliberately nonexistent remote ID exercises the real failed-source path
+        // on a disconnected emulator. Never count this as successful online playback.
+        String local = stage.equals("failure") ? "JoiFail0000"
+                : cached() ? "JoiTest0000" : "local:" + sample(true).getLastPathSegment();
+        if (cached()) seedFormat(local, sample(true).toString());
         String image = sample(false).toString();
         JSONObject song = new JSONObject().put("v",local).put("t","Chime").put("a","Studio").put("art",image);
         JSONObject playlist = new JSONObject().put("id","joi").put("name","Night drive")
@@ -62,7 +104,8 @@ public final class JoiProbe extends Instrumentation {
         var prefs = c.getSharedPreferences("meetune",0);
         if (prefs.contains("local_library") && !prefs.getBoolean("joitest_fixture",false))
             throw new AssertionError("Use a fresh emulator");
-        prefs.edit().putBoolean("joitest_fixture",true).putString("local_library",library.toString()).commit();
+        prefs.edit().putInt("joi_player", stage.equals("classic") ? 0 : 1)
+                .putBoolean("joitest_fixture",true).putString("local_library",library.toString()).commit();
         var open = c.getClassLoader().loadClass(PACKAGE+"meetune.MeeTune")
                 .getDeclaredMethod("openOnReturn",String.class);
         open.setAccessible(true);
@@ -283,7 +326,7 @@ public final class JoiProbe extends Instrumentation {
                 throw new AssertionError("Emulator only");
             Context c = getTargetContext();
             Log.i(TAG, "Starting " + stage);
-            boolean play = stage.equals("play") || stage.equals("all");
+            boolean play = cached() || stage.equals("failure") || stage.equals("play") || stage.equals("all");
             boolean editor = stage.equals("editor") || stage.equals("journey") || stage.equals("all");
             if (play || editor) prepare(c);
             ActivityMonitor monitor = addMonitor(PACKAGE+"playback.MobilePlaybackActivity",null,false);
@@ -315,7 +358,16 @@ public final class JoiProbe extends Instrumentation {
             Activity player = waitForMonitorWithTimeout(monitor,120000);
             if (player == null) throw new AssertionError("Player did not open");
             SystemClock.sleep(3000);
-            capture("artwork");
+            if (stage.equals("failure")) {
+                visible("Retry song",false);
+                capture("song-error");
+                tap(player,"Retry song");
+                Log.i(TAG, "Tapped retry in the music player");
+                result.putString("outcome","PASS visible song recovery action");
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
+            if (!cached()) capture("artwork");
             long[] pos = {0};
             var get = player.getClass().getMethod("getPositionMs");
             for (int retry=0; retry<120 && pos[0]<=0; retry++) {
@@ -326,6 +378,13 @@ public final class JoiProbe extends Instrumentation {
                 });
             }
             if (pos[0] <= 0) throw new AssertionError("Local audio did not advance");
+            if (cached()) {
+                if (!consumed) throw new AssertionError("Player bypassed the controlled format");
+                capture("progressive-" + stage);
+                result.putString("outcome","PASS " + stage + " controlled progressive audio " + pos[0]);
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
             for (int i=0; i<5; i++) { tap(player,"Pause"); tap(player,"Play"); }
             tap(player,"Open Now Playing");
             capture("player");

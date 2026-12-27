@@ -46,6 +46,13 @@ with sync_playwright() as p:
                 return [r.left + r.width/2, r.top + r.height/2, Sakuga.FX.stats().items > 0];
             }""", [center, direction]) == [center, 210, True]
         page.evaluate("() => { for (let i=0; i<500; i++) react('seek',true,true,400,220,48,48,i%2?1:-1) }")
+        # Let the final coalesced burst run, then check lettering cleanup without animation events.
+        page.wait_for_timeout(120)
+        page.evaluate("""() => {
+            const el = document.createElement('div');
+            el.className='sk-w';
+            document.body.appendChild(el);
+        }""")
         page.wait_for_timeout(3200)
         assert not errors, errors
         assert not requests, requests

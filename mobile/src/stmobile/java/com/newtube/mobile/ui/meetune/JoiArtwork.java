@@ -72,9 +72,10 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
                 : motion == 2 ? 18000 : 9000;
         android.graphics.ColorMatrix matrix = new android.graphics.ColorMatrix();
         float saturation = new float[]{1f,0f,1.52f,.7f,.42f}[style.range("filter",0,4)];
-        matrix.setSaturation(saturation);
+        matrix.setSaturation(saturation * (1f + style.range("saturation",-100,100)*.01f));
         float light = style.range("light",-60,60);
         float warm = style.get("filter") == 3 ? 22 : style.get("filter") == 4 ? -22 : 0;
+        warm += style.range("warmth",-40,40);
         float k = 1 + style.range("contrast",-40,50)*.01f;
         light += (1-k)*128;
         matrix.postConcat(new android.graphics.ColorMatrix(new float[]{
@@ -137,10 +138,21 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
         float zoom = moves ? (float)(1.035 - .035 * Math.cos(t)) : 1;
         float scale = (design.get("crop") == 2 ? Math.min(w / iw, h / ih) : Math.max(w / iw, h / ih))
                 * zoom * (1f + design.range("zoom",0,65)*.01f);
+        float degrees = design.range("tilt",-15,15);
+        // Rotate around the image center, expanding enough to keep corners covered.
+        if (degrees != 0 && design.get("crop") != 2) {
+            double radians = Math.toRadians(Math.abs(degrees));
+            scale *= Math.cos(radians) + Math.sin(radians) * Math.max(w/h,h/w);
+        }
+        float horizontal = .5f + design.range("pan",-50,50)*.01f;
+        if (moves) horizontal += .13f * (float)Math.sin(t);
+        float vertical = design.get("focus") == 0 ? focus : (design.range("focus",1,3)-1)*.5f;
+        if (degrees != 0) horizontal=vertical=.5f;
         matrix.setScale(scale, scale);
-        matrix.postTranslate((w - iw * scale) * (moves ? .5f + .13f * (float)Math.sin(t) : .5f),
-                (h - ih * scale) * (design.get("focus") == 0 ? focus : (design.range("focus",1,3)-1)*.5f)
+        matrix.postTranslate((w - iw * scale) * Math.min(1,Math.max(0,horizontal)),
+                (h - ih * scale) * vertical
                 + (moves && design.get("spatial")==1 ? (float)Math.sin(t)*h*.012f : 0));
+        if (degrees != 0) matrix.postRotate(degrees,w/2,h/2);
         image.setImageMatrix(matrix);
     }
 

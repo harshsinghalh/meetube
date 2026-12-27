@@ -69,4 +69,25 @@ public class JoiFrameStressTest {
             bitmap.recycle();
         }
     }
+
+    @Test public void thousandTabChangesCommitExactlyOncePerSelection() {
+        try (var controller=Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a=controller.get();
+            Joi.Option.HAPTIC.set(a,0);
+            JoiRail rail=new JoiRail(a);
+            a.setContentView(rail);
+            int[] clicks=new int[3];
+            for (int i=0;i<3;i++) {
+                int index=i;
+                rail.addView(new JoiButton(a,JoiButton.Icon.HOME,20,()->{
+                    clicks[index]++;
+                    rail.select(rail.getChildAt(index),0x77ffffff);
+                }),new LinearLayout.LayoutParams(60,48));
+            }
+            rail.measure(View.MeasureSpec.EXACTLY|180,View.MeasureSpec.EXACTLY|48);
+            rail.layout(0,0,180,48);
+            for (int i=0;i<1000;i++) assertTrue(rail.getChildAt(i%3).performClick());
+            assertArrayEquals(new int[]{334,333,333},clicks);
+        }
+    }
 }

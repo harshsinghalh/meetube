@@ -42,6 +42,10 @@ public class VideoLoaderControllerUpcomingPollTest {
     private VideoLoaderController controller;
     private Video current;
     private boolean inPip;
+    private boolean hasAudio;
+    private boolean allowFailure;
+    private int delivered, failures;
+    private String notice;
     private int suggestionRequests;
     private String startTimestamp;
 
@@ -71,9 +75,11 @@ public class VideoLoaderControllerUpcomingPollTest {
                         case "getPositionMs": return 0L;
                         case "setVideo": current = (Video) args[0]; return null;
                         case "isEmbed": return false;
+                        case "showPlaybackNotice": notice=(String) args[0]; return null;
+                        case "setPlayWhenReady": return null;
+                        case "openProgressive": delivered++; return null;
                         case "resetPlayerState":
                         case "showProgressBar":
-                        case "showPlaybackNotice":
                         case "showOverlay":
                         case "showBackground":
                         case "setTitle": return null;
@@ -88,7 +94,8 @@ public class VideoLoaderControllerUpcomingPollTest {
         };
         ErrorFixerController errors = new ErrorFixerController() {
             @Override public void runFormatErrorAction(Throwable error) {
-                throw new AssertionError("Unexpected transport error");
+                if (!allowFailure) throw new AssertionError("Unexpected transport error", error);
+                failures++;
             }
         };
         controller = new VideoLoaderController() {
@@ -178,6 +185,44 @@ public class VideoLoaderControllerUpcomingPollTest {
         assertEquals(2, requests.size());
     }
 
+    @Test public void songRecoversWhenCancelledPrefetchCompletesEmpty() {
+        var previous=VideoStateController.sOwnHistory;
+        VideoStateController.sOwnHistory=video -> true;
+        try {
+            controller.onNewVideo(current);
+            responses.get(0).onComplete();
+            assertEquals(2,requests.size());
+            assertEquals(requests.get(0),requests.get(1));
+            hasAudio=true;
+            answerNotLive(1);
+            assertEquals(1,delivered);
+            assertEquals(null,notice);
+            idle(Duration.ofMinutes(2));
+            assertEquals(2,requests.size());
+        } finally { VideoStateController.sOwnHistory=previous; }
+    }
+
+    @Test public void silentSongHitsDeadlineAndReplacementDoesNotResurrectIt() {
+        var previous=VideoStateController.sOwnHistory;
+        VideoStateController.sOwnHistory=video -> true;
+        allowFailure=true;
+        try {
+            controller.onNewVideo(current);
+            idle(Duration.ofSeconds(22));
+            current=video("replacement");
+            controller.onNewVideo(current);
+            responses.get(0).onComplete();
+            idle(Duration.ofSeconds(29));
+            assertEquals(0,failures);
+            assertEquals(2,requests.size());
+            idle(Duration.ofSeconds(1));
+            assertEquals(1,failures);
+            hasAudio=true;
+            answerNotLive(1);
+            assertEquals(0,delivered);
+        } finally { VideoStateController.sOwnHistory=previous; }
+    }
+
     private void answerNotLive(int index) {
         responses.get(index).onNext(upcomingFormatInfo());
         responses.get(index).onComplete();
@@ -197,6 +242,7 @@ public class VideoLoaderControllerUpcomingPollTest {
                         case "getTitle": return "Upcoming";
                         case "getPlayabilityReason": return "Live in 20 minutes";
                         case "getStartTimestamp": return startTimestamp;
+                        case "containsUrlFormats": return hasAudio;
                     }
                     Class<?> type = method.getReturnType();
                     if (type == boolean.class) return false;

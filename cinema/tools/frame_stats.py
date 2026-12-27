@@ -47,6 +47,7 @@ def describe(samples, hz):
     return {
         "samples": len(durations),
         "p50_ms": percentile(.50),
+        "p90_ms": percentile(.90),
         "p95_ms": percentile(.95),
         "p99_ms": percentile(.99),
         "max_ms": percentile(1),
@@ -56,7 +57,7 @@ def describe(samples, hz):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--hz", nargs="+", type=int, default=[60, 120],
+    parser.add_argument("--hz", nargs="+", type=int, default=[60, 90, 120],
                         help="Hypothetical refresh budgets in Hz. These are not measured display rates.")
     args = parser.parse_args()
     if any(rate < 1 or rate > 1000 for rate in args.hz):

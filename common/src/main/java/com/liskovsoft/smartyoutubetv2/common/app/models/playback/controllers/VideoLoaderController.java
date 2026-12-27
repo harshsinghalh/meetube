@@ -518,6 +518,10 @@ public class VideoLoaderController extends BasePlayerController {
         }
     }
 
+    private static boolean song(Video video) {
+        return video != null && VideoStateController.sOwnHistory != null && VideoStateController.sOwnHistory.test(video);
+    }
+
     private void loadFormatInfo(Video video) {
         if (getPlayer() == null) {
             return;
@@ -551,9 +555,22 @@ public class VideoLoaderController extends BasePlayerController {
         // NEWTUBE(kids-channel): the channel the card or the next-video slot carries.
         MediaServiceManager.noteChannel(video);
         MediaItemService mediaItemManager = getMediaItemService();
-        mFormatInfoAction = mediaItemManager.getFormatInfoObserve(video.videoId)
-                .subscribe(this::processFormatInfo,
-                           error -> {
+        long generation = mPlaybackGeneration;
+        var request = mediaItemManager.getFormatInfoObserve(video.videoId);
+        if (song(video)) {
+            // The normal stream emits on main. Keep the deadline callback there too.
+            // A cancelled prefetch flight can complete empty even with a live subscriber.
+            // Rejoin once only while this selection is current. Never retry a denial here.
+            var clock = io.reactivex.rxjava3.android.schedulers.AndroidSchedulers.mainThread();
+            request = SongResolution.first(request.switchIfEmpty(io.reactivex.rxjava3.core.Observable.defer(
+                    () -> generation == mPlaybackGeneration && getPlayer() != null
+                            ? mediaItemManager.getFormatInfoObserve(video.videoId)
+                            : io.reactivex.rxjava3.core.Observable.empty())), clock);
+        }
+        mFormatInfoAction = request.subscribe(info -> {
+                               if (generation == mPlaybackGeneration) processFormatInfo(info);
+                           }, error -> {
+                               if (generation != mPlaybackGeneration || getPlayer() == null) return;
                                mPreMediaRetry.clear(); // ordinary transport-error recovery owns this failure
                                getPlayer().showProgressBar(false);
                                // NEWTUBE(downloads): the network path failed, but a downloaded
@@ -577,7 +594,7 @@ public class VideoLoaderController extends BasePlayerController {
         }
 
         mPreMediaRetry.onResult(getVideo().videoId,
-                formatInfo.isUnplayable() && formatInfo.isBotCheckRequired());
+                formatInfo.isUnplayable() && (formatInfo.isBotCheckRequired() || song(getVideo())));
 
         // NetPath milestone 2: InnerTube metadata/streamingData arrived (consumer side).
         NetPath.logInfo(getVideo().videoId,

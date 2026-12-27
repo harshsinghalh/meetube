@@ -366,6 +366,10 @@ public final class MiniPlayerBridge {
         return isActive() ? sActivity.get().getSharedPlayer() : null;
     }
 
+    public static void toggleSongPlayback() {
+        if (isActive()) sActivity.get().toggleSongPlayback();
+    }
+
     /**
      * NEWTUBE(issue #9): give a host card's video frame (an {@link AspectRatioFrameLayout}, see
      * {@code mobile_mini_player_frame}) the playing video's shape. The card is a fixed 16:9 box and

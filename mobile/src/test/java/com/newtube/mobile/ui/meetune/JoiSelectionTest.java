@@ -64,4 +64,31 @@ public class JoiSelectionTest {
             assertEquals(request+1, MeeTune.songRequest());
         }
     }
+
+    @Test public void twoHundredRemoteSelectionsKeepTheirIdAndDoNotRouteToPhoneMusic() {
+        var activity=Robolectric.buildActivity(MeeTuneActivity.class).get();
+        activity.setTheme(R.style.Theme_NewTube);
+        ReflectionHelpers.setField(activity,"mList",new RecyclerView(activity));
+        RecyclerView suggestions=new RecyclerView(activity);
+        suggestions.setVisibility(View.GONE);
+        ReflectionHelpers.setField(activity,"mSuggestions",suggestions);
+        Object[] tabs=ReflectionHelpers.getField(activity,"mTabs");
+        for (int i=0;i<200;i++) {
+            int tab=new int[]{0,3,2,2,2}[i%5];
+            ReflectionHelpers.setField(activity,"mTab",tab);
+            String page=i%5==3 ? "VLsmoke" : i%5==4 ? "MPREsmoke" : null;
+            ReflectionHelpers.setField(tabs[tab],"browseId",page);
+            MusicApi.Item item=new MusicApi.Item();
+            item.kind=MusicApi.SONG;
+            item.videoId="TestSong"+(100+i);
+            item.title="Selection "+i;
+            item.artist="Fixture";
+            Presenter.opened=null;
+            activity.open(item,Collections.singletonList(item));
+            assertNotNull("Skipped selection "+i,Presenter.opened);
+            assertEquals(item.videoId,Presenter.opened.videoId);
+            assertNull(Presenter.opened.localUri);
+            assertTrue(MeeTune.isMusic(Presenter.opened));
+        }
+    }
 }

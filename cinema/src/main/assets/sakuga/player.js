@@ -27,10 +27,55 @@ const words = {
     speed:['DASH!', 'swish'], quality:['GLOW', 'shine'], download:['THUD!', 'impact'],
     captions:['AHA!', 'click'], menu:['POOF', 'pop']
 };
+// A slow WebView can leave SVG lettering onscreen after its animation should
+// have ended. Clean up on wall time even when animation callbacks are starved.
+let letteringCleanup;
+function clearWords() {
+    document.querySelectorAll('.sk-w').forEach(node => node.remove());
+}
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearWords();
+});
+
+let lastSeek = -Infinity;
+let pendingSeek;
+function drawSeek() {
+    if (!pendingSeek) return;
+    const {x, y, direction, fx, lettering} = pendingSeek;
+    pendingSeek = null;
+    lastSeek = performance.now();
+    if (fx) {
+        moves.streak(x,y,direction > 0 ? Math.PI : 0,55,6);
+        moves.dust(x,y,9,22);
+    }
+    if (lettering) {
+        configure({lettering});
+        // Flip the label below a thumb at the top. Keep the actual streak on the thumb.
+        const px = Math.max(62,Math.min(innerWidth-62,x));
+        const py = Math.min(innerHeight-20,y<60 ? y+38 : y-44);
+        sfx(words.seek[0],{voice:words.seek[1],x:px,y:py,size:22,hold:300});
+    }
+}
+
+let seekTimer;
 window.react = (key, fx, lettering, x, y, w, h, direction) => {
     if (!words[key]) return;
+    if (lettering) {
+        clearTimeout(letteringCleanup);
+        letteringCleanup = setTimeout(clearWords,2500);
+    }
     configure({lettering});
     Object.assign(anchor.style, {left:(x-w/2)+'px', top:(y-h/2)+'px', width:w+'px', height:h+'px'});
+    if (key === 'seek') {
+        // Deliver the first and latest position. Intermediate pointer events do not
+        // need their own batch of particles and text animations.
+        pendingSeek = {x,y,direction,fx,lettering};
+        const remaining = 48 - (performance.now()-lastSeek);
+        clearTimeout(seekTimer);
+        if (remaining > 0) seekTimer = setTimeout(drawSeek,remaining);
+        else drawSeek();
+        return;
+    }
     const [word, voice] = words[key];
     if (!fx) {
         if (lettering) sfx(word,{voice,x,y:y-h/2-20,size:23,hold:410});
@@ -42,11 +87,6 @@ window.react = (key, fx, lettering, x, y, w, h, direction) => {
         case 'like': moves.shower(x,y,'heart',8); moves.bloom(anchor, opts); break;
         case 'dislike': moves.gloom(anchor, opts); break;
         case 'subscribe': moves.celebrate(anchor, opts); break;
-        case 'seek':
-            moves.streak(x,y,direction > 0 ? Math.PI : 0,55,6);
-            moves.dust(x,y,9,22);
-            if (lettering) sfx(word,{voice,x,y:y-44,size:22,hold:300});
-            break;
         case 'skip': case 'speed': moves.dash(anchor,{...opts,angle:direction>0 ? 0:Math.PI}); break;
         case 'fullscreen': moves.reveal(anchor,opts); break;
         case 'audio': moves.sing(anchor,opts); break;

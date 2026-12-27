@@ -872,6 +872,51 @@ public final class MeeTunePlayerSkin {
     // ----------------------------------------------------------------------------- lock screen
 
     private boolean mUnderLock;
+    private LinearLayout mFailure;
+    private TextView mReason;
+
+    /** Render above the full-screen music skin, including Joi's artwork stage. */
+    void notice(@Nullable CharSequence message) {
+        if (android.text.TextUtils.isEmpty(message)) {
+            if (mFailure != null) mFailure.setVisibility(View.GONE);
+            return;
+        }
+        if (mFailure == null) {
+            Context c = mRoot.getContext();
+            int pad = Joi.dp(c, 12);
+            mFailure = new LinearLayout(c);
+            mFailure.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            mFailure.setPadding(pad, pad / 2, pad / 2, pad / 2);
+            var glass = new android.graphics.drawable.GradientDrawable();
+            glass.setCornerRadius(Joi.dp(c, 20));
+            glass.setColor(0xf2202024);
+            glass.setStroke(1, 0x55ffffff);
+            mFailure.setBackground(glass);
+            mFailure.setClickable(true);
+            mReason = new TextView(c);
+            mReason.setTextSize(14);
+            mReason.setMaxLines(4);
+            mReason.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            mReason.setTextColor(Color.WHITE);
+            mReason.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            mFailure.addView(mReason, new LinearLayout.LayoutParams(0, -2, 1));
+            android.widget.Button retry = new android.widget.Button(c);
+            retry.setText(R.string.meetune_retry_song);
+            retry.setAllCaps(false);
+            retry.setTextSize(14);
+            retry.setMinHeight(Joi.dp(c, 48));
+            retry.setTextColor(Color.BLACK);
+            retry.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
+            retry.setOnClickListener(v -> mControls.playPause());
+            mFailure.addView(retry, new LinearLayout.LayoutParams(-2, -2));
+            var params = new android.widget.FrameLayout.LayoutParams(-1,-2,android.view.Gravity.TOP);
+            params.setMargins(pad, bars().top + Joi.dp(c, 64), pad, 0);
+            ((ViewGroup)mRoot).addView(mFailure,params);
+        }
+        mReason.setText(message);
+        mFailure.setVisibility(View.VISIBLE);
+        mFailure.bringToFront();
+    }
 
     /** MeeTune's lock screen covers this page: its own moving cover rests. Back, what it changed shows here. */
     void underLock(boolean under) {

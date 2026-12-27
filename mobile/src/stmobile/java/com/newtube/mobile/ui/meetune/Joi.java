@@ -193,7 +193,7 @@ public final class Joi {
         }
         public Palette(Context c, int sample, boolean card, JoiStyle style) {
             int[] fixed = {0, 0xff0b55b8, 0xffa3020b, 0xfff8fa48, 0xff10152a, 0xff532a91};
-            int theme = Option.COLOUR.value(c);
+            int theme = style.get("autoTone")==1 ? 0 : Option.COLOUR.value(c);
             float[] hue = new float[3];
             Color.colorToHSV(sample, hue);
             // Cyan skies need a deeper blue wash for white controls to remain readable.

@@ -145,6 +145,43 @@ public class JoiEditorTest {
         }
     }
 
+    @Test public void manualColorsAndFramingSurviveAutoAndOnlyOverridesStayPinned() {
+        Application c=org.robolectric.RuntimeEnvironment.getApplication();
+        JoiStyle global=new JoiStyle();
+        global.put("crop",1);
+        global.put("c0",0xffc3c3c3);
+        global.save(c,null,false,false);
+        JoiStyle page=JoiStyle.read(c,"VLmine");
+        page.put("c0",0xfffdf1cd);
+        page.put("zoom",34);
+        page.put("contrast",28);
+        page.put("motion",1);
+        page.put("logo","content://private");
+        page.put("title","private");
+        page.automatic();
+        page.save(c,"VLmine",false,false);
+        global.put("crop",2);
+        global.save(c,null,false,false);
+        JoiStyle reopened=JoiStyle.read(c,"VLmine");
+        assertEquals(2,reopened.get("crop"));
+        assertEquals(0xfffdf1cd,reopened.get("c0"));
+        assertEquals(34,reopened.get("zoom"));
+        assertEquals(28,reopened.get("contrast"));
+        assertEquals(0,reopened.get("motion"));
+        assertEquals("",reopened.portable().string("logo"));
+        assertEquals("",reopened.portable().string("title"));
+        assertEquals(0xffc3c3c3,JoiStyle.read(c,"VLother").get("c0"));
+        reopened.put("c0",0);
+        reopened.save(c,"VLmine",false,false);
+        assertEquals(0,JoiStyle.read(c,"VLmine").get("c0"));
+        for (int i=0;i<500;i++) {
+            page.look(i%JoiStyle.LOOKS.length);
+            page.save(c,"VLmine",false,false);
+            assertEquals(page.get("c4"),JoiStyle.read(c,"VLmine").get("c4"));
+            assertEquals("private",JoiStyle.read(c,"VLmine").string("title"));
+        }
+    }
+
     @Test public void defaultsDoNotCopyTitlesOrLogos() {
         Application a=org.robolectric.RuntimeEnvironment.getApplication();
         JoiStyle s=new JoiStyle();
@@ -236,6 +273,28 @@ public class JoiEditorTest {
             cancelled.cancel();
             assertEquals(1,saves[0]);
             assertEquals("",JoiStyle.read(a,"MPREtest").string("logo"));
+        }
+    }
+
+    @Test public void repeatedEditorOpenAndCancelNeverWritesThrough() {
+        try (var controller=Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a=controller.get();
+            a.setTheme(R.style.Theme_NewTube);
+            Joi.Option.MOTION.set(a,0);
+            MeeTuneAdapter.Host host=(MeeTuneAdapter.Host)Proxy.newProxyInstance(getClass().getClassLoader(),
+                    new Class[]{MeeTuneAdapter.Host.class},(o,m,args)->null);
+            MeeTuneAdapter.Row sample=JoiEditor.defaultsPreview(a);
+            var main=org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper());
+            for (int i=0;i<200;i++) {
+                JoiEditor dialog=new JoiEditor(a,host,sample,null,logo->fail("Picker opened"),()->fail("Unexpected save"));
+                dialog.show();
+                View root=ReflectionHelpers.getField(dialog,"root");
+                tap(root,"Framed");
+                tap(root,"Cancel");
+                main.idle();
+                assertFalse(dialog.isShowing());
+                assertFalse(MeeTune.prefs(a).contains(JoiStyle.DEFAULT));
+            }
         }
     }
 }

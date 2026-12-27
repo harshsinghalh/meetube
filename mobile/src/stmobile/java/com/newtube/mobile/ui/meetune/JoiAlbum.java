@@ -176,6 +176,10 @@ final class JoiAlbum extends FrameLayout {
         boolean visible=style.showTitle(getContext(),strip.getVisibility()==GONE);
         boolean mark = visible && url.startsWith("content://") && style.get("useLogo")==1;
         logo.setVisibility(mark ? VISIBLE : GONE);
+        logo.setAlpha(1f-style.range("blend",0,75)*.01f);
+        logo.setScaleType(new android.widget.ImageView.ScaleType[]{
+                android.widget.ImageView.ScaleType.FIT_START,android.widget.ImageView.ScaleType.FIT_CENTER,
+                android.widget.ImageView.ScaleType.FIT_END}[style.range("align",0,2)]);
         logo.setContentDescription(row.item.title);
         title.setText(style.string("title").isEmpty() ? row.item.title : style.string("title"));
         title.setVisibility(!mark && visible ? VISIBLE : GONE);

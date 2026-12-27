@@ -83,6 +83,38 @@ public class JoiPlayerTest {
         frame.recycle();
     }
 
+    @Test public void failedSongOffersRecoveryInBothSkinsAndClearsOnSuccess() throws Exception {
+        for (int mode : new int[]{0,1}) {
+            try (var host = Robolectric.buildActivity(ComponentActivity.class).setup()) {
+                var a = host.get();
+                a.setTheme(R.style.Theme_NewTube_Player);
+                a.getSharedPreferences("meetune",0).edit().putInt("joi_enable",mode).commit();
+                var parent = new FrameLayout(a);
+                a.setContentView(parent);
+                var skin = new MeeTunePlayerSkin(parent, controls);
+                skin.show();
+                View root = parent.findViewById(R.id.meetune_player);
+                root.animate().cancel();
+                root.setAlpha(1);
+                skin.notice("No connection");
+                layout(parent,360,720);
+                var hits = new java.util.ArrayList<View>();
+                parent.findViewsWithText(hits,"Retry song",View.FIND_VIEWS_WITH_TEXT);
+                assertEquals(1, hits.size());
+                var button = hits.get(0);
+                assertTrue(button.isShown());
+                assertTrue(button.getHeight() >= 48);
+                render(parent,"recovery"+mode);
+                int previous = calls.getOrDefault("playPause",0);
+                assertTrue(button.performClick());
+                assertEquals(previous+1, (int) calls.get("playPause"));
+                skin.notice(null);
+                assertFalse(button.isShown());
+                skin.release();
+            }
+        }
+    }
+
     @Test public void portraitSkinUsesExistingLyricClockAndFallsBackToClassic() throws Exception {
         try (var host = Robolectric.buildActivity(ComponentActivity.class).setup()) {
             ComponentActivity a = host.get();
@@ -490,6 +522,26 @@ public class JoiPlayerTest {
                 org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(40));
             }
             skin.hide();
+        }
+    }
+
+    @Test public void artworkButtonsDeliverFiveHundredTransportActions() {
+        try (var host=Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            var a=host.get();
+            a.setTheme(R.style.Theme_NewTube_Player);
+            a.getSharedPreferences("meetune",0).edit().putInt("joi_motion",0).commit();
+            var parent=new FrameLayout(a);
+            a.setContentView(parent);
+            var skin=new MeeTunePlayerSkin(parent,controls);
+            skin.show();
+            layout(parent,405,876);
+            JoiStage stage=ReflectionHelpers.getField(skin,"mStage");
+            for (int i=0;i<500;i++) {
+                click(stage,i%2==0 ? "Play" : "Pause");
+                assertEquals(i%2==0,playing);
+            }
+            assertEquals(500,(int)calls.get("playPause"));
+            skin.release();
         }
     }
 }

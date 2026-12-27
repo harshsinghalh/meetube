@@ -25,6 +25,7 @@ Flags,FrameTimelineVsyncId,IntendedVsync,FrameCompleted,GpuCompleted,
         self.assertEqual(describe(rows["music"], [60, 120])["over_budget"], {"60": 0, "120": 1})
         self.assertEqual(describe(rows["player"], [60])["over_budget"], {"60": 1})
         self.assertEqual(describe(rows["player"], [120])["p95_ms"], 17)
+        self.assertEqual(describe(rows["music"], [90])["p90_ms"], 8.333)
 
     def test_empty_trace_cannot_pass(self):
         self.assertFalse(frames(["No process found", "Flags,Vsync,", "0,10,"]))

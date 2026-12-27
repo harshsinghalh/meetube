@@ -598,4 +598,5 @@
     <string name="meetune_remove_cards_ask">Remove %1$d from your library? Playlists you made are deleted for good.</string>
     <string name="meetune_swipe_anywhere">Swipe down anywhere to minimize</string>
     <string name="meetune_swipe_anywhere_summary">A swipe down from any part of the player minimizes it. Off, only one that starts at the top does</string>
+    <string name="meetune_retry_song">Retry song</string>
 </resources>

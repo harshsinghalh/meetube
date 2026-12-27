@@ -5177,6 +5177,8 @@ public class MobilePlaybackActivity extends MobileActivity
             mMeeTune = new MeeTunePlayerSkin(findViewById(R.id.mobile_player_container), meeTuneControls());
         }
         mMeeTune.bind(item);
+        mMeeTune.notice(mNoticeView != null && mNoticeView.getVisibility() == View.VISIBLE
+                ? mNoticeView.getText() : null);
         if (mIsInPip || mPipEnterPending) {
             return; // a song took a floating video's place: only the picture fits there, the page comes on the way out
         }
@@ -5194,6 +5196,20 @@ public class MobilePlaybackActivity extends MobileActivity
             setAudioOnly(true, false);
             mMeeTuneAudioOnly = true;
         }
+    }
+
+    // The music views cover the video player. Dispatch through its presenter as well
+    // so a failed format lookup or an exhausted transport retry can recover on the first tap.
+    void toggleSongPlayback() {
+        if (mExoPlayerController == null) return;
+        if (mNoticeView != null && mNoticeView.getVisibility() == View.VISIBLE && mPresenter != null) {
+            mPresenter.onPlayClicked();
+            return;
+        }
+        if (mPlayer != null && mPlayer.getPlaybackState() == Player.STATE_ENDED) {
+            mIsEnded = true;
+        }
+        togglePlayPause();
     }
 
     private MeeTunePlayerSkin.Controls meeTuneControls() {
@@ -5224,19 +5240,13 @@ public class MobilePlaybackActivity extends MobileActivity
                 // Ended with Autoplay off is stopped; in the other modes the next song is on its way,
                 // and a Play icon would blink between the two.
                 return mExoPlayerController != null && mExoPlayerController.getPlayWhenReady()
+                        && (mNoticeView == null || mNoticeView.getVisibility() != View.VISIBLE)
                         && (mPlayer == null || mPlayer.getPlaybackState() != Player.STATE_ENDED
                         || com.newtube.mobile.ui.meetune.MeeTune.playMode(MobilePlaybackActivity.this)
                         != PlayerConstants.PLAYBACK_MODE_PAUSE);
             }
             @Override public void playPause() {
-                if (mExoPlayerController != null) {
-                    if (!playing() && mPlayer != null && mPlayer.getPlaybackState() == Player.STATE_ENDED) {
-                        mExoPlayerController.setPositionMs(0); // the song is over: Play starts it again
-                        mExoPlayerController.setPlayWhenReady(true);
-                        return;
-                    }
-                    mExoPlayerController.setPlayWhenReady(!mExoPlayerController.getPlayWhenReady());
-                }
+                toggleSongPlayback();
             }
             @Override public void seek(long positionMs) {
                 if (mExoPlayerController != null) {
@@ -11532,6 +11542,7 @@ public class MobilePlaybackActivity extends MobileActivity
         }
 
         boolean show = message != null && !message.isEmpty();
+        if (mMeeTune != null) mMeeTune.notice(show ? message : null);
         mNoticeView.setText(show ? message : null);
         mNoticeView.setVisibility(show ? View.VISIBLE : View.GONE);
         // A video's own denial (payment, age) is sorted out on YouTube; a lost connection is not,

@@ -3,6 +3,16 @@ package com.euthopiar
 import android.content.Context
 import android.os.Bundle
 import androidx.compose.foundation.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectable
@@ -107,7 +117,57 @@ internal fun StudioHost(fx: Effects, content: @Composable () -> Unit) {
     }
 }
 
-private val overviewBackground = Brush.horizontalGradient(listOf(Color(0xff19191c),Color(0xff111116)))
+// Shared, static glass brushes. No offscreen full-window blur or continuously running clock.
+private val LocalStudioGlass = staticCompositionLocalOf { true }
+private val LocalStudioMotion = staticCompositionLocalOf { true }
+private val studioRim = Brush.linearGradient(listOf(
+    Color.White.copy(.40f),Color.White.copy(.08f),Color.White.copy(.04f),Color.White.copy(.22f)
+))
+
+@Composable
+private fun Modifier.studioGlass(tint: Color, shape: Shape, strength: Float = .10f): Modifier {
+    if (!LocalStudioGlass.current) return clip(shape).background(rowFill)
+    val lens = remember(tint, strength) {
+        Brush.linearGradient(listOf(
+            lerp(Color(0xff232329),tint,strength).copy(.88f),
+            Color(0xbf1a1a21),
+            lerp(Color(0xff14141a),tint,strength*.45f).copy(.82f)
+        ))
+    }
+    return clip(shape).background(lens).border(1.dp,studioRim,shape)
+}
+
+// A reflection tracks the pointer. Observe the initial pass without consuming scroll or clicks.
+// Only the touched layer redraws. No timers or frame callbacks are left running at rest.
+@Composable
+private fun Modifier.reflection(tint: Color): Modifier {
+    if (!LocalStudioGlass.current || !LocalStudioMotion.current) return this
+    val point = remember { mutableStateOf<Offset?>(null) }
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
+            try {
+                point.value=down.position
+                do {
+                    val move=awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id==down.id }
+                    point.value=move?.position
+                } while (move?.pressed==true)
+            } finally { point.value=null }
+        }
+    }.drawWithCache {
+        val radius=110.dp.toPx()
+        val light=Brush.radialGradient(listOf(Color.White.copy(.18f),tint.copy(.12f),Color.Transparent),
+            center=Offset.Zero,radius=radius)
+        onDrawBehind {
+            point.value?.let { p ->
+                drawContext.canvas.save()
+                drawContext.canvas.translate(p.x,p.y)
+                drawCircle(light,radius,center=Offset.Zero)
+                drawContext.canvas.restore()
+            }
+        }
+    }
+}
 private val muted = Color(0xffb1b1b9)
 private val rowFill = Color(0xff1b1b1d)
 private val pill = RoundedCornerShape(50)
@@ -129,18 +189,23 @@ private val descriptions = mapOf(
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 private fun SectionTabs(current: String, tint: Color, select: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup()) {
+    val motion=LocalStudioMotion.current
+    Row(Modifier.fillMaxWidth().studioGlass(tint,pill).reflection(tint)
+        .horizontalScroll(rememberScrollState()).selectableGroup().padding(horizontal=3.dp)) {
         for (name in StudioCatalog.sections.keys) {
-            val selected = current == name
-            val request = remember { BringIntoViewRequester() }
+            val selected=current==name
+            val request=remember { BringIntoViewRequester() }
             LaunchedEffect(selected) { if (selected) request.bringIntoView() }
-            Column(Modifier.bringIntoViewRequester(request)
-                .selectable(selected, role=Role.Tab) { select(name) }
-                .heightIn(min=48.dp).padding(horizontal=11.dp),
-                horizontalAlignment=Alignment.CenterHorizontally) {
-                Text(name, fontSize=14.sp, fontWeight=FontWeight.SemiBold, color=if (selected) tint else muted,
-                    modifier=Modifier.padding(top=12.dp,bottom=10.dp))
-                Box(Modifier.size(26.dp,3.dp).background(if (selected) tint else Color.Transparent,pill))
+            val weight by animateFloatAsState(if (selected) 1f else 0f,
+                animationSpec=tween(if (motion) 155 else 0),label="Selection")
+            Box(Modifier.bringIntoViewRequester(request).heightIn(min=48.dp)
+                .selectable(selected,role=Role.Tab) { select(name) }
+                .padding(vertical=4.dp,horizontal=1.dp)
+                .background(tint.copy(alpha=.21f*weight),pill)
+                .border(1.dp,tint.copy(alpha=.44f*weight),pill)
+                .padding(horizontal=13.dp,vertical=10.dp),contentAlignment=Alignment.Center) {
+                Text(name,fontSize=14.sp,fontWeight=FontWeight.SemiBold,
+                    color=lerp(muted,Color.White,weight))
             }
         }
     }
@@ -152,14 +217,14 @@ private fun Toolbar(title: String, tint: Color, query: String?, enabled: Boolean
     Row(Modifier.fillMaxWidth().heightIn(min=58.dp),verticalAlignment=Alignment.CenterVertically) {
         IconButton(onClick=back,enabled=enabled) {
             Icon(Icons.Rounded.ChevronLeft,if (showSave && query == null) "Cancel" else "Back",
-                Modifier.size(38.dp).background(rowFill,pill).padding(6.dp),tint=Color.White)
+                Modifier.size(40.dp).studioGlass(tint,pill).reflection(tint).padding(7.dp),tint=Color.White)
         }
         if (query != null) {
             val focus = remember { FocusRequester() }
             LaunchedEffect(Unit) { focus.requestFocus() }
             val placeholder = if (showSave) "Find a customization" else "Find a language"
             BasicTextField(value=query,onValueChange={ search(it.take(60)) },singleLine=true,
-                modifier=Modifier.weight(1f).focusRequester(focus).background(rowFill,pill)
+                modifier=Modifier.weight(1f).focusRequester(focus).studioGlass(tint,pill)
                     .padding(horizontal=15.dp,vertical=12.dp).semantics { contentDescription=placeholder },
                 cursorBrush=SolidColor(tint),textStyle=TextStyle(color=Color.White,fontSize=16.sp),
                 decorationBox={ inner -> Box {
@@ -173,7 +238,8 @@ private fun Toolbar(title: String, tint: Color, query: String?, enabled: Boolean
             Text(title,color=Color.White,fontSize=18.sp,fontWeight=FontWeight.SemiBold,lineHeight=22.sp,
                 modifier=Modifier.weight(1f).padding(start=6.dp).semantics { heading() })
             if (showSave || title == AUDIO || title == CAPTION) IconButton({ search("") },enabled=enabled) {
-                Icon(Icons.Rounded.Search,"Search",tint=Color.White)
+                Icon(Icons.Rounded.Search,"Search",Modifier.size(40.dp).studioGlass(tint,pill)
+                    .reflection(tint).padding(9.dp),tint=Color.White)
             }
             if (showSave) {
                 TextButton(onClick=save,enabled=enabled,contentPadding=PaddingValues(horizontal=14.dp),
@@ -188,12 +254,15 @@ private fun Toolbar(title: String, tint: Color, query: String?, enabled: Boolean
 @Composable
 private fun StudioRow(id: String, title: String, value: String?, tint: Color, active: Boolean,
                       modifier: Modifier, hint: String = "", control: @Composable () -> Unit) {
-    Row(modifier.fillMaxWidth().heightIn(min=69.dp).padding(horizontal=6.dp,vertical=9.dp),
+    val panel = if (LocalStudioGlass.current)
+        Modifier.padding(vertical=3.dp).studioGlass(tint,RoundedCornerShape(21.dp),.035f)
+    else Modifier
+    Row(panel.then(modifier).fillMaxWidth().heightIn(min=68.dp).padding(horizontal=10.dp,vertical=8.dp),
         verticalAlignment=Alignment.CenterVertically) {
         SettingArt(id,tint,active)
         Column(Modifier.weight(1f).padding(horizontal=13.dp)) {
             Text(title,color=Color.White,fontSize=15.sp,lineHeight=20.sp)
-            if (value != null) Text(value,color=tint,fontSize=13.sp,lineHeight=18.sp,maxLines=2,
+            if (value != null) Text(value,color=lerp(tint,Color.White,.28f),fontSize=13.sp,lineHeight=18.sp,maxLines=2,
                 overflow=TextOverflow.Ellipsis)
             if (hint.isNotEmpty()) Text(hint,color=muted,fontSize=12.sp,lineHeight=16.sp)
         }
@@ -349,7 +418,15 @@ internal fun StudioPanel(start: String, close: () -> Unit) {
     }
     val config = LocalConfiguration.current
     val split = (config.screenWidthDp >= 590 && config.screenHeightDp <= 460) || config.screenWidthDp >= 840
-    Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding().imePadding(),
+    val glass = fx.on("glass") && !fx.on("black") && fx.choice("material")!=1
+    val motion = fx.on("tabMotion") && !com.euthopiar.ui.theme.LocalReduceMotion.current
+    val surface=remember(glass,tint,fx) {
+        val base=if (glass) fx.back(Color(0xff09090e)) else Color.Black
+        Brush.verticalGradient(if (glass) listOf(lerp(base,tint,.17f),base,Color.Black)
+            else listOf(Color.Black,Color.Black))
+    }
+    CompositionLocalProvider(LocalStudioGlass provides glass,LocalStudioMotion provides motion) {
+    Box(Modifier.fillMaxSize().background(surface).safeDrawingPadding().imePadding(),
         contentAlignment=Alignment.TopCenter) {
         Column(Modifier.widthIn(max=if (split) 920.dp else 680.dp).fillMaxSize().padding(horizontal=12.dp)) {
             val pick = picker
@@ -381,7 +458,7 @@ internal fun StudioPanel(start: String, close: () -> Unit) {
             }
             if (error) Text("Couldn’t save. Try again.",color=Color(0xffffaa93))
             Row(Modifier.fillMaxWidth().weight(1f)) {
-                val card = Modifier.clip(RoundedCornerShape(20.dp)).background(overviewBackground).padding(15.dp)
+                val card = Modifier.studioGlass(tint,RoundedCornerShape(24.dp),.22f).reflection(tint).padding(15.dp)
                 if (split && term.isEmpty()) {
                     Column(Modifier.fillMaxWidth(.33f).padding(end=12.dp,top=9.dp,bottom=9.dp)
                         .verticalScroll(rememberScrollState()).then(card)) {
@@ -447,4 +524,5 @@ internal fun StudioPanel(start: String, close: () -> Unit) {
             }
         }
     }
+}
 }
