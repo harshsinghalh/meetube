@@ -26,7 +26,21 @@ The shortcut stays out of the way while locked, scrubbing, loading or using pict
 
 [Build from source and third-party notices](../../aether/README.md) · [My OTT controls](../../MY_OTT.md)
 
-## Android 10 test results
+## Revised APK on Android 10
+
+The Android installer accepted the revised x86_64 package over the first preview. The installed APK pulled back from Android matches the [GitHub download](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.13-2/MeeTube-Lighting-1.0.13-x86_64.apk) byte for byte. Its SHA-256 digest is `9152db6a1739c4cc8b1a8de442d7f2ba2d43b0d60175551c26a91ad0ddd51314`.
+
+The [installed playback test](../../tools/joi-check/JoiProbe.java) passed. The app started a local tone, advanced playback, completed five pause and play cycles, opened Now Playing, handled repeated Lyrics taps, opened and closed Up next, returned to artwork and accepted Back. The [run log summary](verification.json) records the result and the earlier timeout separately. The test checks that the controls respond. It does not check the sound from a speaker or the availability of lyrics for online tracks.
+
+These are captures from the revised app. The single-track test playlist has a gradient cover, no lyrics and no further tracks in its queue. On this slow emulator, captures sometimes showed the preceding view, so these labels describe the visible screen.
+
+<img src="android10-artwork.png" alt="Joi artwork view with the animated strip, navigation and mini-player" width="240"> <img src="android10-now-playing.png" alt="Now Playing controls for the local track" width="240"> <img src="android10-queue.png" alt="Queue view with one local song" width="240">
+
+The second installed-app test opened the playlist’s Joi editor, cancelled back to the playlist, opened AETHER’s welcome screen inside MeeTune and returned to MeeTune settings with Back. It found the audio, caption and server pins, changed **Always show caption button**, saved, reopened the Player tab and verified the new value. The screenshot shows the shortcut switched off after saving. The track and server selection tests used controlled sources. Neither final run recorded an app freeze reported by Android or a system restart.
+
+<img src="android10-final-editor.png" alt="Joi editor with the playlist preview and artwork options" width="240"> <img src="android10-final-aether.png" alt="AETHER welcome screen inside MeeTune" width="240"> <img src="android10-final-player.png" alt="My OTT Player settings with the three pin controls and the saved caption shortcut" width="240">
+
+## Earlier Android 10 checks
 
 These captures show the [first signed x86_64 revision](https://github.com/harshsinghalh/meetube/tree/21eecd3f7c2f26b38b15d3630b1bbe62470b9e1a) on a 432 × 864 Android 10 software emulator during testing. The playlist uses a generated local tone and gradient cover. The first My OTT activity check timed out behind a System UI dialog. The second showed the settings page just as the test deadline expired. The rebuilt package passed the full [installed-app settings check](verification.json). It opened the Player tab, found all three pins, switched on the CC shortcut, saved, reopened the settings and confirmed the new switch state. The pin and fallback tests use controlled sources. They do not verify live server availability.
 

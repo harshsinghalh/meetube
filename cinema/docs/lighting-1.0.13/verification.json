@@ -215,5 +215,88 @@
       "FAIL idle=[0,3,3,22198] errors=0 sample=1",
       "DELAYED idle=[0,0,120,29637] errors=0 sample=2"
     ]
+  },
+  "installedSha256": "9152db6a1739c4cc8b1a8de442d7f2ba2d43b0d60175551c26a91ad0ddd51314",
+  "play": {
+    "instrumentation": [
+      "INSTRUMENTATION_RESULT: outcome=PASS Joi playback 607",
+      "INSTRUMENTATION_CODE: -1"
+    ],
+    "events": [
+      "20:08:18.650  Starting play",
+      "20:09:53.225  Waiting for Play",
+      "20:10:37.448  Capturing artwork",
+      "20:11:25.708  Waiting for Pause",
+      "20:11:31.318  Waiting for Play",
+      "20:11:41.984  Waiting for Pause",
+      "20:12:34.883  Waiting for Play",
+      "20:12:58.838  Waiting for Pause",
+      "20:13:09.327  Waiting for Play",
+      "20:13:17.874  Waiting for Pause",
+      "20:13:27.106  Waiting for Play",
+      "20:13:39.070  Waiting for Pause",
+      "20:13:42.900  Waiting for Play",
+      "20:13:46.772  Waiting for Open Now Playing",
+      "20:13:50.982  Capturing player",
+      "20:14:07.118  Waiting for Lyrics",
+      "20:14:38.660  Capturing lyrics",
+      "20:15:10.154  Waiting for Lyrics",
+      "20:15:56.344  Waiting for Lyrics",
+      "20:16:26.655  Waiting for Lyrics",
+      "20:16:56.144  Waiting for Lyrics",
+      "20:17:15.768  Waiting for Lyrics",
+      "20:17:29.084  Waiting for Lyrics",
+      "20:17:42.026  Waiting for Lyrics",
+      "20:18:06.953  Waiting for Lyrics",
+      "20:18:17.387  Waiting for Up next",
+      "20:18:28.710  Capturing queue",
+      "20:18:55.067  Waiting for Up next",
+      "20:19:20.267  Waiting for Show artwork",
+      "20:19:45.977  Capturing restored",
+      "20:20:14.954  Waiting for Back",
+      "20:20:24.226  Capturing mini"
+    ],
+    "appANR": false,
+    "systemRestart": false
+  },
+  "journey": {
+    "instrumentation": [
+      "INSTRUMENTATION_RESULT: outcome=PASS journey",
+      "INSTRUMENTATION_CODE: -1"
+    ],
+    "events": [
+      "20:22:46.456  Starting journey",
+      "20:25:50.492  Verify Joi editor",
+      "20:25:53.157  Capturing album",
+      "20:26:06.228  Waiting for Joi editor",
+      "20:26:09.239  Verify Cancel",
+      "20:26:17.621  Capturing editor",
+      "20:26:23.181  Click Cancel",
+      "20:26:24.724  Verify Joi editor",
+      "20:26:26.069  Opening AETHER preferences in MeeTune",
+      "20:26:29.584  Verify Use AETHER",
+      "20:26:31.659  Capturing mode-settings",
+      "20:26:35.069  Waiting for Use AETHER",
+      "20:27:02.464  Verify A private room for music",
+      "20:27:05.207  Capturing aether",
+      "20:27:09.456  Verify Use AETHER",
+      "20:27:10.620  Capturing mode-restored",
+      "20:27:14.114  Verify Customize My OTT",
+      "20:28:40.329  Capturing studio",
+      "20:28:43.917  Click Player",
+      "20:28:46.476  Verify Pinned audio language",
+      "20:28:57.784  Verify Pinned caption language",
+      "20:28:58.755  Verify Pinned server",
+      "20:28:59.906  Verify Always show caption button",
+      "20:29:02.082  Click Always show caption button",
+      "20:29:08.318  Click Save",
+      "20:29:13.372  Verify Customize My OTT",
+      "20:29:24.276  Click Player",
+      "20:29:24.848  Verify Always show caption button",
+      "20:29:32.334  CC persisted after reopening My OTT",
+      "20:29:32.334  Capturing player-preferences"
+    ],
+    "appANR": false,
+    "systemRestart": false
   }
 }
