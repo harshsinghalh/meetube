@@ -1,0 +1,16 @@
+    versionCode=10016 minSdk=29 targetSdk=37
+INSTRUMENTATION_RESULT: outcome=FAIL java.lang.AssertionError: Not visible: Cancel
+INSTRUMENTATION_CODE: -1
+12-27 16:00:23.632  7898  7921 I JoiCheck: Capturing hable-dock
+12-27 16:00:42.591  7898  7921 I JoiCheck: Verify Hable command
+12-27 16:01:19.658  7898  7921 I JoiCheck: Verify Hable command
+12-27 16:01:21.468  7898  7921 I JoiCheck: Capturing hable-panel
+12-27 16:01:30.877  7898  7921 I JoiCheck: Verify Open Joi editor
+12-27 16:01:33.594  7898  7921 I JoiCheck: Sent Go once. Acknowledged=true
+12-27 16:01:33.594  7898  7921 I JoiCheck: Verify Cancel
+12-27 16:05:04.845  7898  7921 E JoiCheck: Joi instrumentation failed
+12-27 16:05:04.845  7898  7921 E JoiCheck: java.lang.AssertionError: Not visible: Cancel
+12-27 16:05:04.845  7898  7921 E JoiCheck: 	at check.JoiProbe.visible(JoiProbe.java:207)
+12-27 16:05:04.845  7898  7921 E JoiCheck: 	at check.JoiProbe.onStart(JoiProbe.java:484)
+12-27 16:05:04.845  7898  7921 E JoiCheck: 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2189)
+12-27 16:05:04.855  7898  7921 I JoiCheck: Capturing failed-hable-album

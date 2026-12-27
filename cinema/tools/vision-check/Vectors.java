@@ -14,10 +14,18 @@ public class Vectors {
             chart[i+3]=(byte)255;
         }
         Files.write(out.resolve("input"),chart);
+        Look look=new Look();
+        Cube imported=null;
+        if(args.length==2){
+            Path source=Paths.get(args[1]);
+            try(var in=Files.newInputStream(source)){imported=Cube.read(in);}
+            look.enabled=true;
+            look.strength=100;
+            System.out.println("Custom LUT: "+source.getFileName()+" size "+imported.n);
+        }else look.apply(1);
         for(int n:new int[]{17,33,65}){
-            Look l=new Look();l.apply(1);
             long before=System.nanoTime();
-            Cube table=l.compile(n,null,null);
+            Cube table=look.compile(n,imported,null);
             VisionEffect.Frame frame=new VisionEffect.Frame(table,0);
             System.out.printf(Locale.US,"%d atlas %dx%d single cold compile + pack %.1f ms%n",n,frame.w,frame.h,(System.nanoTime()-before)/1e6);
             byte[] data=new byte[frame.pixels.remaining()];

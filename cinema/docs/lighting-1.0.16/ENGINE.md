@@ -60,3 +60,23 @@ The last script uses NumPy, Mesa EGL and desktop GL dispatch to an OpenGL ES con
 For a disposable emulator, build the separate harness with `bash cinema/tools/joi-check/build.sh /tmp/vision-probe`. Sign it with the matching development certificate, install it, then invoke `adb shell am instrument -w -r -e stage vision io.github.harshsinghalh.meetube.lighting.joitest/check.JoiProbe`. It uses the installed app, a calibration chart, Android accessibility actions and screen captures. The harness never ships in the playback APK.
 
 For performance work, use `ANDROID_SERIAL=<device> bash cinema/tools/profile_lighting.sh <new-folder> 120 both timeline` on Android 12+ with FrameTimeline support. Record device, OS, GPU, refresh mode, codec, resolution and actual stream details. Capture Original, Manual and Adaptive with the same unprotected clip and starting thermal state. Repeat with the assistant active, continuous shimmer enabled and reduced motion. Compare present times, dropped frames, startup, seek, A/V drift and temperature. UI frame stats do not establish video presentation or shader GPU time. Run GPU counters separately where supported. Include sustained 24-hour playback before considering a stable release.
+
+### Additional checks on the signed build
+
+Use an empty throwaway Android 10+ emulator. The separate test APK seeds a local playlist, creates test documents and writes app preferences. It refuses a real device. The test fixture uses a generated tone and abstract gradient. Install the test APK with the Lighting signing certificate and run individual stages with the same instrumentation command as above, replacing `vision` with the selected stage.
+
+* `hable-album` saves a screenshot during the command. A 45-second safety check can reject the submission if the emulator stalls. Inspect the returned `outcome` value even if shell execution succeeds.
+* `hable-direct` captures Hable during the settings check first. It uses a fresh two-finger double tap for each typed command and measures gesture-to-submit time. It still checks the Joi editor's Cancel control, the settings round trip, the player state and the playback clock. The app and its safety checks stay unchanged.
+* `vision-lut` requires a fresh profile with no saved look. It replaces document picker activities with Android ActivityMonitor results pointing to new MediaStore content. The installed editor reads the .cube, saves and reloads the selection, processes an opaque 192 × 108 PNG and resets the grade. The test independently checks every RGB channel and alpha in the exported document and checks that the imported entry survives reset. The picker UI, permissions across third-party storage providers and actual film rendering require separate checks.
+
+### Recreate the Evening sample
+
+From the repository root with JDK 21, run the following. The generator checks the exported file against the unencoded table and resamples at the default grid. The shader check runs the same desktop comparison using this file. Defaults and existing libraries are untouched.
+
+```sh
+work=$(mktemp -d)
+src=mobile/src/stmobile/java/com/newtube/mobile/ui/vision
+javac -d "$work" "$src/Cube.java" "$src/Scene.java" "$src/Look.java" cinema/tools/vision-check/SampleLook.java
+java -cp "$work" com.newtube.mobile.ui.vision.SampleLook "$work/Evening.cube"
+python3 cinema/tools/vision-check/check.py "$work/Evening.cube"
+```

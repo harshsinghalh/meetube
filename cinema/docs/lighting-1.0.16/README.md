@@ -14,6 +14,10 @@ Manual preview for the Lighting application ID. Keep a working copy and your dat
 
 [Public download checks](evidence/downloads.txt) include HTTP results, byte counts and comparisons to the signed artifacts. All three APKs use version code 10016. Only install one architecture. Automatic stable updates remain off for this preview.
 
+[Download the optional Evening LUT](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/heads/meetune/meevision-1.0.16/cinema/docs/lighting-1.0.16/Evening.cube) · [Sample checks](evidence/sample.txt)
+
+Evening is an original 17³ SDR look with cooler shadows and warmer midtones. Save the file with its .cube extension. In **MeeVision → Library**, choose **Import a 3D .cube**. Start with a low Strength in **Adjust** and compare against the original before applying it.
+
 ## Try it
 
 1. **Hable**. Double-tap with two fingers on a supported screen in MeeTube, MeeTune or My OTT. Voice starts off. Type a command such as “pause” or “open Joi editor”. During speech, tap the orb to type. Hold it for settings. The light moving along the ring is the activity cursor. Tap outside to dismiss.
@@ -24,6 +28,30 @@ Manual preview for the Lighting application ID. Keep a working copy and your dat
 6. **Library**. Import a display-ready SDR 3D .cube, select the look and choose **Use in all players**. The library and saved selection are shared. To undo grading, select **Original** and **Use in all players**. A saved active LUT cannot be deleted until another choice has been applied.
 7. **Match**. Select both a reference and target from the system picker. Use the split to inspect the look, double-tap to zoom, then choose how much tone or color should transfer. A saved match becomes a new LUT. The built-in test chart is a calibration aid. It does not represent decoded video.
 8. **Export**. Use a fixed look to export a PNG, an SDR MP4, a 3D LUT, or settings-only JSON when there is no referenced LUT. Encoder support and memory vary. Keep the editor open. A LUT contains color transforms only. Use expendable copies until the full device export matrix has passed.
+
+## Installed build on Android 10
+
+The software emulator ran the signed x86_64 preview. The installed file matched the published APK byte for byte. The package manager upgraded 10015 to 10016 in 654 seconds. The Android bytecode optimizer hit its 570-second watchdog during the install. Android still reported success. The instrumented cold launch of MeeVision logged its first frame at 79.464 seconds. [Install and editor log](evidence/installed/vision.txt)
+
+The editor test opened Manual and Nature Ultra, then visited Match, Library and Adjust. The images below show the built-in test chart on the installed application.
+
+[Looks](evidence/installed/vision-looks.png) · [Match](evidence/installed/vision-match.png) · [Shared library](evidence/installed/vision-library.png) · [Adjustment controls](evidence/installed/vision-adjust.png)
+
+<img src="evidence/installed/vision-looks.png" width="214" alt="Manual mode on the emulator"> <img src="evidence/installed/vision-library.png" width="214" alt="Import a custom LUT or JSON"> <img src="evidence/installed/vision-adjust.png" width="214" alt="Strength and quality controls">
+
+### Hable under load
+
+The [first recording](evidence/installed/hable-first-run.mp4) is a real 75-second emulator capture with the original timing, transcoded to silent H.264 for playback. It starts as Hable opens on a local test playlist. A synthetic two-finger double tap reached the window callback. The orb and text field appeared. The attempt to open the Joi editor then failed. At about 23 seconds the panel reports “The player changed. Ask again.” This is also the message shown when the command expires. The capture used a 12 fps recording setting and includes long stalls.
+
+The [Android graphics sample](evidence/installed/hable-gfx.txt) shows the performance failure. Android flagged all 234 frames as janky across the instrumented MeeTune process, with 550 ms median and 2,500 ms p95. This includes launch, playlist animation, Hable and some concurrent screen recording. It does not isolate the orb or measure video decode. This emulator has no hardware virtualization. These timings cannot predict performance on a phone.
+
+[Idle playlist](evidence/installed/hable-idle.png) · [Active orb](evidence/installed/hable-active.png) · [First test log](evidence/installed/hable-first.txt)
+
+<img src="evidence/installed/hable-idle.png" width="214" alt="Joi playlist before activating Hable"> <img src="evidence/installed/hable-active.png" width="214" alt="Hable orb and command field in the installed APK">
+
+## Regression results
+
+[1,655 tests](evidence/gradle.tsv) passed across mobile (1,211), common (379), SABR (51) and the embedded My OTT app (14). Zero failures, errors or skips. Common and SABR were explicitly rerun after Gradle first reported them up to date. The 27 focused tests are included in this total. The mobile tests ran on the host test variant, with separate integrated debug and release builds. Native graphics in Robolectric emitted 6,642 image decoder “unimplemented” messages during the broader run. Earlier builds also emitted these messages. Passing assertions do not establish that every image decoded or that real codecs and streaming services work.
 
 ## Evidence ledger
 

@@ -377,6 +377,127 @@ public final class JoiProbe extends Instrumentation {
         visible("Hable command",false);
     }
 
+    // The system picker is replaced with a controlled content URI, never a path
+    // inside the app. Everything after the callback runs in the installed APK.
+    private void document(String button, String action, Uri uri) throws Exception {
+        android.content.IntentFilter filter = new android.content.IntentFilter(action);
+        filter.addCategory(Intent.CATEGORY_OPENABLE);
+        filter.addDataType("*/*");
+        var response = new ActivityResult(Activity.RESULT_OK, new Intent().setData(uri));
+        ActivityMonitor monitor = addMonitor(filter, response, true);
+        try {
+            visible(button,true);
+            long deadline=SystemClock.elapsedRealtime()+30000;
+            while (monitor.getHits()==0 && SystemClock.elapsedRealtime()<deadline) SystemClock.sleep(100);
+            if (monitor.getHits()!=1) throw new AssertionError("Document requests " + monitor.getHits());
+        } finally {
+            removeMonitor(monitor);
+        }
+    }
+
+    private Uri emptyDocument(String name,boolean photo) {
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.MediaColumns.DISPLAY_NAME,name);
+        values.put(MediaStore.MediaColumns.MIME_TYPE,photo?"image/png":"application/octet-stream");
+        values.put(MediaStore.MediaColumns.RELATIVE_PATH,photo?"Pictures/Check":"Download/Check");
+        return getTargetContext().getContentResolver().insert(photo?
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI:MediaStore.Downloads.EXTERNAL_CONTENT_URI,values);
+    }
+
+    private String displayName(Uri uri) {
+        String key=android.provider.OpenableColumns.DISPLAY_NAME;
+        try (var cursor = getTargetContext().getContentResolver().query(uri,new String[]{key},null,null,null)) {
+            if (cursor==null || !cursor.moveToFirst()) throw new AssertionError("Missing document name");
+            return cursor.getString(0);
+        }
+    }
+
+    private Activity studio() throws Exception {
+        Activity screen=startActivitySync(new Intent().setClassName(APP,PACKAGE+"vision.VisionStudio")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        awaitFrames(screen);
+        visible("MeeVision",false);
+        return screen;
+    }
+
+    private void applyAndClose(Activity screen) {
+        visible("Use in all players", true);
+        long deadline = SystemClock.elapsedRealtime()+120000;
+        while (!screen.isDestroyed() && SystemClock.elapsedRealtime()<deadline) SystemClock.sleep(250);
+        if (!screen.isDestroyed()) throw new AssertionError("Apply did not close the editor");
+    }
+
+    private void customLut() throws Exception {
+        Context c = getTargetContext();
+        if (new java.io.File(c.getNoBackupFilesDir(),"meevision-v1").exists())
+            throw new AssertionError("Use an emulator with no saved grade");
+        Uri cube = emptyDocument("Channel swap.cube",false);
+        Uri source = emptyDocument("Swatches.png",true);
+        Uri destination = emptyDocument("Transformed.png",true);
+        var docs = c.getContentResolver();
+        // Red and blue exchange places. Green and alpha are unchanged.
+        try (OutputStream out = docs.openOutputStream(cube)) {
+            String data="LUT_3D_SIZE 2\n0 0 0\n0 0 1\n0 1 0\n0 1 1\n1 0 0\n1 0 1\n1 1 0\n1 1 1\n";
+            out.write(data.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        }
+        int w=192,h=108;
+        int[] pixels = new int[w*h];
+        for(int i=0;i<pixels.length;i++) {
+            int x=i%w,y=i/w;
+            pixels[i]=android.graphics.Color.rgb(255*x/(w-1),255*y/(h-1),255-255*x/(w-1));
+        }
+        Bitmap bitmap=Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888);
+        try(OutputStream out=docs.openOutputStream(source)){
+            if(!bitmap.compress(Bitmap.CompressFormat.PNG,100,out)) throw new AssertionError("Source PNG");
+        } finally {bitmap.recycle();}
+        String title=displayName(cube);
+        Activity editor=studio();
+        visible("Library",true);
+        document("Import a 3D .cube",Intent.ACTION_OPEN_DOCUMENT,cube);
+        visible(title,false);
+        visible(title+"  ·  Test chart  ·  Drag to compare",false);
+        capture("vision-imported");
+        applyAndClose(editor);
+        editor=studio();
+        visible(title+"  ·  Test chart  ·  Drag to compare",false);
+        visible("Export",true);
+        document("Choose target",Intent.ACTION_OPEN_DOCUMENT,source);
+        visible("Export photo",false);
+        visible(title+"  ·  "+displayName(source)+"  ·  Drag to compare",false);
+        capture("vision-comparison");
+        document("Export photo",Intent.ACTION_CREATE_DOCUMENT,destination);
+        long deadline=SystemClock.elapsedRealtime()+180000;
+        Bitmap result=null;
+        while (result==null && SystemClock.elapsedRealtime()<deadline) {
+            SystemClock.sleep(1000);
+            try(InputStream in=docs.openInputStream(destination)){
+                result=android.graphics.BitmapFactory.decodeStream(in);
+            }
+        }
+        if(result==null || result.getWidth()!=w || result.getHeight()!=h)
+            throw new AssertionError("Wrong output size or missing PNG");
+        int[] actual=new int[w*h];
+        result.getPixels(actual,0,w,0,0,w,h);
+        result.recycle();
+        int max=0;
+        for(int i=0;i<actual.length;i++){
+            if((actual[i]>>>24)!=255)throw new AssertionError("Lost alpha");
+            for(int j=0;j<3;j++)
+                max=Math.max(max,Math.abs((actual[i]>>(j*8)&255)-(pixels[i]>>((2-j)*8)&255)));
+        }
+        Log.i(TAG,"Verified PNG pixels "+pixels.length+" max channel error "+max);
+        if(max>1)throw new AssertionError("Channels not exchanged");
+        visible("Reset",false);
+        visible("Reset",true);
+        applyAndClose(editor);
+        editor=studio();
+        visible("Original  ·  Test chart  ·  Drag to compare",false);
+        visible("Library",true);
+        visible(title,false);
+        runOnMainSync(editor::finish);
+    }
+
+
     private void vision() throws Exception {
         Activity studio=startActivitySync(new Intent().setClassName(APP,PACKAGE+"vision.VisionStudio")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -400,22 +521,25 @@ public final class JoiProbe extends Instrumentation {
 
     // Drive the signed app's own dialog and check the player, not the reply string.
     private void command(Activity owner, String text, boolean screenshot) throws Exception {
+        long started = SystemClock.elapsedRealtime();
         openHable(owner);
-        visible("Hable command", false);
         if (screenshot) capture("hable-panel");
         Bundle value = new Bundle();
         value.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
         var field = locate("Hable command");
         if (field == null) throw new AssertionError("No command field");
-        field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, value);
+        if (!field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, value))
+            throw new AssertionError("Could not enter the command");
         visible(text, false);
         sendOnce("Go");
+        Log.i(TAG, "Gesture and submit elapsed ms " + (SystemClock.elapsedRealtime() - started));
     }
 
     private void checkHableSettings(Activity host) throws Exception {
         waitForFocus(host);
         openHable(host);
         visible("Hable command",false);
+        if (stage.equals("hable-direct")) capture("hable-panel");
         var lens=locate("Hable · tap to type, hold for settings");
         if(lens==null || !lens.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK))
             throw new AssertionError("Cannot open Hable settings");
@@ -457,6 +581,12 @@ public final class JoiProbe extends Instrumentation {
                 throw new AssertionError("Emulator only");
             Context c = getTargetContext();
             Log.i(TAG, "Starting " + stage);
+            if(stage.equals("vision-lut")){
+                customLut();
+                result.putString("outcome","PASS custom LUT import, re-open, PNG export, pixel check and reset");
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
             if(stage.equals("vision")){
                 vision();
                 result.putString("outcome","PASS vision, manual looks, match, library and adjustments");
@@ -465,7 +595,8 @@ public final class JoiProbe extends Instrumentation {
             }
             // Keep the post-resume stress path. The alternate order exercises
             // the same settings round trip on the album before audio starts.
-            boolean early = stage.equals("hable-album");
+            boolean direct = stage.equals("hable-direct");
+            boolean early = stage.equals("hable-album") || direct;
             boolean hable = early || stage.equals("hable");
             boolean play = hable || cached() || stage.equals("failure") || stage.equals("play") || stage.equals("all");
             boolean editor = stage.equals("editor") || stage.equals("journey") || stage.equals("all");
@@ -480,14 +611,17 @@ public final class JoiProbe extends Instrumentation {
                 if(locate("Hable command")!=null)throw new AssertionError("Idle panel");
                 SystemClock.sleep(5000);
                 capture("hable-dock");
-                command(music,"Open Joi editor",true);
+                // Separate screen capture from the command on slow emulators.
+                // Never renew the application's 45 s deadline or replay a command.
+                if (direct) checkHableSettings(music);
+                command(music,"Open Joi editor",!direct);
                 visible("Cancel",false);
                 capture("hable-editor");
                 sendOnce("Cancel");
                 waitForFocus(music);
                 if(locate("Hable command")!=null)throw new AssertionError("Idle panel");
-                visible("Joi editor",false);
-                if (early) checkHableSettings(music);
+                if (!direct) visible("Joi editor",false);
+                if (early && !direct) checkHableSettings(music);
             }
             if (stage.equals("mode")) mode(music);
             if (stage.equals("studio")) pins(music);

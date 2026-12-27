@@ -1,0 +1,31 @@
+Android 10 software emulator, 432 x 864, x86_64, no KVM
+    versionCode=10015 minSdk=29 targetSdk=37
+Sun Dec 27 15:43:37 UTC 2026
+Success
+Sun Dec 27 15:54:31 UTC 2026
+    versionCode=10016 minSdk=29 targetSdk=37
+Installed file matches the signed APK
+12-27 15:54:30.116  7455  7456 F dex2oat : art/dex2oat/dex2oat.cc:588] dex2oat did not finish after 570 seco
+eeb5c174581c980c7314b3997634bc0a77b331c1f34061b02f975cc08ae65c54  installed.apk
+eeb5c174581c980c7314b3997634bc0a77b331c1f34061b02f975cc08ae65c54  dist/MeeTube-Lighting-1.0.16-x86_64.apk
+
+INSTRUMENTATION_RESULT: outcome=PASS vision, manual looks, match, library and adjustments
+INSTRUMENTATION_CODE: -1
+12-27 15:56:00.028  7592  7626 I JoiCheck: Starting vision
+12-27 15:56:26.266  7592  7592 D NetPath : launch first-frame activity=VisionStudio +79464
+12-27 15:56:27.207  7592  7626 I JoiCheck: Verify MeeVision
+12-27 15:56:41.952  7592  7626 I JoiCheck: Click Manual
+12-27 15:56:44.031  7592  7626 I JoiCheck: Click Nature Ultra
+12-27 15:56:48.316  7592  7626 I JoiCheck: Capturing vision-looks
+12-27 15:56:59.349  7592  7626 I JoiCheck: Click Match
+12-27 15:57:00.300  7592  7626 I JoiCheck: Verify Choose target
+12-27 15:57:00.762  7592  7626 I JoiCheck: Capturing vision-match
+12-27 15:57:05.448  7592  7626 I JoiCheck: Click Library
+12-27 15:57:06.183  7592  7626 I JoiCheck: Verify Import a 3D .cube
+12-27 15:57:07.424  7592  7626 I JoiCheck: Capturing vision-library
+12-27 15:57:12.544  7592  7626 I JoiCheck: Click Adjust
+12-27 15:57:14.877  7592  7626 I JoiCheck: Verify Strength
+12-27 15:57:19.329  7592  7626 I JoiCheck: Capturing vision-adjust
+
+Post-test gfxinfo
+No process found for: io.github.harshsinghalh.meetube.lighting

@@ -1,0 +1,13 @@
+17³ import · 256-level monotone luma ramp · 100,000 ARGB round trips exact
+33³ resample · maximum channel error 1/255 · changed pixels 99995
+Custom LUT: Evening.cube size 17
+17 atlas 85x68 single cold compile + pack 9.0 ms
+33 atlas 198x198 single cold compile + pack 34.5 ms
+65 atlas 585x520 single cold compile + pack 62.1 ms
+llvmpipe (LLVM 19.1.7, 256 bits)
+OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1
+17³, 32768 pixels · maximum channel error 2 / 255 · mean 0.2515 / 255
+33³, 32768 pixels · maximum channel error 2 / 255 · mean 0.2472 / 255
+65³, 32768 pixels · maximum channel error 2 / 255 · mean 0.2491 / 255
+Original and split comparison checks passed
+1,200 bypass/full/split frame switches passed. Detail branch and bypass checked.

@@ -1,5 +1,6 @@
 """Reproduce the Java to GLES comparison after resolving Media3 with Gradle."""
 import os
+import sys
 from pathlib import Path
 import subprocess
 import tempfile
@@ -33,6 +34,8 @@ with tempfile.TemporaryDirectory() as tmp:
     cp = os.pathsep.join(map(str,jars+[work]))
     sources = [src/(name+".java") for name in ["Cube","Look","Scene","VisionEffect"]]
     subprocess.run(["javac","-proc:none","-Xmaxwarns","1","-cp",cp,"-d",work,*sources,tool/"Vectors.java"],check=True)
-    subprocess.run(["java","-cp",cp,"com.newtube.mobile.ui.vision.Vectors",work],check=True)
+    if len(sys.argv)>2:
+        raise SystemExit("Usage: check.py [path-to-3d.cube]")
+    subprocess.run(["java","-cp",cp,"com.newtube.mobile.ui.vision.Vectors",work,*sys.argv[1:]],check=True)
     subprocess.run(["python3",tool/"parity.py",work],check=True,
                    env={**os.environ,"LP_NUM_THREADS":"1","OPENBLAS_NUM_THREADS":"1"})
