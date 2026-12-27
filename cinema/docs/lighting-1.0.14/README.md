@@ -45,3 +45,23 @@ done
 * **journey** opens the editor, AETHER and My OTT and checks persistence.
 * **cached** and **classic** insert a synthetic format answer in the test process. Success requires the player to consume its progressive media URL and report positive playback position. These cases bypass the provider and CDN.
 * For device timing, select one connected Android phone with ANDROID_SERIAL and run [profile_lighting.sh](../../tools/profile_lighting.sh). Repeat the same interactions at each supported refresh setting, confirming active mode in the display dump. The report counts HWUI deadlines for three hypothetical budgets. Actual presentation requires device FrameTimeline data. Simulated 120 Hz input, screenshots and software emulation cannot establish 120 FPS.
+
+## Build and component results
+
+[Suite totals and individual suite names](test-suites.json) cover 2,308 host tests with no failures, errors or skipped tests. The 101 targeted music tests are included in the totals. Each suite is counted once.
+
+| Gradle test scope | Passed |
+| --- | ---: |
+| Common playback and app logic | 378 |
+| Mobile including MeeTune and Joi | 1,184 |
+| SABR | 51 |
+| My OTT release tests | 14 |
+| AETHER modules | 681 |
+
+The stress cases include 1,000 disposed lookups, 200 synthetic remote-ID selections, 1,000 tab changes, 500 button actions and 200 editor open/edit/cancel cycles. Several use simulated clocks, mock transports or stub providers. Repeated synthetic drawing with 120 Hz timestamps checks continuity and bounds. It cannot measure panel smoothness.
+
+Both desktop Chromium runs passed the player movement and 500-seek test. One run removed the browser's native roundRect support to exercise the older Canvas fallback. These are separate from Android WebView testing. All eight repository synchronization scenarios passed.
+
+The three signed Android 10+ previews use package `io.github.harshsinghalh.meetube.lighting` and version code 10014. Each was checked with apksigner and the corresponding ABI checks. The 3,216 common APK files, including nine DEX files, matched by SHA-256 across architectures. Native libraries and signature metadata differ by design. The preview does not include the large optional AutoMix analysis weights. The signing certificate SHA-256 digest is `32fdbc9099baba6726b2e3d133d611d3539445df5e9d6eb71f86b6384d425055`.
+
+No physical device or Cloudflare connector was available in this session. GitHub's workflow dispatch returned HTTP 422 with Actions disabled. The results above come from the cloud workspace. Access to the live music service was blocked.
