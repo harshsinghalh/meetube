@@ -1,0 +1,33 @@
+    versionCode=10016 minSdk=29 targetSdk=37
+INSTRUMENTATION_RESULT: outcome=PASS hable-direct editor, pause and play, settings. Local audio ms 6941 paused 57239 resumed 59407
+INSTRUMENTATION_CODE: -1
+12-27 20:09:01.132  4227  4248 I JoiCheck: Starting hable-direct
+12-27 20:09:20.694  4227  4248 I JoiCheck: Verify Joi editor
+12-27 20:09:29.564  4227  4248 I JoiCheck: Capturing hable-dock
+12-27 20:09:38.642  4227  4248 I JoiCheck: Verify Hable command
+12-27 20:09:45.255  4227  4248 I JoiCheck: Verify Hable command
+12-27 20:09:45.686  4227  4248 I JoiCheck: Capturing hable-panel
+12-27 20:09:49.283  4227  4248 I JoiCheck: Verify Appearance
+12-27 20:09:51.972  4227  4248 I JoiCheck: Verify Aurora
+12-27 20:09:52.373  4227  4248 I JoiCheck: Capturing hable-settings
+12-27 20:09:55.545  4227  4248 I JoiCheck: Sent Done once. Acknowledged=true
+12-27 20:10:00.532  4227  4248 I JoiCheck: Verify Hable command
+12-27 20:10:03.257  4227  4248 I JoiCheck: Verify Open Joi editor
+12-27 20:10:04.934  4227  4248 I JoiCheck: Sent Go once. Acknowledged=true
+12-27 20:10:04.935  4227  4248 I JoiCheck: Gesture and submit elapsed ms 5250
+12-27 20:10:04.935  4227  4248 I JoiCheck: Verify Cancel
+12-27 20:10:09.457  4227  4248 I JoiCheck: Capturing hable-editor
+12-27 20:10:13.371  4227  4248 I JoiCheck: Sent Cancel once. Acknowledged=true
+12-27 20:10:14.667  4227  4248 I JoiCheck: Waiting for Play
+12-27 20:10:24.131  4227  4248 I JoiCheck: Capturing artwork
+12-27 20:10:38.101  4227  4248 I JoiCheck: Playing at 6941
+12-27 20:11:22.574  4227  4248 I JoiCheck: Verify Hable command
+12-27 20:11:36.825  4227  4248 I JoiCheck: Verify Pause
+12-27 20:11:49.586  4227  4248 I JoiCheck: Sent Go once. Acknowledged=true
+12-27 20:11:49.587  4227  4248 I JoiCheck: Gesture and submit elapsed ms 71485
+12-27 20:11:56.363  4227  4248 I JoiCheck: Paused at 57239
+12-27 20:11:59.428  4227  4248 I JoiCheck: Verify Hable command
+12-27 20:12:04.158  4227  4248 I JoiCheck: Verify Play
+12-27 20:12:08.433  4227  4248 I JoiCheck: Sent Go once. Acknowledged=true
+12-27 20:12:08.433  4227  4248 I JoiCheck: Gesture and submit elapsed ms 12070
+12-27 20:12:12.410  4227  4248 I JoiCheck: Resumed at 59407

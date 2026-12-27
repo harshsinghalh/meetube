@@ -65,11 +65,25 @@ The [Android graphics sample](evidence/installed/hable-gfx.txt) shows the perfor
 
 ### Opening the editor and controlling audio
 
-The [second run](evidence/installed/hable-direct.txt) captured the panel during setup and used a fresh gesture for commands. Holding the orb opened Settings. Done returned to MeeTune. “Open Joi editor” went through in 12.022 seconds from gesture to submission, and the editor opened. The test canceled the editor and detected advancing playback of the generated local tone. The subsequent Pause attempt failed. Gesture to submission took 273.579 seconds with the Android accessibility driver, exceeding the 45-second validity period. The playback flag was still true after the wait, so this run never reached Play. The timeout and a changed session produce the same warning. The test cannot distinguish those causes conclusively.
+The [second run](evidence/installed/hable-direct.txt) captured the panel during setup and used a fresh gesture for commands. Holding the orb opened Settings. Done returned to MeeTune. “Open Joi editor” went through in 12.022 seconds from gesture to submission, and the editor opened. The test canceled the editor and detected advancing playback of the generated local tone. The subsequent Pause attempt failed. The automated command took 273.579 seconds including the pre-gesture checks. The gap between starting the command-field check and clicking Go was over 160 seconds. Hable permits 45 seconds once it creates its session. The playback flag was still true after the wait, so this run never reached Play. The timeout and a changed session produce the same warning. The test cannot distinguish those causes conclusively.
 
 [Settings](evidence/installed/hable-settings.png) · [Joi editor](evidence/installed/joi-editor.png) · [Player after the failed pause](evidence/installed/playing.png)
 
 <img src="evidence/installed/hable-settings.png" width="214" alt="Settings opened from the active orb"> <img src="evidence/installed/joi-editor.png" width="214" alt="Joi editor after the typed command"> <img src="evidence/installed/playing.png" width="214" alt="Local test tone playing after pause failed">
+
+### Isolated pause and resume passed
+
+The [focused controls test](evidence/installed/hable-controls.txt) ran on the same installed APK after the emulator rebooted. It opened Hable with the same gesture, then filled in its visible command field and clicked Go through the Android views. This avoided the accessibility tree scans and screenshots during command entry. It left the app's safety checks unchanged. The playing flag turned off and the local playback clock read 13,403 ms. After the Play command, the flag turned on and the clock advanced to 15,791 ms. The emulator had no audio output, so this checks player state and position only.
+
+The gesture-to-click intervals were 8.118 seconds for Pause and 5.112 seconds for Play, including test and rendering overhead. The [second graphics sample](evidence/installed/controls-gfx.txt) showed 109 of 109 frames flagged as janky, 150 ms median and 4,950 ms p95. These samples cover different workflows. No measured speedup is inferred.
+
+[Pause response](evidence/installed/pause-reply.png) · [Paused state](evidence/installed/paused.png)
+
+### Full assistant retry passed after reboot
+
+The [post-reboot accessibility run](evidence/installed/hable-retry.txt) passed on the same signed APK. It checked the hidden state, double-tapped with two synthetic fingers, held the orb to open settings, returned and used a typed command to open the Joi editor. It then canceled, started the local tone, and submitted [Pause](evidence/installed/pause-command.png) and Play through Hable. The playback flag and clock were checked. The player paused at 57,239 ms and advanced to 59,407 ms after resuming.
+
+The log's “Gesture and submit” timer includes the preliminary focus and accessibility searches. For Pause it logged 71.485 seconds in total, including about 44 seconds before the command-field check. That check to Go took about 27 seconds. The timeout stayed unchanged. This pass does not resolve the earlier intermittent failures or validate microphone input, audible playback, online music or 120 Hz.
 
 ## Regression results
 

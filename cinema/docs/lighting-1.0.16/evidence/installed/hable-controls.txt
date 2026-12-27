@@ -1,0 +1,10 @@
+    versionCode=10016 minSdk=29 targetSdk=37
+INSTRUMENTATION_RESULT: outcome=PASS hable-controls pause and play. Local audio ms 3729 paused 13403 resumed 15791
+INSTRUMENTATION_CODE: -1
+12-27 20:07:03.133  3940  3972 I JoiCheck: Starting hable-controls
+12-27 20:07:25.828  3940  3972 I JoiCheck: Waiting for Play
+12-27 20:07:50.740  3940  3972 I JoiCheck: Playing at 3729
+12-27 20:07:59.119  3940  3940 I JoiCheck: Pause click after gesture ms 8118
+12-27 20:08:07.513  3940  3972 I JoiCheck: Paused at 13403
+12-27 20:08:12.948  3940  3940 I JoiCheck: Play click after gesture ms 5112
+12-27 20:08:17.705  3940  3972 I JoiCheck: Resumed at 15791
