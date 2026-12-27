@@ -1,7 +1,7 @@
 """Review gates for the integrated Lighting variant. Run after release assembly."""
 import json
 from pathlib import Path
-import sys
+import argparse
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
@@ -44,7 +44,7 @@ def verify_database():
     require(tables["watchlist"] == ["mediaId", "profileId"], "Watchlist lost profile boundaries")
 
 
-def verify_apk(path):
+def verify_apk(path, expected_abi=None):
     with ZipFile(path) as apk:
         names = apk.namelist()
         # Check the resolved version in the host. The standalone library has an older transitive edge.
@@ -53,7 +53,11 @@ def verify_apk(path):
         require(any(name.startswith("assets/selfiesegmentation_mlkit") and name.endswith(".tflite") for name in names),
                 "Missing local portrait model")
         targets = ["arm64-v8a","armeabi-v7a"]
-        if path.name.endswith("-x86_64.apk"):
+        if expected_abi:
+            present = {name.split("/")[1] for name in names if name.startswith("lib/") and name.endswith(".so")}
+            require(present == {expected_abi}, f"Expected {expected_abi} only, found {present}")
+            targets = [expected_abi]
+        elif path.name.endswith("-x86_64.apk"):
             targets = ["x86_64"]
         elif path.name.endswith("-armeabi-v7a.apk"):
             targets = ["armeabi-v7a"]
@@ -64,7 +68,10 @@ def verify_apk(path):
                 name = f"lib/{abi}/lib{library}.so"
                 require(names.count(name) == 1, "Missing or duplicated " + name)
         seen = set()
-        expected = {"com/euthopiar/StudioKt", "com/euthopiar/StudioCatalog", "com/newtube/mobile/ott/OttStyleProvider",
+        expected = {"com/newtube/mobile/ui/hable/Hable", "com/newtube/mobile/ui/hable/HableOrb",
+                    "com/newtube/mobile/ui/hable/HablePanel", "com/newtube/mobile/ui/hable/HableSettings",
+                    "com/newtube/mobile/ui/hable/WakeRecorder", "com/euthopiar/HableOtt",
+                    "com/euthopiar/StudioKt", "com/euthopiar/StudioCatalog", "com/newtube/mobile/ott/OttStyleProvider",
                     "com/newtube/mobile/ui/meetune/OnDeviceMatte", "com/newtube/mobile/ui/meetune/JoiPortrait",
                     "com/newtube/mobile/ui/meetune/JoiSubject", "com/euthopiar/MainActivity", "com/euthopiar/data/local/AppDatabase_Impl",
                     "com/euthopiar/ui/navigation/AppNavHostKt", "com/euthopiar/ui/player/PlayerScreenKt",
@@ -81,8 +88,13 @@ def verify_apk(path):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("apk", nargs="?", type=Path, default=mobile /
+                        "outputs/apk/stmobile/release/mobile-stmobile-universal-release-unsigned.apk")
+    parser.add_argument("--abi", choices=("arm64-v8a", "armeabi-v7a", "x86_64"),
+                        help="Require exactly this ABI even after a distribution rename")
+    args = parser.parse_args()
     verify_manifest()
     verify_database()
-    verify_apk(Path(sys.argv[1]) if len(sys.argv) > 1 else mobile /
-               "outputs/apk/stmobile/release/mobile-stmobile-universal-release-unsigned.apk")
+    verify_apk(args.apk, args.abi)
     print("Lighting manifest, My OTT schema, native libraries and APK classes checked.")
