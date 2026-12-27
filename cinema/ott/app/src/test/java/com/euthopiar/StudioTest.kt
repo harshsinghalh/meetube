@@ -294,3 +294,62 @@ class StudioSaveTest {
         } finally { HostHooks.save = original }
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w405dp-h876dp-port-xhdpi")
+class AssistantCaptionsTest {
+    @Test fun firstReadCopiesTheMovieStyleAndLaterEditsAreIndependent() {
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(20))
+        val repo = PreferencesRepository.getInstance(RuntimeEnvironment.getApplication())
+        runBlocking(Dispatchers.IO) {
+            repo.setCaptionBold(false)
+            repo.setCaptionVerticalOffsetPercent(29)
+        }
+        fun movie() = runBlocking(Dispatchers.IO) { repo.captionStyleConfig.first() }
+        fun open(check: (Screen) -> Unit) {
+            Robolectric.buildActivity(ComponentActivity::class.java).setup().use { controller ->
+                val activity = controller.get()
+                activity.setContent { HableCaptions.Editor(activity) }
+                val ui = Screen(activity)
+                ui.waitUntil { "Show my words" in ui.labels() }
+                check(ui)
+                ui.press("Save")
+                ui.waitUntil { activity.isFinishing }
+            }
+        }
+        fun selected(ui: Screen, label: String) = ui.nodes().any {
+            it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == label } == true &&
+                it.config.getOrNull(SemanticsProperties.Selected) == true
+        }
+        fun toggle(ui: Screen) {
+            val switch = ui.nodes().single { it.config.getOrNull(SemanticsProperties.Role) == Role.Switch }
+            assertTrue(switch.config[SemanticsActions.OnClick].action!!.invoke())
+            ui.pump()
+        }
+        open { ui ->
+            assertTrue(selected(ui,"Regular"))
+            assertTrue(ui.labels().any { it.contains("29%") })
+            ui.press("Bold")
+            assertTrue(selected(ui,"Bold"))
+            ui.capture("assistant-captions")
+        }
+        assertFalse(movie().isBold)
+        runBlocking(Dispatchers.IO) { repo.setCaptionVerticalOffsetPercent(7) }
+        val changedMovie = movie()
+        open { ui ->
+            assertTrue(selected(ui,"Bold"))
+            assertTrue(ui.labels().any { it.contains("29%") })
+            toggle(ui)
+            ui.waitUntil { "Typeface" !in ui.labels() }
+        }
+        open { ui ->
+            assertFalse("Typeface" in ui.labels())
+            toggle(ui)
+            ui.waitUntil { selected(ui,"Bold") }
+        }
+        assertEquals(changedMovie, movie())
+        assertEquals(7, movie().safeVerticalOffsetPercent)
+    }
+}

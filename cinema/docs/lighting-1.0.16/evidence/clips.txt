@@ -1,0 +1,3 @@
+7 clips, 98 samples, 18 adaptive compiles, 100750 of 127008 RGB pixels altered
+Original matched every input pixel. Serial and interleaved output checksums matched.
+168 directed matches across 4 modes, 168 changed target pixels in at least one sample

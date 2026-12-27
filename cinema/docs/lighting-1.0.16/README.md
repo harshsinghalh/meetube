@@ -59,7 +59,7 @@ The [second run](evidence/installed/hable-direct.txt) captured the panel during 
 
 ## Regression results
 
-[1,655 tests](evidence/gradle.tsv) passed across mobile (1,211), common (379), SABR (51) and the embedded My OTT app (14). Zero failures, errors or skips. Common and SABR were explicitly rerun after Gradle first reported them up to date. The 27 focused tests are included in this total. The mobile tests ran on the host test variant, with separate integrated debug and release builds. Native graphics in Robolectric emitted 6,642 image decoder “unimplemented” messages during the broader run. Earlier builds also emitted these messages. Passing assertions do not establish that every image decoded or that real codecs and streaming services work.
+[1,656 tests](evidence/gradle.tsv) passed across mobile (1,211), common (379), SABR (51) and the embedded My OTT app (15). Zero failures, errors or skips. Common and SABR were explicitly rerun after Gradle first reported them up to date. The 27 focused tests are included in this total. The mobile tests ran on the host test variant, with separate integrated debug and release builds. Native graphics in Robolectric emitted 6,642 image decoder “unimplemented” messages during the broader run. Earlier builds also emitted these messages. Passing assertions do not establish that every image decoded or that real codecs and streaming services work.
 
 ## Evidence ledger
 
@@ -67,6 +67,7 @@ The [second run](evidence/installed/hable-direct.txt) captured the panel during 
 |---|---|---|
 | Deterministic SDR core | PASS | Six Java tests including 90,000 identity colors with alpha, 2,000 malformed byte arrays, profiles, transfer curves, monotone tone matching, independent sessions and 10,000 adaptive updates |
 | Production shader compared with Java LUT | PASS | [Mesa results](evidence/shader.txt). 32,768 samples per size, 17³/33³/65³. Maximum RGB channel error 2/255. Original exact. Split halves checked. 1,200 mode switches |
+| Seven local SDR screen recordings | PASS | [Aggregate results](evidence/clips.txt) for 98 samples and 127,008 pixels. Original was exact. Adaptive produced 18 updates and matched across serial and interleaved sessions. All 168 ordered reference matches produced a change. This verifies data flow, without judging visual quality |
 | Assistant gesture boundaries | PASS | [MotionEvent tests](evidence/gesture-run.txt). 500 recognized double chords, drag/cancel/extra finger/long hold rejection and position clamps |
 | Player registration and eligibility | PASS | MeeVisionSessionTest uses an ExoPlayer interface test double with actual Media3 tracks. It checks no prepare on audio-only, protected, HLG, PQ, BT.2020, 10-bit and Dolby Vision inputs, plus repeated seek callbacks and release during queued activation. It cannot report decoder performance |
 | UI and private files | PASS | Native-graphics Robolectric on API 34. Editor tab navigation, preview retention, profile save, import bounds, LUT deletion safeguards, confirmation expiry, lock and focus behavior covered by host tests |
@@ -95,5 +96,7 @@ These images are direct draws of the Android views with Robolectric native graph
 [Six-second lens motion](evidence/framework/hable-motion.mp4) shows the production Android drawing code driven by a synthetic level curve. The test supplies 720 intervals of 8 or 9 ms and records every second draw. The exported clip has 360 frames at 60 fps and no audio. It is separate from the installed-app check.
 
 [Focused results](evidence/focused.txt) cover 27 tests. [Packaging checks](evidence/package.txt) cover the integrated debug build, release packaging with vital lint, manifest comparison against 1.0.15, signature, alignment, checksums and cross-ABI payload equality. The permission set and existing exported flags are unchanged. The two additional settings activities are private. An independent security review is still pending.
+
+[Hable captions](evidence/framework/assistant-captions.png) shows the Compose editor under Robolectric. The test opened and saved the screen three times. Hable inherited regular weight and a 29% offset, then kept bold text and the original offset when the movie setting changed to 7%. Hiding and restoring the words preserved the Hable choice and left the movie preferences unchanged.
 
 [My OTT Player settings](evidence/framework/studio-player.png) shows the Color grading entry with the existing pin controls. Hindi and the example server are values selected in this test fixture.

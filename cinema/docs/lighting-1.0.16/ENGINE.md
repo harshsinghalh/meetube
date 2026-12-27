@@ -85,3 +85,16 @@ python3 cinema/tools/vision-check/check.py "$work/Evening.cube"
 ### Continuous integration
 
 The player compatibility workflow includes the Hable, MeeVision and Prism test filters. The added shell script `bash cinema/tools/vision-check/verify.sh` compiles the sample generator, checks a bundled grade and an external LUT against the GLES implementation, and builds the unsigned Android probe. Run after dependency resolution with Mesa, NumPy and FFmpeg installed. These commands passed locally. No GitHub Actions run on this branch was verified.
+
+### Testing local clips without publishing source media
+
+Run the clip check on two to twelve ordinary unprotected SDR files with JDK 21 and FFmpeg. This test samples the first 180 frames at a rate of one sample per 1.15 seconds. It reads only the video stream, passes the 48 × 27 RGB samples to the production adaptive logic, and builds the default 33³ table on each update. It compares Original with every sampled pixel, then checks independent playback contexts by interleaving streams in reverse order. Finally, it tries four static matching modes for every ordered pair of recordings with 17³ tables. Output consists of aggregate counters. No frames are saved.
+
+```sh
+work=$(mktemp -d)
+src=mobile/src/stmobile/java/com/newtube/mobile/ui/vision
+javac -d "$work" "$src/Cube.java" "$src/Scene.java" "$src/Look.java" cinema/tools/vision-check/ClipCheck.java
+java -Xmx256m -cp "$work" com.newtube.mobile.ui.vision.ClipCheck reference.mp4 target.mp4
+```
+
+This is a host test with original frames as input. PixelCopy on Android may return previously graded frames. The clip check does not test that feedback, codec timing, similarity to an artistic reference, long-term thermal behavior or motion on a phone.
