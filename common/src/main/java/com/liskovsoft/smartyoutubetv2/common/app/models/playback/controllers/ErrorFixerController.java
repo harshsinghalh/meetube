@@ -749,6 +749,16 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
         // No toast here either (see applyEngineErrorAction): this one threw a whole stack trace on
         // screen for a failure the very next line usually reloads away.
 
+        // A song has already spent its lookup budget. The ordinary source repair
+        // loop would start three more 30s lookups before offering the user a retry.
+        // Keep connection recovery when offline, but don't diagnose a network outage
+        // solely from a provider that didn't supply an answer on a validated link.
+        if (error instanceof SongResolution.Exhausted) {
+            boolean offline = !hasValidatedNetwork();
+            surfaceCappedError(getContext().getString(R.string.song_lookup_failed), error, offline);
+            return;
+        }
+
         // NEWTUBE(offline-wait): the open's /player fetch failed with no network at all.
         if (waitForNetworkInstead(getContext().getString(R.string.unknown_source_error), error)) {
             return;

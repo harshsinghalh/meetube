@@ -2,7 +2,6 @@ package com.liskovsoft.smartyoutubetv2.common.app.models.playback.controllers;
 
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 import io.reactivex.rxjava3.core.Observable;
 import io.reactivex.rxjava3.schedulers.TestScheduler;
@@ -13,7 +12,7 @@ public class SongResolutionTest {
     private final TestScheduler clock = new TestScheduler();
 
     @Test public void cancelledFlightForCurrentSongCannotLeaveItAtZero() {
-        SongResolution.first(Observable.empty(), clock).test().assertFailure(IOException.class);
+        SongResolution.first(Observable.empty(), clock).test().assertFailure(SongResolution.Exhausted.class);
     }
 
     @Test public void timeoutDisposesAndLateResponseCannotOpen() {
@@ -24,7 +23,7 @@ public class SongResolutionTest {
         clock.advanceTimeBy(1, TimeUnit.SECONDS);
         org.junit.Assert.assertFalse(upstream.hasObservers());
         upstream.onNext("late");
-        observer.assertFailure(TimeoutException.class);
+        observer.assertFailure(SongResolution.Exhausted.class);
     }
 
     @Test public void rapidSongChangesNeverRetryOldSongs() {

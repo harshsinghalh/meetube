@@ -12,9 +12,16 @@ import io.reactivex.rxjava3.core.Scheduler;
 final class SongResolution {
     private SongResolution() {}
 
+    /** Only our own exhausted selection budget triggers the immediate error UI.
+     * Provider failures and user cancellations still use their original paths. */
+    static final class Exhausted extends IOException {
+        Exhausted(String message) { super(message); }
+    }
+
     static <T> Observable<T> first(Observable<T> request, Scheduler clock) {
         return request.take(1)
-                .switchIfEmpty(Observable.error(() -> new IOException("Song request ended without a format")))
-                .timeout(30, TimeUnit.SECONDS, clock);
+                .switchIfEmpty(Observable.error(() -> new Exhausted("Song request ended without a format")))
+                .timeout(30, TimeUnit.SECONDS, clock,
+                        Observable.error(() -> new Exhausted("Song lookup deadline reached")));
     }
 }
