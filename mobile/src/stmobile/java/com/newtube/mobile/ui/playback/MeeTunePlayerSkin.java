@@ -5736,4 +5736,10 @@ public final class MeeTunePlayerSkin {
             canvas.restoreToCount(save);
         }
     }
+
+    boolean assistantPage(boolean lyrics) {
+        if (!isShown()) return false;
+        setMode(lyrics ? LYRICS : QUEUE);
+        return true;
+    }
 }

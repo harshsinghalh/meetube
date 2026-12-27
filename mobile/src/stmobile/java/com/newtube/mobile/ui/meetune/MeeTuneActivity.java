@@ -3070,4 +3070,52 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         int navSpace = nav != null && nav.getHeight() > 0 ? nav.getHeight() : MeeTuneAdapter.dp(this, 70);
         return navSpace + MeeTuneAdapter.dp(this, 20);
     }
+
+    public String hableSession() {
+        android.os.Bundle playing = AetherMode.mini();
+        return playing != null ? "aether:" + playing.getString("id") : null;
+    }
+
+    public String hableCommand(com.newtube.mobile.ui.hable.Command action) {
+        android.os.Bundle remote = AetherMode.mini();
+        if (remote != null) {
+            switch (action.kind) {
+                case PLAY: case PAUSE:
+                    boolean play = action.kind == com.newtube.mobile.ui.hable.Command.Kind.PLAY;
+                    if (remote.getBoolean("playing") != play) AetherMode.command("toggle");
+                    return "AETHER playback requested";
+                case NEXT: AetherMode.command("next"); return "Next track requested";
+                case PREVIOUS: AetherMode.command("previous"); return "Previous track requested";
+                case SEEK: case ABSOLUTE: case SPEED: return "Use AETHER’s player for this control";
+                default: break;
+            }
+        }
+        switch (action.kind) {
+            case AETHER:
+                if (!AetherMode.installed(this)) return "AETHER unavailable";
+                if (!aether.visible()) AetherMode.open(this);
+                return "Opening AETHER";
+            case HOME: case LIBRARY: case SEARCH: case FIND: case EDITOR: case JOI: case SETTINGS: case TUNES:
+                if (aether.visible()) aether.close(true);
+                break;
+            default: return null;
+        }
+        switch (action.kind) {
+            case EDITOR:
+                Page target = current();
+                editDesign(target.rows != null && designPage(target.browseId) ? target : null);
+                return "Opening Joi editor";
+            case JOI: push(settingsPage(MeeTuneSettings.JOI)); return "Joi settings";
+            case SETTINGS: push(settingsPage(MeeTuneSettings.SETTINGS)); return "Music settings";
+            case SEARCH: case FIND:
+                mNav.setSelectedItemId(SEARCH);
+                if (!action.text.isEmpty()) {
+                    mSearchField.setText(action.text);
+                    search(action.text);
+                }
+                return "Music search";
+            case LIBRARY: mNav.setSelectedItemId(LIBRARY); return "Library";
+            default: mNav.setSelectedItemId(HOME); return "Music home";
+        }
+    }
 }

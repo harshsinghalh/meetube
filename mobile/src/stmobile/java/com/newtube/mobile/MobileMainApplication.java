@@ -249,6 +249,7 @@ public class MobileMainApplication extends MainApplication {
 
         // Release-visible launch milestones + the "first frame drawn" hook used below.
         LaunchMilestones.install(this);
+        com.newtube.mobile.ui.hable.Hable.install(this);
         com.newtube.mobile.ui.common.UsageStats.install(this); // MEETUBE(stats): time spent, for the greeting
         com.newtube.mobile.ui.common.BatterySaver.install(this); // MEETUBE(issue #93)
         com.newtube.mobile.ui.common.Glass.loadSolid(this); // MEETUBE(issue #740)

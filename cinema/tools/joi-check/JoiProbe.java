@@ -323,6 +323,43 @@ public final class JoiProbe extends Instrumentation {
         throw new AssertionError("Embedded My OTT did not open");
     }
 
+    // Drive the signed app's own dialog and check the player, not the reply string.
+    private void command(Activity owner, String text, boolean screenshot) throws Exception {
+        tap(owner, "Hable");
+        visible("Hable command", false);
+        if (screenshot) capture("hable-panel");
+        Bundle value = new Bundle();
+        value.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+        var field = locate("Hable command");
+        if (field == null || !field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, value))
+            throw new AssertionError("Cannot type a command");
+        visible(text, false);
+        visible("Go", true);
+    }
+
+    private void assertPlayer(Activity player, boolean expected) throws Exception {
+        var playing = player.getClass().getMethod("getPlayWhenReady");
+        long until = SystemClock.elapsedRealtime() + 40000;
+        boolean[] value = {!expected};
+        do {
+            runOnMainSync(() -> {
+                try { value[0] = (boolean) playing.invoke(player); }
+                catch (Exception e) { throw new AssertionError(e); }
+            });
+            if (value[0] == expected) return;
+            SystemClock.sleep(300);
+        } while (SystemClock.elapsedRealtime() < until);
+        throw new AssertionError("Expected playWhenReady=" + expected);
+    }
+
+    private Activity launchMusic(Context context, Intent intent) {
+        var opened = addMonitor(PACKAGE+"meetune.MeeTuneActivity",null,false);
+        context.startActivity(intent);
+        Activity activity = waitForMonitorWithTimeout(opened,240000);
+        if (activity == null) throw new AssertionError("MeeTune did not open");
+        return activity;
+    }
+
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
@@ -330,12 +367,25 @@ public final class JoiProbe extends Instrumentation {
                 throw new AssertionError("Emulator only");
             Context c = getTargetContext();
             Log.i(TAG, "Starting " + stage);
-            boolean play = cached() || stage.equals("failure") || stage.equals("play") || stage.equals("all");
+            boolean hable = stage.equals("hable");
+            boolean play = hable || cached() || stage.equals("failure") || stage.equals("play") || stage.equals("all");
             boolean editor = stage.equals("editor") || stage.equals("journey") || stage.equals("all");
             if (play || editor) prepare(c);
             ActivityMonitor monitor = addMonitor(PACKAGE+"playback.MobilePlaybackActivity",null,false);
-            Activity music = startActivitySync(new Intent().setClassName(APP,PACKAGE+"meetune.MeeTuneActivity")
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            Intent entry = new Intent().setClassName(APP,PACKAGE+"meetune.MeeTuneActivity")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            Activity music = hable ? launchMusic(c,entry) : startActivitySync(entry);
+            if (hable) {
+                awaitFrames(music);
+                visible("Joi editor",false);
+                visible("Hable",false);
+                capture("hable-dock");
+                command(music,"Open Joi editor",true);
+                visible("Cancel",false);
+                capture("hable-editor");
+                visible("Cancel",true);
+                visible("Joi editor",false);
+            }
             if (stage.equals("mode")) mode(music);
             if (stage.equals("studio")) pins(music);
             if (stage.equals("ott")) openOtt(music);
@@ -387,6 +437,30 @@ public final class JoiProbe extends Instrumentation {
             }
             if (pos[0] <= 0) throw new AssertionError(!cached() ? "Local audio did not advance"
                     : consumed ? "Resolved source did not advance" : "Controlled format was not consumed");
+            if (hable) {
+                assertPlayer(player,true);
+                command(player,"Pause",false);
+                assertPlayer(player,false);
+                command(player,"Play",false);
+                assertPlayer(player,true);
+                long[] resumed = {0};
+                for (int retry=0; retry<60 && resumed[0] <= pos[0]; retry++) {
+                    SystemClock.sleep(500);
+                    runOnMainSync(() -> {
+                        try { resumed[0] = (long)get.invoke(player); }
+                        catch (Exception e) { throw new AssertionError(e); }
+                    });
+                }
+                if (resumed[0] <= pos[0]) throw new AssertionError("Player clock did not advance");
+                tap(player,"Hable");
+                visible("Settings",true);
+                visible("Show the orb",false);
+                capture("hable-settings");
+                result.putString("outcome","PASS Hable editor, pause and play, settings. Local audio ms "
+                        + pos[0]+" to "+resumed[0]);
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
             if (cached()) {
                 if (!consumed) throw new AssertionError("Player bypassed the controlled format");
                 capture("progressive-" + stage);

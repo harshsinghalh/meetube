@@ -119,6 +119,7 @@ export const MeeTunePage: React.FC = () => {
   return (
     <div className="content-max" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <audio
+        data-hable-media={nowPlaying?.videoId}
         ref={audioRef}
         crossOrigin="anonymous"
         onTimeUpdate={(e) => {

@@ -11,6 +11,9 @@ def install(code, change):
            """val selectedGlass by preferencesRepository.glassStyle.collectAsState(initial = com.euthopiar.data.preferences.GlassStyle.LIQUID)
     val glassStyle = if (com.euthopiar.LocalEffects.current.on("glass")) selectedGlass
         else com.euthopiar.data.preferences.GlassStyle.FROSTED""")
+    change(ui / "player/PlayerScreen.kt", "    val uiState by viewModel.uiState.collectAsState()",
+           """    val uiState by viewModel.uiState.collectAsState()
+    com.euthopiar.HableOtt.Bind(activity,mediaId,viewModel)""")
     change(ui / "player/PlayerScreen.kt", "                        view.player = exoPlayer",
            """                        view.player = exoPlayer
                         com.euthopiar.HostHooks.video.accept(view)""")

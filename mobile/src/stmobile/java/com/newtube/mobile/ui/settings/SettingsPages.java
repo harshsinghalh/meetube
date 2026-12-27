@@ -238,6 +238,8 @@ public final class SettingsPages {
         if ("io.github.harshsinghalh.meetube.lighting".equals(context.getPackageName()))
             rows.add(SettingsRow.action(R.drawable.ic_settings_about, "Lighting updates", null,
                     page -> com.newtube.mobile.ott.UpdateActivity.open(page.requireActivity())));
+        rows.add(SettingsRow.action(R.drawable.ic_mobile_mic, "Hable", () -> "Voice, wake word and orb",
+                page -> com.newtube.mobile.ui.hable.HableSettings.open(page.requireActivity())));
         rows.add(SettingsRow.action(R.drawable.ic_settings_customize, "Customize My OTT", null,
                 page -> com.newtube.mobile.ott.MyOttActivity.studio(page.requireActivity())));
         rows.add(SettingsRow.custom(context.getString(R.string.myott_name), (parent, page) ->

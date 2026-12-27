@@ -330,6 +330,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         }}
       >
         <video
+          data-hable-media={videoId}
           ref={videoRef}
           poster={streams?.thumbnailUrl || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`}
           playsInline

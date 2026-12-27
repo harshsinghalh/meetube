@@ -1,0 +1,65 @@
+.hable-lens {
+  display: block;
+  position: relative;
+  width: 30px;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 28% 18%, #ebf9ff99, transparent 34%),
+              radial-gradient(circle at 62% 62%, #060822 22%, #371c70 65%, #18122e 87%);
+  box-shadow: inset 0 1px 1px #e5fcffaa, inset 0 -1px 4px #4ec7ff66, 0 0 9px #8975ff4d;
+}
+.hable-lens i {
+  position: absolute;
+  inset: 22% 7%;
+  border-radius: 47% 53% 41% 59% / 58% 39% 61% 42%;
+  background: conic-gradient(#ffafce,#bca2ff,#5feaff,#a4abff,#ff87f4,#ffafce);
+  mask: radial-gradient(ellipse closest-side, transparent 75%, #000 89%, transparent 100%);
+  transform: rotate(var(--angle));
+}
+.hable-lens i:nth-child(1) { --angle: 18deg; inset: 27% 4%; }
+.hable-lens i:nth-child(2) { --angle: 63deg; inset: 20% 6%; }
+.hable-lens i:nth-child(3) { --angle: 104deg; inset: 30% 4%; }
+.hable-lens i:nth-child(4) { --angle: 149deg; inset: 15% 9%; }
+.hable-sheet {
+  margin: min(12vh, 80px) auto auto;
+  width: min(370px, 96vw);
+  border: 1px solid #eef5ff38;
+  background: linear-gradient(145deg,#242943f7,#101326f7 65%,#2b1c3af5);
+  padding: 0;
+  color: #fafaff;
+  border-radius: 29px;
+  box-shadow: 0 20px 80px #04020d88;
+  text-align: left;
+}
+.hable-sheet::backdrop { background: #07112945; }
+.hable-sheet form { display: grid; gap: 12px; padding: 16px; }
+.hable-sheet .hable-lens { width: 46px; }
+.hable-sheet .hable-row { display: flex; align-items: center; gap: 7px; }
+.hable-sheet .hable-row:first-child { gap: 13px; }
+.hable-sheet .hable-row:first-child div { flex: 1; }
+.hable-sheet p { margin: 4px 0 0; font-size: 13px; line-height: 1.4; color: #c4cbeb; }
+.hable-sheet strong { font-size: 17px; }
+.hable-sheet input, .hable-sheet button {
+  font: inherit;
+  color: inherit;
+  border-radius: 99px;
+  padding: 0 12px;
+  min-height: 40px;
+  background: #c8d3ff13;
+  border: 1px solid #c7daff33;
+}
+.hable-sheet input { background: #070919ac; min-width: 0; flex: 1; font-size: 15px; }
+.hable-sheet button { display: grid; place-items: center; font-size: 13px; }
+.hable-sheet button[type=submit] { color: #131733; background: linear-gradient(135deg,#baf4ff,#bdb3ff); }
+.hable-sheet button:hover { border-color: #e2f3ffb2; }
+.hable-sheet button:disabled { opacity: .5; }
+.hable-sheet :focus-visible { outline: 2px solid #bed3ff; outline-offset: 1px; }
+.hable-sheet .hable-row:last-child button { flex: auto; padding: 0 9px; }
+@media (prefers-reduced-motion: no-preference) {
+  .hable-sheet[open] form { animation: hable-enter .19s ease-out; }
+  .hable-sheet[open] [data-listening=true] .hable-lens i { animation: hable-spin 2.6s linear infinite; }
+  .hable-sheet[open] [data-listening=true] .hable-lens i:nth-child(even) { animation-duration: 3.4s; animation-direction: reverse; }
+}
+@keyframes hable-spin { to { transform: rotate(calc(var(--angle) + 360deg)); } }
+@keyframes hable-enter { from { opacity: 0; transform: translateY(-6px); } }

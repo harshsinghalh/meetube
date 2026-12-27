@@ -1,3 +1,4 @@
+import { Hable } from './Hable';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Bell,
@@ -190,6 +191,7 @@ export const Titlebar: React.FC<TitlebarProps> = ({ searchInputRef }) => {
       </div>
 
       <div className="titlebar-right">
+        <Hable />
         <button className="icon-btn" onClick={() => setEqOpen(true)} title="Equalizer & Spatial Audio" aria-label="Equalizer">
           <SlidersHorizontal size={17} />
         </button>

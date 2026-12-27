@@ -16,7 +16,9 @@ def guard(base):
     # Compose bridges share a few host classes outside cinema/. Require review
     # before replacing animation, artwork or touch-handling integration code.
     screen = 'mobile/src/stmobile/java/com/newtube/mobile/ui/'
-    for directory in ('cinema/', '.github/workflows/', screen+'meetune/Joi*.java', screen+'meetune/Aether*.java', screen+'meetune/MeeTuneActivity.java', screen+'meetune/MeeTuneMiniPill.java',
+    for directory in ('cinema/', '.github/workflows/', screen+'hable/', screen+'playback/MiniPlayerBridge.java',
+                      'meetube-windows/src/components/layout/Hable.tsx', 'meetube-windows/src/components/layout/hable.css',
+                      screen+'meetune/Joi*.java', screen+'meetune/Aether*.java', screen+'meetune/MeeTuneActivity.java', screen+'meetune/MeeTuneMiniPill.java',
                       screen+'meetune/MeeTune.java', screen+'meetune/MeeTuneSettings.java',
                       screen+'playback/MobilePlaybackActivity.java', screen+'playback/LockPanel.java',
                       screen+'playback/Joi*.java', screen+'common/HomeEffect.java',
@@ -114,3 +116,13 @@ contains(ui/'ui/playback/MobilePlaybackActivity.java','mLockPanel.up()', 'LockPa
 contains(ott/'LightingRelease.java', 'Euthopiar.matches(candidate,PACKAGE,SIGNER)', 'code > Euthopiar.code(installed)')
 require(activities['com.newtube.mobile.ott.UpdateActivity'].get(android+'exported')=='false', 'Exported host updater')
 print('AETHER, Joi and shared update protections checked.')
+
+contains(ui/'MobileMainApplication.java', 'Hable.install(this)')
+contains(ui/'ui/settings/SettingsPages.java', 'HableSettings.open')
+contains(ui/'ui/playback/MobilePlaybackActivity.java', 'Hable.lockChanged(this)', 'hableCommand(')
+contains(ui/'ui/meetune/MeeTuneActivity.java', 'hableCommand(')
+contains(ui/'ui/hable/HablePanel.java','createOnDeviceSpeechRecognizer', 'if(!confirmed)', 'cancelTurn();')
+contains('cinema/ott/host/com/newtube/mobile/ott/EmbeddedOtt.java', 'HableOtt::command')
+require(activities['com.newtube.mobile.ui.hable.HableSettings'].get(android+'exported')=='false',
+        'Hable settings must stay private')
+print('Hable command, player and privacy integration checked.')

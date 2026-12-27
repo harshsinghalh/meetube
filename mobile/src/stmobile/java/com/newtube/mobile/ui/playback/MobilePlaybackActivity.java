@@ -9480,6 +9480,7 @@ public class MobilePlaybackActivity extends MobileActivity
             return;
         }
         mPlayerLocked = locked;
+        com.newtube.mobile.ui.hable.Hable.lockChanged(this);
         mLockPanel.cancel();
         mLockPanel.visible = false;
         if (!mIsInPip && !mPipEnterPending) mTimeBar.setVisibility(mPlayerLocked && !mLockPanel.visible ? View.INVISIBLE : View.VISIBLE);
@@ -16933,6 +16934,54 @@ public class MobilePlaybackActivity extends MobileActivity
             } catch (java.security.NoSuchAlgorithmException e) {
                 return Integer.toHexString(java.util.Arrays.hashCode(value));
             }
+        }
+    }
+
+    public boolean hableLocked() { return mPlayerLocked; }
+
+    public String hableCommand(com.newtube.mobile.ui.hable.Command action) {
+        if (mPlayerLocked || isCastOverlayShown() || mExoPlayerController == null ||
+                getVideo() == null || mPlayer == null || isHoldingSeekBar()) return "Player unavailable";
+        switch (action.kind) {
+            case PLAY: case PAUSE:
+                boolean play = action.kind == com.newtube.mobile.ui.hable.Command.Kind.PLAY;
+                if (play != getPlayWhenReady() || play && mIsEnded) togglePlayPause();
+                if (play) return isPlaying() ? "Playing" : "Play requested";
+                return getPlayWhenReady() ? "Couldn’t pause" : "Paused";
+            case NEXT: case PREVIOUS:
+                if (mPresenter == null) return "Queue unavailable";
+                if (action.kind == com.newtube.mobile.ui.hable.Command.Kind.NEXT) mPresenter.onNextClicked();
+                else mPresenter.onPreviousClicked();
+                return "Track change requested";
+            case SEEK: case ABSOLUTE:
+                if (getDurationMs() <= 0 || !mPlayer.isCurrentMediaItemSeekable()) return "Seeking unavailable";
+                long target = action.target(getPositionMs(), getDurationMs());
+                setPositionMs(target);
+                return Math.abs(getPositionMs() - target) < 1000 ? "At " + formatTime(target) : "Seek requested";
+            case SPEED:
+                applySpeed(action.amount / 100f, false);
+                return Math.abs(getSpeed() * 100 - action.amount) < 1 ? "Speed " + speedLabel(getSpeed()) : "Speed requested";
+            case CAPTIONS:
+                if (action.amount < 0) {
+                    if (areCaptionsOn()) applyCaptionFormat(FormatItem.SUBTITLE_NONE);
+                    return areCaptionsOn() ? "Caption change requested" : "Captions off";
+                }
+                List<FormatItem> available = getSubtitleFormats();
+                if (available != null) for (FormatItem item : available) {
+                    if (isCaptionTrack(item) && action.matchesLanguage(captionLabel(item))) {
+                        Media3TrackAdapter.noteTappedCaption(item);
+                        applyCaptionFormat(item);
+                        return item.isSelected() ? "Captions on" : "Caption track requested";
+                    }
+                }
+                return "Caption track unavailable";
+            case QUALITY: showQualitySheet(); return "Quality options";
+            case CHAPTERS: showChaptersSheet(); return "Chapters";
+            case LYRICS: case QUEUE:
+                if (mMeeTune != null && mMeeTune.assistantPage(action.kind == com.newtube.mobile.ui.hable.Command.Kind.LYRICS))
+                    return "Opened music panel";
+                return "Open a song first";
+            default: return null;
         }
     }
 }

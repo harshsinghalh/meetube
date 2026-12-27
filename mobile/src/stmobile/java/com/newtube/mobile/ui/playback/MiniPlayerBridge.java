@@ -512,4 +512,14 @@ public final class MiniPlayerBridge {
             activity.closeFromMiniPlayer();
         }
     }
+
+    public static String hableCommand(com.newtube.mobile.ui.hable.Command action) {
+        MobilePlaybackActivity target = isActive() ? sActivity.get() : null;
+        if (target == null || target.isDestroyed() || target.isFinishing()) return null;
+        switch (action.kind) {
+            case PAUSE: case PLAY: case NEXT: case PREVIOUS: case ABSOLUTE: case SEEK: case SPEED:
+                return target.hableCommand(action);
+            default: return null;
+        }
+    }
 }

@@ -37,6 +37,8 @@ public final class EmbeddedOtt implements View.OnAttachStateChangeListener, Play
     private LightStrip lights;
 
     public static void start(Application app) {
+        com.newtube.mobile.ui.hable.Hable.ott = com.euthopiar.HableOtt::command;
+        com.newtube.mobile.ui.hable.Hable.install(app);
         HostHooks.video = view -> {
             int id = com.liskovsoft.smartyoutubetv2.tv.R.id.ott_effect_owner;
             EmbeddedOtt owner = (EmbeddedOtt)view.getTag(id);
