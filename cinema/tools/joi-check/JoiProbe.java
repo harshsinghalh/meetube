@@ -87,7 +87,12 @@ public final class JoiProbe extends Instrumentation {
                 });
         var seed = service.getDeclaredMethod("setCachedFormatInfo",String.class,type,String.class);
         seed.setAccessible(true);
-        seed.invoke(service.getMethod("instance").invoke(null), id, info, null);
+        Object manager = service.getMethod("instance").invoke(null);
+        seed.invoke(manager, id, info, null);
+        var read = service.getDeclaredMethod("getCachedFormatInfo",String.class);
+        read.setAccessible(true);
+        if (read.invoke(manager, id) != info) throw new AssertionError("Missing controlled format");
+        Log.i(TAG, "Verified controlled format before Play");
     }
 
     private void prepare(Context c) throws Exception {
@@ -95,7 +100,6 @@ public final class JoiProbe extends Instrumentation {
         // on a disconnected emulator. Never count this as successful online playback.
         String local = stage.equals("failure") ? "JoiFail0000"
                 : cached() ? "JoiTest0000" : "local:" + sample(true).getLastPathSegment();
-        if (cached()) seedFormat(local, sample(true).toString());
         String image = sample(false).toString();
         JSONObject song = new JSONObject().put("v",local).put("t","Chime").put("a","Studio").put("art",image);
         JSONObject playlist = new JSONObject().put("id","joi").put("name","Night drive")
@@ -354,6 +358,10 @@ public final class JoiProbe extends Instrumentation {
                 finish(Activity.RESULT_OK,result);
                 return;
             }
+            // Application setup enables the mobile format cache after process
+            // creation. Preparing it before the activity opens can fill the legacy
+            // cache and leave the actual player waiting on the network.
+            if (cached()) seedFormat("JoiTest0000",sample(true).toString());
             tap(music,"Play");
             Activity player = waitForMonitorWithTimeout(monitor,120000);
             if (player == null) throw new AssertionError("Player did not open");
@@ -377,7 +385,8 @@ public final class JoiProbe extends Instrumentation {
                     catch (Exception e) { throw new AssertionError(e); }
                 });
             }
-            if (pos[0] <= 0) throw new AssertionError("Local audio did not advance");
+            if (pos[0] <= 0) throw new AssertionError(!cached() ? "Local audio did not advance"
+                    : consumed ? "Resolved source did not advance" : "Controlled format was not consumed");
             if (cached()) {
                 if (!consumed) throw new AssertionError("Player bypassed the controlled format");
                 capture("progressive-" + stage);

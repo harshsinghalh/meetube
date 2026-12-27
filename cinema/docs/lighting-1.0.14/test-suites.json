@@ -1,9 +1,9 @@
 {
   "variant": "Lighting 1.0.14",
-  "appSource": "45ed7f3f7866a26ff8a84ba87af3c38f73a204c6",
+  "appSource": "e4254d8eed2bacccf28123c7aa1a46026e1058cc",
   "hostTestTotals": {
     "common": {
-      "tests": 378,
+      "tests": 379,
       "errors": 0,
       "failures": 0,
       "skipped": 0
@@ -157,6 +157,13 @@
       {
         "suite": "com.liskovsoft.smartyoutubetv2.common.app.models.playback.controllers.SamePositionCapTest",
         "tests": 2,
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "com.liskovsoft.smartyoutubetv2.common.app.models.playback.controllers.SongRecoveryTest",
+        "tests": 1,
         "errors": 0,
         "failures": 0,
         "skipped": 0

@@ -4,7 +4,15 @@
 
 I inspected all seven supplied recordings and the four editor screenshots. The clearest reference was the 14.46-second editor recording ending in 7360668. I sampled it at one-second intervals. The screenshot with the small album preview has the five color roles. The recording has a version with four. I retained five roles so lyrics can be styled independently.
 
-The original application's publisher, version, complete tool count and private implementation remain unverified. The workspace denied requests to [Apple’s software search](https://itunes.apple.com/search?term=joi%20music&entity=software) and [YouTube Music](https://music.youtube.com/). Public GitHub repository searches for Joi and Apple Music did not establish an official source. This inventory covers **32 observed controls and behaviors**. It is a lower bound for this set of references. A visible control demonstrates its existence only. Any behavior inferred from its label still needs confirmation.
+### Public sources
+
+* [Socialayf’s Joi Tunes privacy notice](https://github.com/socialayf/joi-tunes-privacy-policy/blob/53e8d9c9e97f1e67159784f19230c95813fe1423/index.html) names the application and Socialayf A.S. The notice gives no editor controls, version or feature count.
+* A [community request in BitChord](https://github.com/TeamBitChord/BitChord/issues/2613) names Joi Tunes and Mono as inspirations for editing fonts, album covers and artist pages. It does not say which app supports each feature. There is no evidence here to count artist-page editing as a Joi control.
+* Requests to [Apple’s software search](https://itunes.apple.com/search?term=joi%20music&entity=software) and [YouTube Music](https://music.youtube.com/) returned access errors in this environment. I could not match an App Store version to the clips or verify an exhaustive tool list.
+
+### What the recordings establish
+
+This inventory covers **32 observed controls and behaviors**. It is a lower bound for this set of references. A visible control demonstrates its existence only. Any behavior inferred from its label still needs confirmation.
 
 | # | Evidence in supplied reference | MeeTune 1.0.14 implementation or gap |
 |---|---|---|

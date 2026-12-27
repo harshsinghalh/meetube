@@ -1,6 +1,6 @@
-# My OTT in MeeTube Lighting 1.0.11
+# My OTT in MeeTube Lighting 1.0.14
 
-[View the Android test captures from this build](docs/lighting-1.0.11/README.md)
+[View the Android test captures from this build](docs/lighting-1.0.14/README.md)
 
 Tap **My OTT** in the top bar. The embedded version opens the original Euthopiar 1.9.9 Android interface. Choose **Continue as Guest** and follow the profile, region, appearance and playback setup. You can also reach My OTT from Settings or by holding the MeeTube logo.
 
@@ -59,7 +59,7 @@ The long-press menu on the host shortcut remains available for local library set
 
 ## Updates
 
-Hold **My OTT** and choose **Customize → Check built-in My OTT updates**. This checks the most recent 30 GitHub releases for a newer Lighting 1.0.x release, including prereleases. You approve the download and Android confirms installation. The package name, signer, version and minimum SDK must match. The built-in code updates with a signed MeeTube Lighting APK. **Check companion updates** is only for the optional independent `com.euthopiar` installation. It checks the stable release channel, package, version and pinned signing certificate before opening Android’s installer. An update to either package cannot replace the other one. The two installations keep separate profiles and settings.
+Version 1.0.14 is a manual preview outside the in-app channel. To check the normal channel, hold **My OTT** and choose **Customize → Check built-in My OTT updates**. This checks the most recent 30 GitHub releases for a newer Lighting 1.0.x release, including prereleases. You approve the download and Android confirms installation. The package name, signer, version and minimum SDK must match. The built-in code updates with a signed MeeTube Lighting APK. **Check companion updates** is only for the optional independent `com.euthopiar` installation. It checks the stable release channel, package, version and pinned signing certificate before opening Android’s installer. An update to either package cannot replace the other one. The two installations keep separate profiles and settings.
 
 ## Reproducing the build
 

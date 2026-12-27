@@ -1,8 +1,12 @@
 # Joi in MeeTune
 
-[Download MeeTube Lighting 1.0.11](https://github.com/harshsinghalh/meetube/raw/refs/tags/lighting-apk-1.0.11-1/MeeTube-Lighting-1.0.11.apk) · [Alternate download](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.11-1/MeeTube-Lighting-1.0.11.apk) · [SHA-256](https://github.com/harshsinghalh/meetube/blob/lighting-apk-1.0.11-1/SHA256SUMS)
+[Download MeeTube Lighting 1.0.14](https://github.com/harshsinghalh/meetube/raw/refs/tags/lighting-apk-1.0.14-1/MeeTube-Lighting-1.0.14.apk) · [Alternate download](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.14-1/MeeTube-Lighting-1.0.14.apk) · [SHA-256](https://github.com/harshsinghalh/meetube/blob/lighting-apk-1.0.14-1/SHA256SUMS)
 
 Install over **MeeTube Lighting** to keep your settings and phone playlists. Android treats MeeTube Cinema as a separate app. Lighting itself updates by installing a signed APK. [My OTT](MY_OTT.md) has a separate Euthopiar companion updater.
+
+## Edit an album or playlist
+
+Open a collection and tap **Joi editor**. Swipe the lower row to reach all tools. Hold the heading to compare your draft with the saved version. For colors, use **Automatic** on an individual role or **More → Automatic palette and motion** to keep custom roles and refresh the rest. Choose **Done** to keep this collection’s changes. See [the editor guide](docs/lighting-1.0.14/JOI.md) and [installed screenshots](docs/lighting-1.0.14/README.md).
 
 ## Play a song
 
@@ -18,7 +22,7 @@ Choosing a new song from a list opens your preferred starting screen. Track adva
 
 Open **MeeTune → Settings → Customizations → Joi**, use the sliders button in the floating navigation or open **Customize Joi** from the player's menu. Choose one of five artwork presets or mix your own settings. A preset changes the starting layout, colours, strip and controls. It preserves custom files, text size, contrast and motion preferences.
 
-**If you still see the classic player**, check Android App info for **MeeTube Lighting 1.0.11**. In the player's menu choose **Player appearance → Open songs in → Joi artwork**. This also re-enables Joi if you switched it off earlier. Alternatively, enable **Joi interface** and **Now Playing** in Joi settings and choose **Open songs in → Artwork and mini-player**. Start a song from a list in portrait.
+**If you still see the classic player**, check Android App info for **MeeTube Lighting 1.0.14**. In the player's menu choose **Player appearance → Open songs in → Joi artwork**. This also re-enables Joi if you switched it off earlier. Alternatively, enable **Joi interface** and **Now Playing** in Joi settings and choose **Open songs in → Artwork and mini-player**. Start a song from a list in portrait.
 
 | Area | Choices |
 | --- | --- |
@@ -64,14 +68,14 @@ Run from the repository root with JDK 21 and the Android SDK configured as descr
 
 ```sh
 ./gradlew :mobile:testStmobileDebugUnitTest
-python3 cinema/ott/prepare.py
-./gradlew -Plighting -PembeddedOtt -PemulatorAbi -Pksp.incremental=false :ottApp:testReleaseUnitTest :mobile:assembleStmobileRelease
 ```
 
-The phone APK supports ARM64 and ARMv7 on Android 8 or newer. Use the [x86-64 APK](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.11-1/MeeTube-Lighting-1.0.11-x86_64.apk) on Intel emulators. Sign with the original Lighting certificate to install over an earlier Lighting build. Keep the keystore outside the repository.
+Use the [integrated build instructions](aether/README.md) to include both AETHER and My OTT.
+
+Choose the separate ARM64 or ARMv7 APK for Android 10 or newer. Use the [x86-64 APK](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.14-1/MeeTube-Lighting-1.0.14-x86_64.apk) on Intel emulators. Sign with the original Lighting certificate to install over an earlier Lighting build. Keep the keystore outside the repository.
 
 The selection test calls the real MeeTune list handler with local songs from each tab and a phone playlist, intercepting playback at the presenter boundary. The transition test opens and closes the lyrics or queue screen 100 times on a high-density phone layout. The landscape test checks the control position on the first layout pass.
 
 The Robolectric tests use Android native graphics and a controlled playback clock. They cover the artwork screen with and without an album, the landscape player, timed lyric seeking, the queue, the floating dock, playlist membership, classic mode and presets. Stress cases include 10,000 palette samples, 1,000 opening-screen layouts across API 30 and 34, 500 transport layouts, 280 album layouts and 100 phone-playlist layout changes. These checks do not exercise physical audio hardware or a streaming account.
 
-For a separate installed-app check, run `bash cinema/tools/joi-check/build.sh /path/to/empty-folder` with FFmpeg and Android build-tools 36 installed. Sign `tests-unsigned.apk` with the app certificate. On a disposable API 30 or 34 emulator, run [run.sh](tools/joi-check/run.sh) from a folder containing `old.apk` (Lighting 1.0.9), `new.apk` (1.0.11) and `tests.apk`. The check changes the emulator display settings, installs the upgrade, adds a temporary offline playlist, verifies the audio clock and exercises the artwork, play, pause, lyrics, queue and minimization controls. It saves screenshots in `results` and requires an empty library.
+For a separate installed-app check, run `bash cinema/tools/joi-check/build.sh /path/to/empty-folder` with FFmpeg and Android build-tools 36 installed. Sign `tests-unsigned.apk` with the app certificate. On a disposable API 30 or 34 emulator, run [run.sh](tools/joi-check/run.sh) from a folder containing `old.apk` (Lighting 1.0.13), `new.apk` (1.0.14) and `tests.apk`. The check changes the emulator display settings, installs the upgrade, adds a temporary offline playlist, verifies the audio clock and exercises the artwork, play, pause, lyrics, queue and minimization controls. It saves screenshots in `results` and requires an empty library.

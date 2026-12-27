@@ -7,6 +7,16 @@
 
 ---
 
+### Lighting 1.0.14 Android preview
+
+[Download for most phones (ARM64)](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.14-1/MeeTube-Lighting-1.0.14.apk) · [32-bit ARM](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.14-1/MeeTube-Lighting-1.0.14-armeabi-v7a.apk) · [Screenshots, limits and test results](cinema/docs/lighting-1.0.14/README.md) · [Checksums](cinema/docs/lighting-1.0.14/SHA256SUMS)
+
+This manual preview requires Android 10 or later. It adds **Retry song** to the music player and recovers a cancelled song lookup. The installed emulator tests used generated audio. Live provider playback and 120 Hz performance still need verification.
+
+* Open an album or playlist in MeeTune and choose **Joi editor**. Use **More → Automatic palette and motion** to keep custom colors while updating automatic roles.
+* Open **Settings → Customize My OTT → Player** to set languages and keep a caption button on screen. To pin a server, open **Sources** while watching.
+* [AETHER](cinema/aether/README.md) opens inside MeeTune from **Settings → AETHER**. The optional AutoMix models download separately.
+
 ### Lighting 1.0.13 Android preview
 
 [Download ARM64 for Android 10+](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.13-2/MeeTube-Lighting-1.0.13.apk) · [32-bit ARM](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.13-2/MeeTube-Lighting-1.0.13-armeabi-v7a.apk) · [Controls, screenshots and verification](cinema/docs/lighting-1.0.13/README.md) · [Build instructions](cinema/aether/README.md)

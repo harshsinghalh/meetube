@@ -1,0 +1,305 @@
+{
+  "source": "e4254d8eed2bacccf28123c7aa1a46026e1058cc",
+  "versionCode": 10014,
+  "environment": "AOSP Android 10 x86_64 emulator, 432 x 864, SwiftShader, CPU emulation, no KVM",
+  "installedApkSha256": "9ab4b790a46f45367032a2c12d33c6da0bd830ef31df64102fbaeb34702a5981",
+  "testApkSha256": {
+    "initialAndFailure": "0b500e0fd4d84341b01c00bc9500065f30f64a015afa39eefd3f543017f0dd0e",
+    "afterFixtureCorrection": "ec874da62b049a9b09eacdbb2d8f21422ae087bab5f62f46a7b0252eb5cf013b"
+  },
+  "liveStreamingVerified": false,
+  "physicalHzVerified": false,
+  "baseline": [
+    "INSTRUMENTATION_RESULT: outcome=FAIL java.lang.AssertionError: Not visible: Retry song",
+    "INSTRUMENTATION_CODE: -1"
+  ],
+  "firstCandidate": {
+    "recovery": [
+      "INSTRUMENTATION_RESULT: outcome=PASS visible song recovery action",
+      "INSTRUMENTATION_CODE: -1"
+    ],
+    "preNoticeAttempts": 4,
+    "localPlay": [
+      "onError: commandError=false message=INSTRUMENTATION_ABORTED: System has crashed.",
+      "INSTRUMENTATION_ABORTED: System has crashed."
+    ]
+  },
+  "revisedCandidate": {
+    "failure": {
+      "result": [
+        "INSTRUMENTATION_RESULT: outcome=PASS visible song recovery action",
+        "INSTRUMENTATION_CODE: -1"
+      ],
+      "actions": [
+        "12-27 06:44:19.104 Starting failure",
+        "12-27 06:45:52.856 Waiting for Play",
+        "12-27 06:46:15.743 Verify Retry song",
+        "12-27 06:46:44.454 Capturing song-error",
+        "12-27 06:46:55.996 Waiting for Retry song",
+        "12-27 06:46:56.164 Tapped retry in the music player"
+      ],
+      "lookup": [
+        "06:45:54.918 player-ring plan",
+        "06:46:18.227 player-ring plan",
+        "06:46:43.460 recovery-capped connectivity=y",
+        "06:46:56.110 recovery-retry-now user=y"
+      ],
+      "hwui": {
+        "io.github.harshsinghalh.meetube.lighting/com.newtube.mobile.ui.meetune.MeeTuneActivity": {
+          "samples": 201,
+          "p50_ms": 383.815,
+          "p90_ms": 577.747,
+          "p95_ms": 739.564,
+          "p99_ms": 5449.35,
+          "max_ms": 13275.58,
+          "over_budget": {
+            "60": 201,
+            "90": 201,
+            "120": 201
+          }
+        },
+        "io.github.harshsinghalh.meetube.lighting/com.newtube.mobile.ui.playback.MobilePlaybackActivity": {
+          "samples": 66,
+          "p50_ms": 497.934,
+          "p90_ms": 855.591,
+          "p95_ms": 1079.324,
+          "p99_ms": 6075.779,
+          "max_ms": 6075.779,
+          "over_budget": {
+            "60": 66,
+            "90": 66,
+            "120": 66
+          }
+        }
+      }
+    },
+    "cached": {
+      "result": [
+        "INSTRUMENTATION_RESULT: outcome=PASS cached controlled progressive audio 1186",
+        "INSTRUMENTATION_CODE: -1"
+      ],
+      "actions": [
+        "12-27 07:00:13.393 Starting cached",
+        "12-27 07:02:36.120 Verified controlled format before Play",
+        "12-27 07:02:36.121 Waiting for Play",
+        "12-27 07:03:36.178 Capturing progressive-cached"
+      ],
+      "audio": [
+        "07:02:36.120 format-cache hit=positive",
+        "07:02:39.964 format-cache hit=positive",
+        "07:03:00.596 format-cache hit=positive",
+        "07:03:07.688 prepare +30259 type=progressive",
+        "07:03:32.846 renderer-ready +55417 type=audio",
+        "07:03:35.693 ready +58265 bufferedMs=18366",
+        "07:03:50.248 format-cache hit=positive"
+      ]
+    },
+    "classic": {
+      "result": [
+        "INSTRUMENTATION_RESULT: outcome=PASS classic controlled progressive audio 2583",
+        "INSTRUMENTATION_CODE: -1"
+      ],
+      "actions": [
+        "12-27 07:06:24.101 Starting classic",
+        "12-27 07:07:53.496 Verified controlled format before Play",
+        "12-27 07:07:53.496 Waiting for Play",
+        "12-27 07:08:57.278 Capturing progressive-classic"
+      ],
+      "audio": [
+        "07:07:53.495 format-cache hit=positive",
+        "07:07:58.103 format-cache hit=positive",
+        "07:08:13.876 format-cache hit=positive",
+        "07:08:20.706 prepare +25580 type=progressive",
+        "07:08:49.730 renderer-ready +54604 type=audio",
+        "07:08:51.386 ready +56260 bufferedMs=5402",
+        "07:09:09.667 format-cache hit=positive"
+      ]
+    },
+    "play": {
+      "result": [
+        "INSTRUMENTATION_RESULT: outcome=PASS Joi playback 5097",
+        "INSTRUMENTATION_CODE: -1"
+      ],
+      "actions": [
+        "12-27 07:11:49.708 Starting play",
+        "12-27 07:13:27.380 Waiting for Play",
+        "12-27 07:13:50.716 Capturing artwork",
+        "12-27 07:15:08.884 Waiting for Pause",
+        "12-27 07:15:20.310 Waiting for Play",
+        "12-27 07:15:25.959 Waiting for Pause",
+        "12-27 07:15:30.312 Waiting for Play",
+        "12-27 07:15:36.655 Waiting for Pause",
+        "12-27 07:15:44.053 Waiting for Play",
+        "12-27 07:15:47.411 Waiting for Pause",
+        "12-27 07:15:50.563 Waiting for Play",
+        "12-27 07:15:54.717 Waiting for Pause",
+        "12-27 07:15:57.004 Waiting for Play",
+        "12-27 07:15:59.846 Waiting for Open Now Playing",
+        "12-27 07:18:08.619 Capturing queue",
+        "12-27 07:18:26.480 Waiting for Up next",
+        "12-27 07:19:10.996 Capturing mini"
+      ],
+      "hwui": {
+        "io.github.harshsinghalh.meetube.lighting/com.newtube.mobile.ui.meetune.MeeTuneActivity": {
+          "samples": 178,
+          "p50_ms": 479.037,
+          "p90_ms": 678.105,
+          "p95_ms": 782.48,
+          "p99_ms": 11314.064,
+          "max_ms": 12006.848,
+          "over_budget": {
+            "60": 178,
+            "90": 178,
+            "120": 178
+          }
+        },
+        "io.github.harshsinghalh.meetube.lighting/com.newtube.mobile.ui.playback.MobilePlaybackActivity": {
+          "samples": 52,
+          "p50_ms": 903.053,
+          "p90_ms": 8878.42,
+          "p95_ms": 10605.861,
+          "p99_ms": 12769.344,
+          "max_ms": 12769.344,
+          "over_budget": {
+            "60": 52,
+            "90": 52,
+            "120": 52
+          }
+        }
+      }
+    },
+    "journey": {
+      "result": [
+        "INSTRUMENTATION_RESULT: outcome=PASS journey",
+        "INSTRUMENTATION_CODE: -1"
+      ],
+      "actions": [
+        "12-27 07:21:58.519 Starting journey",
+        "12-27 07:23:11.710 Verify Joi editor",
+        "12-27 07:23:13.925 Capturing album",
+        "12-27 07:23:21.177 Waiting for Joi editor",
+        "12-27 07:23:22.931 Verify Cancel",
+        "12-27 07:23:29.407 Capturing editor",
+        "12-27 07:23:33.159 Click Cancel",
+        "12-27 07:23:34.333 Verify Joi editor",
+        "12-27 07:23:34.757 Opening AETHER preferences in MeeTune",
+        "12-27 07:23:37.103 Verify Use AETHER",
+        "12-27 07:23:38.428 Capturing mode-settings",
+        "12-27 07:23:41.131 Waiting for Use AETHER",
+        "12-27 07:24:03.210 Verify A private room for music",
+        "12-27 07:24:05.398 Capturing aether",
+        "12-27 07:24:09.209 Verify Use AETHER",
+        "12-27 07:24:09.946 Capturing mode-restored",
+        "12-27 07:24:14.200 Verify Customize My OTT",
+        "12-27 07:25:48.117 Capturing studio",
+        "12-27 07:25:52.025 Click Player",
+        "12-27 07:25:53.688 Verify Pinned audio language",
+        "12-27 07:26:07.107 Verify Pinned caption language",
+        "12-27 07:26:07.754 Verify Pinned server",
+        "12-27 07:26:08.497 Verify Always show caption button",
+        "12-27 07:26:09.864 Click Always show caption button",
+        "12-27 07:26:14.167 Click Save",
+        "12-27 07:26:19.865 Verify Customize My OTT",
+        "12-27 07:26:32.131 Click Player",
+        "12-27 07:26:32.491 Verify Always show caption button",
+        "12-27 07:26:40.249 CC persisted after reopening My OTT",
+        "12-27 07:26:40.264 Capturing player-preferences"
+      ],
+      "hwui": {
+        "io.github.harshsinghalh.meetube.lighting/com.newtube.mobile.ui.meetune.MeeTuneActivity": {
+          "samples": 197,
+          "p50_ms": 448.025,
+          "p90_ms": 799.222,
+          "p95_ms": 1589.743,
+          "p99_ms": 8197.2,
+          "max_ms": 10222.08,
+          "over_budget": {
+            "60": 197,
+            "90": 197,
+            "120": 197
+          }
+        }
+      }
+    }
+  },
+  "initialFixture": {
+    "cached": [
+      "INSTRUMENTATION_RESULT: outcome=FAIL java.lang.AssertionError: Local audio did not advance",
+      "INSTRUMENTATION_CODE: -1"
+    ],
+    "classic": [
+      "INSTRUMENTATION_RESULT: outcome=FAIL java.lang.AssertionError: Local audio did not advance",
+      "INSTRUMENTATION_CODE: -1"
+    ]
+  },
+  "notes": [
+    "The initial cache fixture was seeded during process setup. Logs showed a real network attempt. The corrected probe verifies the seeded answer just before Play.",
+    "The installation returned Success and the installed file matched exactly. dex2oat hit its 570 second time limit on this unaccelerated AVD.",
+    "All music data was generated by the test fixture. Cached tests inject synthetic format metadata into the test process.",
+    "HWUI data samples rolling buffers while the app runs. Reported 60, 90 and 120 budgets are hypothetical, not measured refresh rates.",
+    "Android startup and the first candidate had system process timeouts. The local playback run for that first candidate was aborted by the OS watchdog."
+  ],
+  "extraMyOttCheck": {
+    "notes": [
+      "An additional settings journey sampled :myott directly. The emulator display was put to sleep and woken after a long wait at the playlist before entering the editor.",
+      "A separate seven-second profiler invocation during startup produced no completed frames and was rejected. Only the separate StudioActivity samples appear in this entry."
+    ],
+    "result": [
+      "INSTRUMENTATION_RESULT: outcome=PASS journey",
+      "INSTRUMENTATION_CODE: -1"
+    ],
+    "actions": [
+      "12-27 09:42:27.653 Starting journey",
+      "12-27 09:45:12.155 Verify Joi editor",
+      "12-27 09:45:13.141 Capturing album",
+      "12-27 09:45:17.974 Waiting for Joi editor",
+      "12-27 09:45:20.541 Verify Cancel",
+      "12-27 09:45:28.328 Capturing editor",
+      "12-27 09:45:32.645 Click Cancel",
+      "12-27 09:45:35.303 Verify Joi editor",
+      "12-27 09:45:35.709 Opening AETHER preferences in MeeTune",
+      "12-27 09:45:39.784 Verify Use AETHER",
+      "12-27 09:45:41.563 Capturing mode-settings",
+      "12-27 09:45:45.181 Waiting for Use AETHER",
+      "12-27 09:46:15.559 Verify A private room for music",
+      "12-27 09:46:17.739 Capturing aether",
+      "12-27 09:46:22.024 Verify Use AETHER",
+      "12-27 09:46:22.738 Capturing mode-restored",
+      "12-27 09:46:26.795 Verify Customize My OTT",
+      "12-27 09:48:11.486 Capturing studio",
+      "12-27 09:48:14.866 Click Player",
+      "12-27 09:48:16.546 Verify Pinned audio language",
+      "12-27 09:48:31.579 Verify Pinned caption language",
+      "12-27 09:48:33.287 Verify Pinned server",
+      "12-27 09:48:35.114 Verify Always show caption button",
+      "12-27 09:48:38.396 Click Always show caption button",
+      "12-27 09:48:47.395 Click Save",
+      "12-27 09:48:53.353 Verify Customize My OTT",
+      "12-27 09:49:04.689 Click Player",
+      "12-27 09:49:05.674 Verify Always show caption button",
+      "12-27 09:49:15.165 CC persisted after reopening My OTT",
+      "12-27 09:49:15.165 Capturing player-preferences"
+    ],
+    "hwui": {
+      "io.github.harshsinghalh.meetube.lighting/com.euthopiar.StudioActivity": {
+        "samples": 12,
+        "p50_ms": 1628.318,
+        "p90_ms": 5558.903,
+        "p95_ms": 8186.387,
+        "p99_ms": 8186.387,
+        "max_ms": 8186.387,
+        "over_budget": {
+          "60": 12,
+          "90": 12,
+          "120": 12
+        }
+      }
+    }
+  },
+  "display": {
+    "mActiveModeId": 1,
+    "supportedModesHz": [
+      60.000004
+    ]
+  }
+}
