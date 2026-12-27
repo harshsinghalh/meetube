@@ -357,6 +357,11 @@ public final class JoiProbe extends Instrumentation {
         waitForFocus(owner);
         if (locate("Hable · tap to type, hold for settings") != null || locate("Hable command") != null)
             throw new AssertionError("Hable must be hidden before the gesture");
+        gesture(owner);
+        visible("Hable command",false);
+    }
+
+    private void gesture(Activity owner) {
         runOnMainSync(() -> {
             MotionEvent.PointerProperties[] pp = new MotionEvent.PointerProperties[2];
             MotionEvent.PointerCoords[] pc = new MotionEvent.PointerCoords[2];
@@ -374,8 +379,42 @@ public final class JoiProbe extends Instrumentation {
                 try{owner.getWindow().getCallback().dispatchTouchEvent(e);}finally{e.recycle();}
             }
         });
-        visible("Hable command",false);
     }
+
+    // Isolate the installed command controls from UiAutomation's full-tree scans.
+    // Dispatch the same gesture, then drive the focused dialog through actual views.
+    // No direct access to the assistant, its timer or the player's setters.
+    private void playerControl(Activity owner, String command) {
+        waitForFocus(owner);
+        long start=SystemClock.elapsedRealtime();
+        runOnMainSync(() -> {
+            for (View root:android.view.inspector.WindowInspector.getGlobalWindowViews()) {
+                if (find(root,"Hable command")!=null) throw new AssertionError("Already visible");
+            }
+        });
+        gesture(owner);
+        boolean[] submitted={false};
+        while(SystemClock.elapsedRealtime()-start<180000) {
+            runOnMainSync(() -> {
+                for (View root:android.view.inspector.WindowInspector.getGlobalWindowViews()) {
+                    if(!root.hasWindowFocus()) continue;
+                    View input=find(root,"Hable command");
+                    if(!(input instanceof android.widget.EditText) || input.getWidth()==0) continue;
+                    View go=find(root,"Go");
+                    if(go==null || !go.isEnabled() || go.getWidth()==0) continue;
+                    ((android.widget.EditText)input).setText(command);
+                    if(!go.performClick()) throw new AssertionError("Command button did not accept click");
+                    submitted[0]=true;
+                    Log.i(TAG,command+" click after gesture ms "+(SystemClock.elapsedRealtime()-start));
+                    return;
+                }
+            });
+            if(submitted[0]) return;
+            SystemClock.sleep(200);
+        }
+        throw new AssertionError("No focused Hable controls");
+    }
+
 
     // The system picker is replaced with a controlled content URI, never a path
     // inside the app. Everything after the callback runs in the installed APK.
@@ -597,7 +636,8 @@ public final class JoiProbe extends Instrumentation {
             // the same settings round trip on the album before audio starts.
             boolean direct = stage.equals("hable-direct");
             boolean early = stage.equals("hable-album") || direct;
-            boolean hable = early || stage.equals("hable");
+            boolean controls = stage.equals("hable-controls");
+            boolean hable = early || stage.equals("hable") || controls;
             boolean play = hable || cached() || stage.equals("failure") || stage.equals("play") || stage.equals("all");
             boolean editor = stage.equals("editor") || stage.equals("journey") || stage.equals("all");
             if (play || editor) prepare(c);
@@ -605,8 +645,8 @@ public final class JoiProbe extends Instrumentation {
             Intent entry = new Intent().setClassName(APP,PACKAGE+"meetune.MeeTuneActivity")
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             Activity music = hable ? launchMusic(c,entry) : startActivitySync(entry);
-            if (hable) {
-                awaitFrames(music);
+            if (hable) awaitFrames(music);
+            if (hable && !controls) {
                 visible("Joi editor",false);
                 if(locate("Hable command")!=null)throw new AssertionError("Idle panel");
                 SystemClock.sleep(5000);
@@ -662,7 +702,7 @@ public final class JoiProbe extends Instrumentation {
                 finish(Activity.RESULT_OK,result);
                 return;
             }
-            if (!cached()) capture("artwork");
+            if (!cached() && !controls) capture("artwork");
             long[] pos = {0};
             var get = player.getClass().getMethod("getPositionMs");
             for (int retry=0; retry<120 && pos[0]<=0; retry++) {
@@ -676,7 +716,9 @@ public final class JoiProbe extends Instrumentation {
                     : consumed ? "Resolved source did not advance" : "Controlled format was not consumed");
             if (hable) {
                 assertPlayer(player,true);
-                command(player,"Pause",false);
+                Log.i(TAG,"Playing at "+pos[0]);
+                if (controls) playerControl(player,"Pause");
+                else command(player,"Pause",false);
                 assertPlayer(player,false);
                 waitForFocus(player);
                 long[] paused = {0};
@@ -685,7 +727,8 @@ public final class JoiProbe extends Instrumentation {
                     catch (Exception e) { throw new AssertionError(e); }
                 });
                 Log.i(TAG,"Paused at "+paused[0]);
-                command(player,"Play",false);
+                if (controls) playerControl(player,"Play");
+                else command(player,"Play",false);
                 assertPlayer(player,true);
                 long[] resumed = {0};
                 for (int retry=0; retry<60 && resumed[0] <= paused[0]; retry++) {
@@ -697,8 +740,9 @@ public final class JoiProbe extends Instrumentation {
                 }
                 if (resumed[0] <= paused[0]) throw new AssertionError("Player clock did not advance");
                 Log.i(TAG,"Resumed at "+resumed[0]);
-                if (!early) checkHableSettings(player);
-                result.putString("outcome","PASS " + stage + " editor, pause and play, settings. Local audio ms "
+                if (!early && !controls) checkHableSettings(player);
+                String checks = controls ? " pause and play" : " editor, pause and play, settings";
+                result.putString("outcome","PASS " + stage + checks + ". Local audio ms "
                         + pos[0]+" paused "+paused[0]+" resumed "+resumed[0]);
                 finish(Activity.RESULT_OK,result);
                 return;

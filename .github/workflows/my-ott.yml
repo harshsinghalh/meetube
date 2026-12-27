@@ -39,13 +39,20 @@ jobs:
           java-version: '21'
       - name: Compile and test the pinned integration
         run: |
-          if [[ ! -f "$ANDROID_HOME/platforms/android-37.0/android.jar" ]]; then
+          if [[ ! -f "$ANDROID_HOME/platforms/android-37.0/android.jar" || ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]]; then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"
           fi
           python3 cinema/ott/prepare.py
           python3 cinema/aether/prepare.py
           bash cinema/aether/build.sh test
-          ./gradlew --max-workers=2 :mobile:compileStmobileDebugJavaWithJavac
+          ./gradlew --max-workers=2 :mobile:testStmobileDebugUnitTest --tests '*Hable*' --tests '*MeeVision*' --tests '*Prism*'
           ./gradlew --max-workers=2 -Dorg.gradle.jvmargs=-Xmx7g -Pkotlin.compiler.execution.strategy=in-process -I cinema/tools/ott-renderer.gradle -Plighting -PembeddedAether -PembeddedOtt -PemulatorAbi -Pksp.incremental=false :ottApp:testReleaseUnitTest :mobile:assembleStmobileRelease
           python3 cinema/ott/verify.py
           python3 cinema/aether/verify.py
+
+      - name: Check built-in grades, imported LUTs and instrumentation compilation
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl-mesa0 libgl1 libgl1-mesa-dri ffmpeg python3-numpy
+          export PATH="$JAVA_HOME/bin:/usr/bin:$PATH"
+          bash cinema/tools/vision-check/verify.sh

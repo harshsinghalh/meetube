@@ -49,6 +49,14 @@ The [Android graphics sample](evidence/installed/hable-gfx.txt) shows the perfor
 
 <img src="evidence/installed/hable-idle.png" width="214" alt="Joi playlist before activating Hable"> <img src="evidence/installed/hable-active.png" width="214" alt="Hable orb and command field in the installed APK">
 
+### Opening the editor and controlling audio
+
+The [second run](evidence/installed/hable-direct.txt) captured the panel during setup and used a fresh gesture for commands. Holding the orb opened Settings. Done returned to MeeTune. “Open Joi editor” went through in 12.022 seconds from gesture to submission, and the editor opened. The test canceled the editor and detected advancing playback of the generated local tone. The subsequent Pause attempt failed. Gesture to submission took 273.579 seconds with the Android accessibility driver, exceeding the 45-second validity period. The playback flag was still true after the wait, so this run never reached Play. The timeout and a changed session produce the same warning. The test cannot distinguish those causes conclusively.
+
+[Settings](evidence/installed/hable-settings.png) · [Joi editor](evidence/installed/joi-editor.png) · [Player after the failed pause](evidence/installed/playing.png)
+
+<img src="evidence/installed/hable-settings.png" width="214" alt="Settings opened from the active orb"> <img src="evidence/installed/joi-editor.png" width="214" alt="Joi editor after the typed command"> <img src="evidence/installed/playing.png" width="214" alt="Local test tone playing after pause failed">
+
 ## Regression results
 
 [1,655 tests](evidence/gradle.tsv) passed across mobile (1,211), common (379), SABR (51) and the embedded My OTT app (14). Zero failures, errors or skips. Common and SABR were explicitly rerun after Gradle first reported them up to date. The 27 focused tests are included in this total. The mobile tests ran on the host test variant, with separate integrated debug and release builds. Native graphics in Robolectric emitted 6,642 image decoder “unimplemented” messages during the broader run. Earlier builds also emitted these messages. Passing assertions do not establish that every image decoded or that real codecs and streaming services work.

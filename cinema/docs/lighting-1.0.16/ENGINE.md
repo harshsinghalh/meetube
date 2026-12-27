@@ -67,6 +67,7 @@ Use an empty throwaway Android 10+ emulator. The separate test APK seeds a local
 
 * `hable-album` saves a screenshot during the command. A 45-second safety check can reject the submission if the emulator stalls. Inspect the returned `outcome` value even if shell execution succeeds.
 * `hable-direct` captures Hable during the settings check first. It uses a fresh two-finger double tap for each typed command and measures gesture-to-submit time. It still checks the Joi editor's Cancel control, the settings round trip, the player state and the playback clock. The app and its safety checks stay unchanged.
+* `hable-controls` checks playback separately. It still dispatches the same two-finger gesture to the real player window, then locates the focused dialog through Android WindowInspector. It enters text and clicks Go through the views. It skips screenshots and accessibility queries during the command and leaves the production session guard in place. No microphone, wake word or touch hardware is involved.
 * `vision-lut` requires a fresh profile with no saved look. It replaces document picker activities with Android ActivityMonitor results pointing to new MediaStore content. The installed editor reads the .cube, saves and reloads the selection, processes an opaque 192 × 108 PNG and resets the grade. The test independently checks every RGB channel and alpha in the exported document and checks that the imported entry survives reset. The picker UI, permissions across third-party storage providers and actual film rendering require separate checks.
 
 ### Recreate the Evening sample
@@ -80,3 +81,7 @@ javac -d "$work" "$src/Cube.java" "$src/Scene.java" "$src/Look.java" cinema/tool
 java -cp "$work" com.newtube.mobile.ui.vision.SampleLook "$work/Evening.cube"
 python3 cinema/tools/vision-check/check.py "$work/Evening.cube"
 ```
+
+### Continuous integration
+
+The player compatibility workflow includes the Hable, MeeVision and Prism test filters. The added shell script `bash cinema/tools/vision-check/verify.sh` compiles the sample generator, checks a bundled grade and an external LUT against the GLES implementation, and builds the unsigned Android probe. Run after dependency resolution with Mesa, NumPy and FFmpeg installed. These commands passed locally. No GitHub Actions run on this branch was verified.

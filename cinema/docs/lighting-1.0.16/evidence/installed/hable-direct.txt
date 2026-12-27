@@ -1,0 +1,34 @@
+    versionCode=10016 minSdk=29 targetSdk=37
+INSTRUMENTATION_RESULT: outcome=FAIL java.lang.AssertionError: Expected playWhenReady=false
+INSTRUMENTATION_CODE: -1
+12-27 16:07:22.136  8130  8153 I JoiCheck: Starting hable-direct
+12-27 16:08:17.929  8130  8153 I JoiCheck: Verify Joi editor
+12-27 16:08:28.893  8130  8153 I JoiCheck: Capturing hable-dock
+12-27 16:08:17.929  8130  8153 I JoiCheck: Verify Joi editor
+12-27 16:08:28.893  8130  8153 I JoiCheck: Capturing hable-dock
+12-27 16:08:41.461  8130  8153 I JoiCheck: Verify Hable command
+12-27 16:08:57.964  8130  8153 I JoiCheck: Verify Hable command
+12-27 16:08:58.899  8130  8153 I JoiCheck: Capturing hable-panel
+12-27 16:09:05.254  8130  8153 I JoiCheck: Verify Appearance
+12-27 16:09:09.349  8130  8153 I JoiCheck: Verify Aurora
+12-27 16:09:09.754  8130  8153 I JoiCheck: Capturing hable-settings
+12-27 16:09:14.543  8130  8153 I JoiCheck: Sent Done once. Acknowledged=true
+12-27 16:09:22.315  8130  8153 I JoiCheck: Verify Hable command
+12-27 16:09:28.183  8130  8153 I JoiCheck: Verify Open Joi editor
+12-27 16:09:32.761  8130  8153 I JoiCheck: Sent Go once. Acknowledged=true
+12-27 16:09:32.761  8130  8153 I JoiCheck: Gesture and submit elapsed ms 12022
+12-27 16:09:32.761  8130  8153 I JoiCheck: Verify Cancel
+12-27 16:09:44.324  8130  8153 I JoiCheck: Capturing hable-editor
+12-27 16:09:50.365  8130  8153 I JoiCheck: Sent Cancel once. Acknowledged=true
+12-27 16:09:53.435  8130  8153 I JoiCheck: Waiting for Play
+12-27 16:10:16.241  8130  8153 I JoiCheck: Capturing artwork
+12-27 16:12:34.883  8130  8153 I JoiCheck: Verify Hable command
+12-27 16:14:41.269  8130  8153 I JoiCheck: Verify Pause
+12-27 16:15:19.359  8130  8153 I JoiCheck: Sent Go once. Acknowledged=true
+12-27 16:15:19.359  8130  8153 I JoiCheck: Gesture and submit elapsed ms 273579
+12-27 16:16:02.472  8130  8153 E JoiCheck: Joi instrumentation failed
+12-27 16:16:02.472  8130  8153 E JoiCheck: java.lang.AssertionError: Expected playWhenReady=false
+12-27 16:16:02.472  8130  8153 E JoiCheck: 	at check.JoiProbe.assertPlayer(JoiProbe.java:445)
+12-27 16:16:02.472  8130  8153 E JoiCheck: 	at check.JoiProbe.onStart(JoiProbe.java:553)
+12-27 16:16:02.472  8130  8153 E JoiCheck: 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2189)
+12-27 16:16:02.520  8130  8153 I JoiCheck: Capturing failed-hable-direct
