@@ -1,0 +1,30 @@
+    versionCode=10016 minSdk=29 targetSdk=37
+INSTRUMENTATION_RESULT: outcome=PASS custom LUT import, re-open, PNG export, pixel check and reset
+INSTRUMENTATION_CODE: -1
+12-27 20:04:40.381  2816  2816 I dex2oat : dex2oat took 545.793s (386.290s cpu) (threads: 2) arena alloc=0B (0B) java alloc=229KB (234712B) native alloc=13MB (14652480B) free=894KB (916416B) swap=16MB (16777216B)
+12-27 20:05:24.425  3755  3779 I JoiCheck: Starting vision-lut
+12-27 20:05:36.583  3755  3755 D NetPath : launch first-frame activity=VisionStudio +35302
+12-27 20:05:37.051  3755  3779 I JoiCheck: Verify MeeVision
+12-27 20:05:41.179  3755  3779 I JoiCheck: Click Library
+12-27 20:05:42.095  3755  3779 I JoiCheck: Click Import a 3D .cube
+12-27 20:05:42.575  3755  3779 I JoiCheck: Verify Channel swap.cube
+12-27 20:05:45.446  3755  3779 I JoiCheck: Verify Channel swap.cube  ·  Test chart  ·  Drag to compare
+12-27 20:05:48.975  3755  3779 I JoiCheck: Capturing vision-imported
+12-27 20:05:52.067  3755  3779 I JoiCheck: Click Use in all players
+12-27 20:05:57.560  3755  3779 I JoiCheck: Verify MeeVision
+12-27 20:06:00.174  3755  3779 I JoiCheck: Verify Channel swap.cube  ·  Test chart  ·  Drag to compare
+12-27 20:06:03.238  3755  3779 I JoiCheck: Click Export
+12-27 20:06:03.445  3755  3779 I JoiCheck: Click Choose target
+12-27 20:06:03.694  3755  3779 I JoiCheck: Verify Export photo
+12-27 20:06:05.844  3755  3779 I JoiCheck: Verify Channel swap.cube  ·  Swatches.png  ·  Drag to compare
+12-27 20:06:06.889  3755  3779 I JoiCheck: Capturing vision-comparison
+12-27 20:06:09.072  3755  3779 I JoiCheck: Click Export photo
+12-27 20:06:11.607  3755  3779 I JoiCheck: Verified PNG pixels 20736 max channel error 0
+12-27 20:06:11.607  3755  3779 I JoiCheck: Verify Reset
+12-27 20:06:11.630  3755  3779 I JoiCheck: Click Reset
+12-27 20:06:11.834  3755  3779 I JoiCheck: Click Use in all players
+12-27 20:06:17.474  3755  3779 I JoiCheck: Verify MeeVision
+12-27 20:06:19.910  3755  3779 I JoiCheck: Verify Original  ·  Test chart  ·  Drag to compare
+12-27 20:06:21.947  3755  3779 I JoiCheck: Click Library
+12-27 20:06:22.194  3755  3779 I JoiCheck: Verify Channel swap.cube
+12-27 19:54:16.421  1958  1985 E ActivityManager: ANR in com.android.systemui

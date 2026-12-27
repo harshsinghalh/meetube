@@ -39,6 +39,20 @@ The editor test opened Manual and Nature Ultra, then visited Match, Library and 
 
 <img src="evidence/installed/vision-looks.png" width="214" alt="Manual mode on the emulator"> <img src="evidence/installed/vision-library.png" width="214" alt="Import a custom LUT or JSON"> <img src="evidence/installed/vision-adjust.png" width="214" alt="Strength and quality controls">
 
+### Custom LUT import and PNG export passed
+
+[Watch the screen recording](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/heads/meetune/meevision-1.0.16/cinema/docs/lighting-1.0.16/evidence/installed/vision-lut.mp4) · [Android log](evidence/installed/vision-lut.txt) · [Library](evidence/installed/vision-imported.png) · [Split view](evidence/installed/vision-comparison.png)
+
+The emulator recorded 42.9 seconds at a capture setting of 10 fps. The silent H.264 copy retains the screen timing, including the waits while the editor closes and reopens. The system returned test documents through an instrumentation monitor. This tests the signed app's document handling. The Android file picker interface itself was outside the test.
+
+The editor imported a 2³ .cube that exchanges red and blue. It saved the look with **Use in all players**, reopened with the same selection and exported a 192 × 108 gradient. Android measured zero channel error across all 20,736 pixels. A second comparison with FFmpeg and NumPy on the pulled files confirmed identical green and alpha and the exact red/blue exchange. After Reset and Apply the editor reopened in Original and the library retained the LUT. This single editor test does not verify every player or a hardware video encoder.
+
+| Input | Export |
+|---|---|
+| ![Input swatches](evidence/installed/Swatches.png) | ![Exported swatches](evidence/installed/Transformed.png) |
+
+During reboot, Android System UI stopped responding and then recovered. The boot verification of the app completed in 545.793 seconds. The cold launch of the editor during this run reported 35.302 seconds to first frame. The emulator remained very slow.
+
 ### Hable under load
 
 The [first recording](evidence/installed/hable-first-run.mp4) is a real 75-second emulator capture with the original timing, transcoded to silent H.264 for playback. It starts as Hable opens on a local test playlist. A synthetic two-finger double tap reached the window callback. The orb and text field appeared. The attempt to open the Joi editor then failed. At about 23 seconds the panel reports “The player changed. Ask again.” This is also the message shown when the command expires. The capture used a 12 fps recording setting and includes long stalls.
