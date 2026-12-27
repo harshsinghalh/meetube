@@ -120,6 +120,9 @@ import com.euthopiar.LocalEffects""")
            'if (progress != null && progress in 0f..1f && com.euthopiar.LocalEffects.current.on("watched"))')
     change(ui / "components/PosterCard.kt", "progress = progress,",
            "progress = progress, color = androidx.compose.ui.graphics.Color(0xffff4444),")
+    change(ui / 'details/AmbientBackdropPlayer.kt','        player.setVideoTextureView(textureView)','        player.setVideoTextureView(textureView)\n        com.euthopiar.HostHooks.grade.accept(player,textureView)')
+    change(ui / 'components/TrailerPlayerSurface.kt','        player.setVideoTextureView(textureView)','        player.setVideoTextureView(textureView)\n        com.euthopiar.HostHooks.grade.accept(player,textureView)')
+    change(ui / 'player/PlayerControls.kt','                    // Quick Aspect Ratio Expandable Accordion','                    com.euthopiar.MeeVisionButton()\n                    // Quick Aspect Ratio Expandable Accordion')
     captions(ui / "player/PlayerViewModel.kt", change)
 
 

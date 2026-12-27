@@ -237,6 +237,7 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
             surface.setAlpha(0f);
             surface.setVisibility(VISIBLE);
             surface.setPlayer(player);
+            com.newtube.mobile.ui.vision.Vision.bind(surface);
             player.setMediaItem(MediaItem.fromUri(video));
             player.prepare();
             player.play();

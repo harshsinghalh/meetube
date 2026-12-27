@@ -95,6 +95,7 @@ def install(code, change):
 
         // Full Trailer Interactive In-Window Overlay''')
     bar = ui/"navigation/FloatingNavbar.kt"
+    change(bar,'                    Box(modifier = contentPaddingModifier) {','                    if (isLiquidGlass && !reduceMotion) {\n                        androidx.compose.ui.viewinterop.AndroidView(\n                            factory = { context -> com.euthopiar.HostHooks.prism.apply(context) },\n                            modifier = Modifier.matchParentSize()\n                        )\n                        androidx.compose.runtime.LaunchedEffect(selectedIndexForPill) {\n                            com.euthopiar.HostHooks.pulse.run()\n                        }\n                    }\n                    Box(modifier = contentPaddingModifier) {',2)
     change(bar,'import androidx.compose.ui.unit.sp','import androidx.compose.ui.unit.sp\nimport com.euthopiar.tint')
     change(bar,"val reduceMotion = LocalReduceMotion.current",
            'val reduceMotion = LocalReduceMotion.current || !com.euthopiar.LocalEffects.current.on("tabMotion")',2)

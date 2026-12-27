@@ -468,6 +468,9 @@ internal fun StudioPanel(start: String, close: () -> Unit) {
                 }
                 LazyColumn(state=scroll,modifier=Modifier.weight(1f),
                     contentPadding=PaddingValues(top=9.dp,bottom=24.dp)) {
+                    if ((group=="Player" && term.isEmpty()) || term.isNotEmpty() && "MeeVision grading LUT".contains(term,true)) item("meevision") {
+                        ChoiceRow("MeeVision","Color grading","Profiles and custom LUTs",tint,!saving) { HostHooks.vision.accept(context) }
+                    }
                     if (!split && term.isEmpty()) item("sample") {
                         Row(Modifier.fillMaxWidth().padding(bottom=8.dp).then(card),
                             verticalAlignment=Alignment.CenterVertically) {

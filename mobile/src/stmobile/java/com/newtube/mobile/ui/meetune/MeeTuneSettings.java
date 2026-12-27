@@ -1045,6 +1045,12 @@ final class MeeTuneSettings {
     }
 
     private void musicStyle(LinearLayout card) {
+        row(card, R.drawable.ic_meetune_appearance, "MeeVision",
+                "Video looks and LUTs shared with MeeTube and My OTT", null, true,
+                v -> com.newtube.mobile.ui.vision.Vision.open(mActivity));
+        row(card, R.drawable.ic_mobile_mic, "Hable",
+                "Voice, captions and navigation shimmer", null, true,
+                v -> com.newtube.mobile.ui.hable.HableSettings.open(mActivity));
         if (AetherMode.installed(mActivity))
             row(card, R.drawable.ic_meetune_appearance, "AETHER",
                     "Monochrome, glass, artwork and mixing", null, true, v -> mHost.open(AETHER));

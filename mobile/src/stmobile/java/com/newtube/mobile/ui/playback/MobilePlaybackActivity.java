@@ -1341,6 +1341,7 @@ public class MobilePlaybackActivity extends MobileActivity
         mTimeBar = findViewById(R.id.mobile_player_time_bar);
         mBottomRow = findViewById(R.id.mobile_player_bottom_row);
         mActionsRow = findViewById(R.id.mobile_player_actions);
+        if(mActionsRow instanceof LinearLayout) com.newtube.mobile.ui.vision.Vision.button((LinearLayout)mActionsRow);
         mActionsToggle = findViewById(R.id.mobile_player_actions_toggle);
         mSpeedPill = findViewById(R.id.mobile_player_speed_pill);
         mQualityPill = findViewById(R.id.mobile_player_quality_pill);
@@ -2835,12 +2836,14 @@ public class MobilePlaybackActivity extends MobileActivity
         mExoPlayerController.attachPreloader(mPlayerInitializer.getPreloadManagerBuilder(),
                 mPlayerInitializer.getPreloadTrackSelector());
         mPlayerView.setPlayer(mPlayer);
+        com.newtube.mobile.ui.vision.Vision.bindRaw(mPlayer, mVideoTexture);
 
         // Persistent surface: PlayerView owns no surface (surface_type="none"); hand the
         // session-long Surface to each new player instance. On the very first open the texture
         // may not exist yet - the SurfaceTextureListener attaches it on availability.
         if (mSessionSurface != null) {
             mPlayer.setVideoSurface(mSessionSurface);
+            com.newtube.mobile.ui.vision.Vision.bindRaw(mPlayer, mVideoTexture);
         }
         mHdrOutput = false; // a new player starts on the texture; its tracks switch it (#35)
         finishHdrSwap();
@@ -2944,6 +2947,7 @@ public class MobilePlaybackActivity extends MobileActivity
         }
 
         SleepTimer.detach(mPlayer);
+        com.newtube.mobile.ui.vision.Vision.end(mPlayer);
         stopProgressUpdates();
         mPlayer.removeListener(mUiPlayerListener);
 
@@ -5225,9 +5229,11 @@ public class MobilePlaybackActivity extends MobileActivity
             }
             @Override public void videoBack() {
                 if (mPlayer != null && mHdrOutput && mHdrSurface != null) {
-                    mPlayer.setVideoSurfaceView(mHdrSurface); // the texture is hidden over it
+                    mPlayer.setVideoSurfaceView(mHdrSurface);
+                    com.newtube.mobile.ui.vision.Vision.bind(mPlayer, mHdrSurface); // the texture is hidden over it
                 } else if (mPlayer != null && mSessionSurface != null) {
                     mPlayer.setVideoSurface(mSessionSurface);
+                    com.newtube.mobile.ui.vision.Vision.bindRaw(mPlayer, mVideoTexture);
                 }
             }
             @Override public long duration() {
@@ -8314,6 +8320,7 @@ public class MobilePlaybackActivity extends MobileActivity
                 com.newtube.mobile.ui.common.MobileSnackbar.show(this, getString(why));
             }
             mPlayer.setVideoSurfaceView(mHdrSurface);
+            com.newtube.mobile.ui.vision.Vision.bind(mPlayer, mHdrSurface);
         } else if (mPlayer != null && mSessionSurface != null) {
             // A morph (the swipe down) moves the box from its first pixel, and the texture holds an
             // old frame until the codec's next one: freeze the SurfaceView's frame over the box and
@@ -8325,10 +8332,12 @@ public class MobilePlaybackActivity extends MobileActivity
                     showHandoffStill(frame);
                 }
                 mPlayer.setVideoSurface(mSessionSurface);
+                com.newtube.mobile.ui.vision.Vision.bindRaw(mPlayer, mVideoTexture);
                 finishHdrSwap();
                 return;
             }
             mPlayer.setVideoSurface(mSessionSurface);
+            com.newtube.mobile.ui.vision.Vision.bindRaw(mPlayer, mVideoTexture);
         } else {
             finishHdrSwap(); // no player to draw a frame: just put the texture back
         }
@@ -8571,6 +8580,7 @@ public class MobilePlaybackActivity extends MobileActivity
                 mSessionSurface = new Surface(texture);
                 if (mPlayer != null && !mHdrOutput) {
                     mPlayer.setVideoSurface(mSessionSurface);
+                    com.newtube.mobile.ui.vision.Vision.bindRaw(mPlayer, mVideoTexture);
                 }
             } else if (texture != mSessionTexture) {
                 // The view re-created its texture (re-attach after mini / return from background):
@@ -8585,6 +8595,9 @@ public class MobilePlaybackActivity extends MobileActivity
 
         @Override
         public void onSurfaceTextureSizeChanged(SurfaceTexture texture, int width, int height) {
+            if (mPlayer != null && !mHdrOutput && texture == mSessionTexture) {
+                com.newtube.mobile.ui.vision.Vision.bindRaw(mPlayer, mVideoTexture);
+            }
         }
 
         @Override

@@ -13,6 +13,7 @@ import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.util.Log;
 import android.view.View;
+import android.view.MotionEvent;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
 
@@ -352,9 +353,54 @@ public final class JoiProbe extends Instrumentation {
         throw new AssertionError("Window did not regain focus");
     }
 
+    private void openHable(Activity owner) {
+        waitForFocus(owner);
+        if (locate("Hable · tap to type, hold for settings") != null || locate("Hable command") != null)
+            throw new AssertionError("Hable must be hidden before the gesture");
+        runOnMainSync(() -> {
+            MotionEvent.PointerProperties[] pp = new MotionEvent.PointerProperties[2];
+            MotionEvent.PointerCoords[] pc = new MotionEvent.PointerCoords[2];
+            View screen = owner.getWindow().getDecorView();
+            for(int i=0;i<2;i++) {
+                pp[i]=new MotionEvent.PointerProperties(); pp[i].id=i;pp[i].toolType=MotionEvent.TOOL_TYPE_FINGER;
+                pc[i]=new MotionEvent.PointerCoords(); pc[i].x=screen.getWidth()*(.4f+i*.2f);pc[i].y=screen.getHeight()*.39f;
+                pc[i].pressure=1;pc[i].size=.1f;
+            }
+            long first=SystemClock.uptimeMillis()-220;
+            int[] actions={0,261,262,1};
+            for(long start:new long[]{first,first+140})for(int i=0;i<4;i++) {
+                MotionEvent e=MotionEvent.obtain(start,start+i*22,actions[i],i==0||i==3?1:2,
+                    pp,pc,0,0,1,1,0,0,android.view.InputDevice.SOURCE_TOUCHSCREEN,0);
+                try{owner.getWindow().getCallback().dispatchTouchEvent(e);}finally{e.recycle();}
+            }
+        });
+        visible("Hable command",false);
+    }
+
+    private void vision() throws Exception {
+        Activity studio=startActivitySync(new Intent().setClassName(APP,PACKAGE+"vision.VisionStudio")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        awaitFrames(studio);
+        visible("MeeVision",false);
+        visible("Manual",true);
+        visible("Nature Ultra",true);
+        capture("vision-looks");
+        visible("Match",true);
+        visible("Choose target",false);
+        capture("vision-match");
+        visible("Library",true);
+        visible("Import a 3D .cube",false);
+        capture("vision-library");
+        visible("Adjust",true);
+        visible("Strength",false);
+        capture("vision-adjust");
+        // Leave the installation's saved look intact.
+        runOnMainSync(studio::finish);
+    }
+
     // Drive the signed app's own dialog and check the player, not the reply string.
     private void command(Activity owner, String text, boolean screenshot) throws Exception {
-        tap(owner, "Hable");
+        openHable(owner);
         visible("Hable command", false);
         if (screenshot) capture("hable-panel");
         Bundle value = new Bundle();
@@ -368,15 +414,17 @@ public final class JoiProbe extends Instrumentation {
 
     private void checkHableSettings(Activity host) throws Exception {
         waitForFocus(host);
-        tap(host,"Hable");
+        openHable(host);
         visible("Hable command",false);
-        sendOnce("Settings");
-        visible("Show the orb",false);
+        var lens=locate("Hable · tap to type, hold for settings");
+        if(lens==null || !lens.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK))
+            throw new AssertionError("Cannot open Hable settings");
+        visible("Appearance",false);
         visible("Aurora",false);
         capture("hable-settings");
         sendOnce("Done");
         waitForFocus(host);
-        visible("Hable",false);
+        if(locate("Hable command")!=null)throw new AssertionError("Idle panel");
     }
 
     private void assertPlayer(Activity player, boolean expected) throws Exception {
@@ -409,6 +457,12 @@ public final class JoiProbe extends Instrumentation {
                 throw new AssertionError("Emulator only");
             Context c = getTargetContext();
             Log.i(TAG, "Starting " + stage);
+            if(stage.equals("vision")){
+                vision();
+                result.putString("outcome","PASS vision, manual looks, match, library and adjustments");
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
             // Keep the post-resume stress path. The alternate order exercises
             // the same settings round trip on the album before audio starts.
             boolean early = stage.equals("hable-album");
@@ -423,7 +477,7 @@ public final class JoiProbe extends Instrumentation {
             if (hable) {
                 awaitFrames(music);
                 visible("Joi editor",false);
-                visible("Hable",false);
+                if(locate("Hable command")!=null)throw new AssertionError("Idle panel");
                 SystemClock.sleep(5000);
                 capture("hable-dock");
                 command(music,"Open Joi editor",true);
@@ -431,7 +485,7 @@ public final class JoiProbe extends Instrumentation {
                 capture("hable-editor");
                 sendOnce("Cancel");
                 waitForFocus(music);
-                visible("Hable",false);
+                if(locate("Hable command")!=null)throw new AssertionError("Idle panel");
                 visible("Joi editor",false);
                 if (early) checkHableSettings(music);
             }

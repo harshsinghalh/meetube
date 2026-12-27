@@ -107,6 +107,7 @@ public final class HomePreviewPlayer {
 
             @Override
             public void onSurfaceTextureSizeChanged(@NonNull SurfaceTexture texture, int width, int height) {
+                if (mPlayer != null && texture == mTexture) com.newtube.mobile.ui.vision.Vision.bindRaw(mPlayer, mView);
             }
 
             @Override
@@ -143,6 +144,7 @@ public final class HomePreviewPlayer {
         mSurface = new Surface(texture);
         if (mPlayer != null) {
             mPlayer.setVideoSurface(mSurface);
+            com.newtube.mobile.ui.vision.Vision.bindRaw(mPlayer,mView);
         }
     }
 
@@ -335,6 +337,7 @@ public final class HomePreviewPlayer {
             }
             if (mSurface != null) {
                 mPlayer.setVideoSurface(mSurface);
+                com.newtube.mobile.ui.vision.Vision.bindRaw(mPlayer, mView);
             }
             mPlayer.addListener(new Player.Listener() {
                 @Override

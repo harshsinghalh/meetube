@@ -17,6 +17,9 @@ def guard(base):
     # before replacing animation, artwork or touch-handling integration code.
     screen = 'mobile/src/stmobile/java/com/newtube/mobile/ui/'
     for directory in ('cinema/', '.github/workflows/', screen+'hable/', screen+'playback/MiniPlayerBridge.java',
+                      screen+'vision/', screen+'common/Prism.java',
+                      'mobile/src/stmobile/java/com/newtube/mobile/player/HomePreviewPlayer.java',
+                      'mobile/src/stmobile/java/com/newtube/mobile/player/ShortsPeekPlayer.java',
                       'meetube-windows/src/components/layout/Hable.tsx', 'meetube-windows/src/components/layout/hable.css',
                       screen+'meetune/Joi*.java', screen+'meetune/Aether*.java', screen+'meetune/MeeTuneActivity.java', screen+'meetune/MeeTuneMiniPill.java',
                       screen+'meetune/MeeTune.java', screen+'meetune/MeeTuneSettings.java',
@@ -85,7 +88,7 @@ contains('cinema/ott/host/com/newtube/mobile/ott/EmbeddedOtt.java', 'runtime.sta
 contains('cinema/ott/prepare.py', '21057f853bbbb8066ae6097751d5c221523ddc63', 'My OTT updates with MeeTube Lighting.')
 embedded = xml.parse('cinema/ott/app/src/main/AndroidManifest.xml').find('application')
 require(not embedded.attrib, 'Embedded app must not override host Application or theme')
-expected = {'com.euthopiar.StudioActivity', 'com.euthopiar.MainActivity', 'com.euthopiar.download.EuthopiarDownloadService',
+expected = {'com.euthopiar.HableCueSettings','com.euthopiar.StudioActivity', 'com.euthopiar.MainActivity', 'com.euthopiar.download.EuthopiarDownloadService',
             'com.euthopiar.download.EuthopiarDownloadJobService'}
 provider = embedded.findall('provider')
 require(len(provider)==1 and provider[0].get(android+'name')=='com.newtube.mobile.ott.OttStyleProvider'
@@ -126,3 +129,16 @@ contains('cinema/ott/host/com/newtube/mobile/ott/EmbeddedOtt.java', 'HableOtt::c
 require(activities['com.newtube.mobile.ui.hable.HableSettings'].get(android+'exported')=='false',
         'Hable settings must stay private')
 print('Hable command, player and privacy integration checked.')
+require(activities['com.newtube.mobile.ui.vision.VisionStudio'].get(android+'exported')=='false','MeeVision must stay private')
+contains(ui/'ui/hable/Hable.java','TwoFingerTap','Prism.touch')
+contains(ui/'ui/vision/Vision.java','PixelCopy.request','setVideoEffects','drmInitData','COLOR_SPACE_BT2020')
+contains(ui/'ui/playback/MobilePlaybackActivity.java','Vision.bind','Vision.end')
+contains('cinema/ott/host/com/newtube/mobile/ott/EmbeddedOtt.java','Vision.bind(view)','Vision::toggle')
+contains(ui/'player/HomePreviewPlayer.java','Vision.bindRaw')
+contains(ui/'player/ShortsPeekPlayer.java','Vision.bind')
+contains(ui/'ui/meetune/MeeTuneSettings.java','Vision.open','HableSettings.open')
+for name in ('ui/meetune/JoiArtwork','ui/meetune/JoiStripLoop','ui/playback/MeeTunePlayerSkin'):
+    contains(ui/(name+'.java'),'Vision.bind')
+for name in ('ui/meetune/MeeTuneActivity','ui/meetune/JoiDock','ui/browse/MobileBrowseActivity'):
+    contains(ui/(name+'.java'),'Prism.attach')
+print('MeeVision media boundaries and private editor checked.')

@@ -298,6 +298,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         menu.add(Menu.NONE, LIBRARY, 2, R.string.meetune_library).setIcon(R.drawable.ic_meetune_library);
         menu.add(Menu.NONE, SEARCH, 3, R.string.meetune_search).setIcon(R.drawable.ic_mobile_search);
         // MeeTube's own bar: its lens, glow, drag and tab-name setting (Settings > Tabs, MeeTube's).
+        com.newtube.mobile.ui.common.Prism.attach(findViewById(R.id.meetune_nav_glass));
         mNavBar = new GlassNavBar(this, findViewById(R.id.meetune_nav_glass), mNav,
                 findViewById(R.id.meetune_nav_lens), new GlassNavBar.Listener() {
                     @Override

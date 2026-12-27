@@ -98,6 +98,7 @@ final class JoiStripLoop implements DefaultLifecycleObserver {
             texture.setAlpha(0);
             texture.setVisibility(View.VISIBLE);
             texture.setPlayer(next);
+            com.newtube.mobile.ui.vision.Vision.bind(texture);
             next.setMediaItem(MediaItem.fromUri(Uri.parse(source)));
             next.prepare();
             next.play();

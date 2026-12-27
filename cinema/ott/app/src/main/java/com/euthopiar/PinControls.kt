@@ -1,5 +1,6 @@
 package com.euthopiar
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -104,5 +105,19 @@ internal fun CaptionShortcut(
             hasDot = state.selectedSubtitle.id != "off",
             onClick = onOpen
         )
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+internal fun MeeVisionButton() {
+    val host = LocalContext.current
+    Box(Modifier.heightIn(min=44.dp).clip(CircleShape)
+        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0x5c787e94),Color(0x4d10101e))))
+        .border(1.dp, Color.White.copy(alpha=.32f), CircleShape)
+        .combinedClickable(onClickLabel="Adaptive Colour Grade",onLongClickLabel="Open MeeVision",
+            onLongClick={HostHooks.vision.accept(host)}, onClick={HostHooks.adaptive.accept(host)})
+        .padding(horizontal=14.dp), contentAlignment=Alignment.Center) {
+        Text("Adaptive Colour Grade", color=Color.White, fontSize=13.sp, maxLines=1)
     }
 }

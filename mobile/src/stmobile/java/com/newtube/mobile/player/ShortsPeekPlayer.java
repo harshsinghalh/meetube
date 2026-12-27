@@ -129,6 +129,7 @@ public final class ShortsPeekPlayer {
                     .build();
             mPlayer.setPlayWhenReady(false); // paused: ready means the first frame is on the texture
             mPlayer.setVideoTextureView(mView);
+            com.newtube.mobile.ui.vision.Vision.bind(mPlayer,mView);
             mPlayer.addListener(new Player.Listener() {
                 @Override
                 public void onRenderedFirstFrame() {

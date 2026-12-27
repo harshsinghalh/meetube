@@ -39,7 +39,13 @@ public final class EmbeddedOtt implements View.OnAttachStateChangeListener, Play
     public static void start(Application app) {
         com.newtube.mobile.ui.hable.Hable.ott = com.euthopiar.HableOtt::command;
         com.newtube.mobile.ui.hable.Hable.install(app);
+        HostHooks.grade = com.newtube.mobile.ui.vision.Vision::bind;
+        HostHooks.vision = com.newtube.mobile.ui.vision.Vision::open;
+        HostHooks.adaptive = com.newtube.mobile.ui.vision.Vision::toggle;
+        HostHooks.prism = com.newtube.mobile.ui.common.Prism::new;
+        HostHooks.pulse = com.newtube.mobile.ui.common.Prism::pulseAll;
         HostHooks.video = view -> {
+            com.newtube.mobile.ui.vision.Vision.bind(view);
             int id = com.liskovsoft.smartyoutubetv2.tv.R.id.ott_effect_owner;
             EmbeddedOtt owner = (EmbeddedOtt)view.getTag(id);
             if (owner == null) view.setTag(id, new EmbeddedOtt(view));

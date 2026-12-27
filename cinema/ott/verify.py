@@ -28,7 +28,7 @@ def verify_manifest():
             and providers[0].get(ns+"authorities") == data.getroot().get("package")+".myott.styles",
             "Review the private My OTT provider")
     embedded = {n.get(ns+"name"): n for n in app if n.get(ns+"name", "").startswith("com.euthopiar.")}
-    require(set(embedded) == {"com.euthopiar.StudioActivity", "com.euthopiar.MainActivity", "com.euthopiar.download.EuthopiarDownloadService",
+    require(set(embedded) == {"com.euthopiar.HableCueSettings","com.euthopiar.StudioActivity", "com.euthopiar.MainActivity", "com.euthopiar.download.EuthopiarDownloadService",
                               "com.euthopiar.download.EuthopiarDownloadJobService"}, "Review new components")
     for node in embedded.values():
         require(node.get(ns+"process") == ":myott" and node.get(ns+"exported") == "false", "Unsafe component")
@@ -69,6 +69,9 @@ def verify_apk(path, expected_abi=None):
                 require(names.count(name) == 1, "Missing or duplicated " + name)
         seen = set()
         expected = {"com/newtube/mobile/ui/hable/Hable", "com/newtube/mobile/ui/hable/HableOrb",
+                    "com/euthopiar/HableCaptions", "com/euthopiar/HableCueSettings",
+                    "com/newtube/mobile/ui/vision/Vision", "com/newtube/mobile/ui/vision/VisionStudio",
+                    "com/newtube/mobile/ui/vision/VisionEffect", "androidx/media3/transformer/Transformer",
                     "com/newtube/mobile/ui/hable/HablePanel", "com/newtube/mobile/ui/hable/HableSettings",
                     "com/newtube/mobile/ui/hable/WakeRecorder", "com/euthopiar/HableOtt",
                     "com/euthopiar/StudioKt", "com/euthopiar/StudioCatalog", "com/newtube/mobile/ott/OttStyleProvider",

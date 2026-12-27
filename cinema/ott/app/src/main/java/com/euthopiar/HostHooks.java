@@ -23,7 +23,12 @@ public final class HostHooks {
     }
     public static java.util.function.BiFunction<Context,android.os.Bundle,Boolean> save = (context,changes) -> true;
     public static Consumer<Activity> search = activity -> {};
+    public static java.util.function.Function<Context,View> prism = View::new;
+    public static Runnable pulse = () -> {};
     public static Consumer<PlayerView> video = view -> {};
+    public static BiConsumer<androidx.media3.exoplayer.ExoPlayer,View> grade = (p,v) -> {};
+    public static Consumer<Context> vision = c -> {};
+    public static Consumer<Context> adaptive = c -> {};
     public static BiConsumer<Activity, Intent> styles = (activity, intent) -> {};
     public static Consumer<Context> refresh = context -> {};
     public static Supplier<Timeline> timeline = () -> null;

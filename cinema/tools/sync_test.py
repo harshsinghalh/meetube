@@ -38,7 +38,9 @@ def check(mode):
                 'mobile/build.gradle','mobile/src/stmobile/AndroidManifest.xml','cinema/src/main/res/values/cinema.xml',
                 *['mobile/src/stmobile/java/com/newtube/mobile/'+p+'.java' for p in [
                     'ui/playback/MobilePlaybackActivity','ui/playback/MeeTunePlayerSkin',
-                    'ui/hable/HablePanel', 'ui/meetune/MeeTuneActivity', 'ui/meetune/JoiDock','ui/meetune/JoiPortrait','ui/browse/GreetingOverlay','ui/common/Haptics','ui/settings/SettingsPages','update/AppUpdates']]]:
+                    'ui/hable/HablePanel','ui/hable/Hable','ui/vision/Vision',
+                    'player/HomePreviewPlayer','player/ShortsPeekPlayer','ui/browse/MobileBrowseActivity',
+                    'ui/meetune/JoiArtwork','ui/meetune/JoiStripLoop', 'ui/meetune/MeeTuneActivity', 'ui/meetune/JoiDock','ui/meetune/JoiPortrait','ui/browse/GreetingOverlay','ui/common/Haptics','ui/settings/SettingsPages','update/AppUpdates']]]:
             (fork/name).parent.mkdir(parents=True,exist_ok=True)
             shutil.copy2(root/name, fork/name)
         directory = 'cinema/src/main/java/com/newtube/mobile/ott'
@@ -60,6 +62,11 @@ def check(mode):
                 path.write_text('<unexpected/>')
             if mode == 'ott':
                 path = upstream/'cinema/src/main/java/com/newtube/mobile/ott/Unreviewed.java'
+                path.parent.mkdir(parents=True)
+                path.write_text('unexpected')
+            if mode in ('vision','prism'):
+                name = 'vision/Renderer' if mode=='vision' else 'common/Prism'
+                path = upstream/('mobile/src/stmobile/java/com/newtube/mobile/ui/'+name+'.java')
                 path.parent.mkdir(parents=True)
                 path.write_text('unexpected')
             if mode == 'hable':
@@ -86,5 +93,5 @@ def check(mode):
             assert git(fork,'rev-parse','HEAD^2') == git(upstream,'rev-parse','HEAD')
         print('sync:',mode,'passed')
 (root/'cinema/build').mkdir(exist_ok=True)
-for case in ('unchanged','merge','conflict','protected','ott','embedded','joi','aether','hable'):
+for case in ('unchanged','merge','conflict','protected','ott','embedded','joi','aether','hable','vision','prism'):
     check(case)

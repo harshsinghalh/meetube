@@ -120,6 +120,9 @@
         android:theme="@style/Theme.NewTube"
         android:icon="@drawable/ic_meetube_mark_default"
         tools:replace="android:name,android:theme,android:icon">
+        <activity android:name="com.newtube.mobile.ui.vision.VisionStudio"
+            android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar"
+            android:configChanges="screenSize|smallestScreenSize|orientation|keyboardHidden" />
         <activity android:name="com.newtube.mobile.ui.hable.HableSettings"
             android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar" />
 

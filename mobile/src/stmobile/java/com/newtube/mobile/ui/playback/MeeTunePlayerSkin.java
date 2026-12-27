@@ -994,6 +994,7 @@ public final class MeeTunePlayerSkin {
         mArt.invalidateOutline();
         mCanvasVideo.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
         mCanvasVideo.setPlayer(player);
+            com.newtube.mobile.ui.vision.Vision.bind(mCanvasVideo);
         fitVideo(player);
         player.addListener(new androidx.media3.common.Player.Listener() {
             @Override
@@ -1078,6 +1079,7 @@ public final class MeeTunePlayerSkin {
         if (player == null) return;
         mCanvasVideo.setPlayer(null);
         mCanvasVideo.setPlayer(player);
+            com.newtube.mobile.ui.vision.Vision.bind(mCanvasVideo);
         fitVideo(player);
     }
 
