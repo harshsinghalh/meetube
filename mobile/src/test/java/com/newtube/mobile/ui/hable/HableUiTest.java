@@ -27,15 +27,38 @@ public class HableUiTest {
         }
     }
     private static void render(View root,int width,String name) throws Exception {
-        root.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(620,View.MeasureSpec.AT_MOST));
-        root.layout(0,0,width,root.getMeasuredHeight());
+        int height=width>600?380:760;
+        for(int pass=0;pass<2;pass++){
+            root.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));
+            root.layout(0,0,width,height);
+        }
         Bitmap b=Bitmap.createBitmap(width*3,root.getHeight()*3,Bitmap.Config.ARGB_8888);
         Canvas c=new Canvas(b);
         c.drawColor(0xff0a0c15);c.scale(3,3);
         root.draw(c);
         save(b,name);
         b.recycle();
+    }
+
+    @Test public void activePanelUsesSensorAndLandscapePlacement() throws Exception {
+        try(var controller=Robolectric.buildActivity(Activity.class).setup()){
+            Profile p=new Profile();
+            p.motion=false;
+            HablePanel panel=new HablePanel(controller.get(),p);
+            panel.show();
+            View root=panel.findViewById(android.R.id.content);
+            HableOrb lens=ReflectionHelpers.getField(panel,"orb");
+            LinearLayout field=ReflectionHelpers.getField(panel,"field");
+            for(int width:new int[]{380,816}){
+                render(root,width,"hable-"+(width==380?"portrait":"landscape"));
+                assertEquals(width*.5,lens.getX()+lens.getWidth()*.5,.51);
+                assertEquals(width==380?760*.83:380*.80,lens.getY()+lens.getHeight()*.5,.51);
+                assertTrue(field.getY()+field.getHeight()<=lens.getY());
+                assertEquals(HableOrb.State.THINKING,ReflectionHelpers.getField(lens,"mode"));
+            }
+            panel.dismiss();
+        }
     }
 
     @Test public void confirmationAndDismissalNeverApplyUnapprovedChanges() throws Exception {

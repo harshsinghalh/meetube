@@ -8,11 +8,13 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.ConscryptMode;
 import static org.junit.Assert.*;
 import static android.view.MotionEvent.*;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=34, application=Application.class)
+@ConscryptMode(ConscryptMode.Mode.OFF)
 public class HableGestureTest {
     private final TwoFingerTap gesture=new TwoFingerTap(16);
     private boolean send(int time,int action,int count,float x){

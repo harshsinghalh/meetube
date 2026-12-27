@@ -1,0 +1,6 @@
+Cinema connections and update channel checked.
+My OTT, MeeTune and Lighting connections checked.
+Embedded source, process boundaries and playback wiring checked.
+AETHER, Joi and shared update protections checked.
+Hable command, player and privacy integration checked.
+MeeVision media boundaries and private editor checked.

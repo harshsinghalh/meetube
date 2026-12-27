@@ -1,0 +1,11 @@
+Host software renderer. Times include Java LUT creation and packing only.
+17 atlas 85x68 single cold compile + pack 155.8 ms
+33 atlas 198x198 single cold compile + pack 429.8 ms
+65 atlas 585x520 single cold compile + pack 1363.7 ms
+llvmpipe (LLVM 19.1.7, 256 bits)
+OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1
+17³, 32768 pixels · maximum channel error 2 / 255 · mean 0.2320 / 255
+33³, 32768 pixels · maximum channel error 2 / 255 · mean 0.2150 / 255
+65³, 32768 pixels · maximum channel error 2 / 255 · mean 0.2197 / 255
+Original and split comparison checks passed
+1,200 bypass/full/split frame switches passed. Detail branch and bypass checked.
