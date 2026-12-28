@@ -1,5 +1,6 @@
 package com.newtube.mobile.ui.hable;
 
+import com.newtube.mobile.ui.common.LensSurface;
 import android.content.Context;
 import android.graphics.Typeface;
 import android.graphics.drawable.*;
@@ -33,8 +34,7 @@ class HableViews {
         v.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         v.setGravity(Gravity.CENTER);
         v.setMinHeight(dp(48));v.setMinWidth(dp(48));v.setPadding(dp(12),dp(6),dp(12),dp(6));
-        v.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x44a5caff),
-                glass(24,0x26ffffff,0x116476bd),null));
+        LensSurface.control(v,24,false);
         v.setOnClickListener(x->click.run());
         v.setFocusable(true);
         v.setAccessibilityDelegate(new View.AccessibilityDelegate(){

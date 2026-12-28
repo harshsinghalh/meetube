@@ -43,6 +43,13 @@ public class PrismTest {
             long start=ReflectionHelpers.getField(light,"start");
             assertTrue(start>=0);
             ReflectionHelpers.setField(light,"start",SystemClock.uptimeMillis()-150L);
+            // Finger movement must not reset the attack on every frame.
+            for(int i=0;i<240;i++){
+                MotionEvent move=MotionEvent.obtain(20,20+i*8,MotionEvent.ACTION_MOVE,
+                    pos[0]+40+i,pos[1]+22,0);
+                Prism.touch(move);
+                move.recycle();
+            }
             light.draw(c);
             assertNotEquals(0,b.getPixel(540,2));
             assertEquals(0,b.getPixel(540,105));
@@ -52,7 +59,7 @@ public class PrismTest {
                 assertTrue(b.compress(Bitmap.CompressFormat.PNG,100,out));
             }
             b.eraseColor(Color.TRANSPARENT);
-            ReflectionHelpers.setField(light,"start",SystemClock.uptimeMillis()-1800L);
+            ReflectionHelpers.setField(light,"last",SystemClock.uptimeMillis()-1800L);
             light.draw(c);
             assertEquals(0,b.getPixel(540,2));b.recycle();
             glass.getOverlay().remove(light);

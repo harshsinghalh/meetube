@@ -54,6 +54,9 @@ public class HableUiTest {
                 render(root,width,"hable-"+(width==380?"portrait":"landscape"));
                 assertEquals(width*.5,lens.getX()+lens.getWidth()*.5,.51);
                 assertEquals(width==380?760*.83:380*.80,lens.getY()+lens.getHeight()*.5,.51);
+                assertTrue(field.getX()>=14);
+                assertTrue(field.getWidth()<=358);
+                assertEquals(width/2f,field.getX()+field.getWidth()*.5f,.6f);
                 assertTrue(field.getY()+field.getHeight()<=lens.getY());
                 assertEquals(HableOrb.State.THINKING,ReflectionHelpers.getField(lens,"mode"));
             }
@@ -85,6 +88,10 @@ public class HableUiTest {
             input.setText("turn on lighting");
             send.performClick();
             ReflectionHelpers.setField(dialog,"expires",-1L);
+            send.performClick();
+            assertTrue(status.getText().toString().contains("expired"));
+            assertFalse(Cinema.prefs(a).getBoolean("edges",false));
+            ReflectionHelpers.setField(dialog,"target","other player");
             send.performClick();
             assertTrue(status.getText().toString().contains("changed"));
             assertFalse(Cinema.prefs(a).getBoolean("edges",false));

@@ -537,6 +537,73 @@ public final class JoiProbe extends Instrumentation {
     }
 
 
+    // Compare the same installed UI and frame workload on both builds.
+    // Never assumes an advertised display rate is the delivered frame rate.
+    private void glass(Bundle result) throws Exception {
+        Activity studio=startActivitySync(new Intent().setClassName(APP,PACKAGE+"vision.VisionStudio")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        awaitFrames(studio);
+        waitForFocus(studio);
+        tap(studio,"Manual");
+        tap(studio,"Nature Ultra");
+        SystemClock.sleep(1800);
+        android.view.Window window=studio.getWindow();
+        float hz=window.getWindowManager().getDefaultDisplay().getRefreshRate();
+        android.os.HandlerThread thread=new android.os.HandlerThread("GlassMeasurements");
+        thread.start();
+        android.os.Handler handler=new android.os.Handler(thread.getLooper());
+        StringBuilder frames=new StringBuilder();
+        java.util.concurrent.atomic.AtomicInteger phase=new java.util.concurrent.atomic.AtomicInteger(0);
+        android.view.Window.OnFrameMetricsAvailableListener listener=(w,m,lost)->{
+            long duration=m.getMetric(android.view.FrameMetrics.TOTAL_DURATION);
+            long stamp=m.getMetric(android.view.FrameMetrics.INTENDED_VSYNC_TIMESTAMP);
+            frames.append(phase.get()).append(',').append(stamp).append(',')
+                .append(duration).append(',').append(lost).append('|');
+        };
+        runOnMainSync(()->window.addOnFrameMetricsAvailableListener(listener,handler));
+        try {
+            String[] targets={"Match","Library","Adjust","Looks","Manual","Analog Film","Nature Ultra"};
+            for(int cycle=0;cycle<4;cycle++){
+                for(String t:targets) {
+                    tap(studio,t);
+                    SystemClock.sleep(135);
+                }
+            }
+            SystemClock.sleep(1800);
+            phase.set(1);
+            java.util.concurrent.CountDownLatch end=new java.util.concurrent.CountDownLatch(1);
+            runOnMainSync(()->{
+                View v=find(window.getDecorView(),"Original on left, grade on right. Drag to compare. Double tap for zoom.");
+                if(v==null||v.getWidth()==0) return;
+                android.view.Choreographer.getInstance().postFrameCallback(new android.view.Choreographer.FrameCallback(){
+                    int step;
+                    final long start=SystemClock.uptimeMillis();
+                    public void doFrame(long ns) {
+                        int action=step==0?MotionEvent.ACTION_DOWN:step==120?MotionEvent.ACTION_UP:MotionEvent.ACTION_MOVE;
+                        float x=(.1f+.8f*Math.abs(step%40-20)/20f)*v.getWidth();
+                        MotionEvent event=MotionEvent.obtain(start,SystemClock.uptimeMillis(),action,x,v.getHeight()/2f,0);
+                        v.dispatchTouchEvent(event);
+                        event.recycle();
+                        if(++step<=120) android.view.Choreographer.getInstance().postFrameCallback(this);
+                        else end.countDown();
+                    }
+                });
+            });
+            if(!end.await(240,java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("Comparison drag timed out");
+            SystemClock.sleep(1600);
+        } finally {
+            runOnMainSync(()->window.removeOnFrameMetricsAvailableListener(listener));
+            thread.quitSafely();
+            thread.join();
+            runOnMainSync(studio::finish);
+        }
+        result.putString("hz",String.valueOf(hz));
+        result.putString("frames",frames.toString());
+        if(frames.indexOf("1,")<0||!frames.toString().contains("|1,"))throw new AssertionError("Missing render metrics");
+        result.putString("outcome","PASS 28 control clicks and 121 drag events (timings reported separately)");
+    }
+
+
     private void vision() throws Exception {
         Activity studio=startActivitySync(new Intent().setClassName(APP,PACKAGE+"vision.VisionStudio")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -620,6 +687,11 @@ public final class JoiProbe extends Instrumentation {
                 throw new AssertionError("Emulator only");
             Context c = getTargetContext();
             Log.i(TAG, "Starting " + stage);
+            if(stage.equals("glass")){
+                glass(result);
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
             if(stage.equals("vision-lut")){
                 customLut();
                 result.putString("outcome","PASS custom LUT import, re-open, PNG export, pixel check and reset");

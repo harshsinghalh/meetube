@@ -87,12 +87,22 @@ public class MeeVisionStorageTest {
             VisionStudio activity=controller.get();
             View root=activity.findViewById(android.R.id.content);
             await(()->locate(root,"Manual")!=null);
+            Object original=ReflectionHelpers.getField(activity,"preview");
+            View firstTile=locate(root,"Nature Ultra");
             assertTrue(locate(root,"Manual").performClick());
+            for(int i=0;i<240;i++){
+                View tile=locate(root,i%2==0?"Nature Ultra":"Analog Film");
+                assertTrue(tile.performClick());
+                assertTrue(tile.isSelected());
+                assertSame(firstTile,locate(root,"Nature Ultra"));
+                assertSame(original,ReflectionHelpers.getField(activity,"preview"));
+            }
             assertTrue(locate(root,"Nature Ultra").performClick());
             await(()->ReflectionHelpers.getField(ReflectionHelpers.getField(activity,"preview"),"after")!=null);
             for(String tab:new String[]{"Looks","Match","Adjust","Library","Export"}){
                 assertTrue(locate(root,tab).performClick());
                 Object preview=ReflectionHelpers.getField(activity,"preview");
+                assertSame(original,preview);
                 assertNotNull(ReflectionHelpers.getField(preview,"before"));
                 assertNotNull(ReflectionHelpers.getField(preview,"after"));
                 capture(root,"vision-"+tab);

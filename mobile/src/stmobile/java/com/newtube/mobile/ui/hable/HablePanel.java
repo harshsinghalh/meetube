@@ -1,5 +1,6 @@
 package com.newtube.mobile.ui.hable;
 
+import com.newtube.mobile.ui.common.LensSurface;
 import android.Manifest;
 import android.app.*;
 import android.content.*;
@@ -24,6 +25,7 @@ final class HablePanel extends androidx.activity.ComponentDialog {
     private final EditText input;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final HableViews ui;
+    private boolean captionsAttached;
     private SpeechRecognizer recognition;
     private TextToSpeech speech;
     private int turn;
@@ -56,18 +58,24 @@ final class HablePanel extends androidx.activity.ComponentDialog {
         status.setMaxLines(2);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         status.setPadding(ui.dp(14),ui.dp(6),ui.dp(14),ui.dp(6));
-        status.setBackground(ui.glass(21,0xe5242840,0xeb111426));
+        status.setBackground(LensSurface.panel(status,21));
         status.setVisibility(View.GONE);
         status.setMaxWidth(ui.dp(330));
         stage.addView(status,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
-        field=ui.box(false);
+        field=new LinearLayout(a){
+            @Override protected void onMeasure(int widthSpec,int heightSpec){
+                int width=Math.min(ui.dp(358),MeasureSpec.getSize(widthSpec));
+                super.onMeasure(MeasureSpec.makeMeasureSpec(width,MeasureSpec.EXACTLY),heightSpec);
+            }
+        };
+        field.setGravity(Gravity.CENTER_VERTICAL);
         field.setPadding(ui.dp(4),ui.dp(4),ui.dp(4),ui.dp(4));
-        field.setBackground(ui.glass(28,0xec23263c,0xf20c0f1c));
+        field.setBackground(LensSurface.panel(field,29));
         field.setElevation(ui.dp(5));
         input=new EditText(getContext());
         input.setHint("Ask Hable");input.setContentDescription("Hable command");
         input.setSingleLine();input.setTextSize(16);input.setTextColor(0xfff4f7ff);input.setHintTextColor(0xffaeb4cc);
-        input.setBackground(ui.glass(23,0x45000000,0x30000000));
+        input.setBackground(null);
         input.setPadding(ui.dp(14),0,ui.dp(8),0);input.setMinHeight(ui.dp(48));
         input.setSaveEnabled(false);
         input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(160)});
@@ -81,10 +89,12 @@ final class HablePanel extends androidx.activity.ComponentDialog {
         });
         ui.weight(field,input,0);
         send=ui.button("Go",this::submit);
-        send.setTextColor(0xff121629);send.setBackground(ui.glass(24,0xffb1e9ff,0xffbbb1ff));
+        send.setSelected(true);
         LinearLayout.LayoutParams go=new LinearLayout.LayoutParams(-2,-2);go.setMarginStart(ui.dp(6));
         field.addView(send,go);
-        stage.addView(field,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
+        FrameLayout.LayoutParams bounds=new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        bounds.leftMargin=bounds.rightMargin=ui.dp(14);
+        stage.addView(field,bounds);
         mic=new TextView(a);
         orb.setOnClickListener(v->{
             cancelTurn();typing(true);
@@ -96,10 +106,6 @@ final class HablePanel extends androidx.activity.ComponentDialog {
         status.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->place());
         field.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->place());
         setContentView(stage);
-        try{
-            Class.forName("com.euthopiar.HableCaptions").getMethod("attach",Activity.class,FrameLayout.class,TextView.class,View.class,boolean.class)
-                .invoke(null,host,stage,transcript,orb,p.motion);
-        }catch(ReflectiveOperationException|LinkageError absent){ /* Non-embedded Cinema. */ }
         typing(!p.voice);
         input.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int i,int old,int n){}
@@ -116,6 +122,17 @@ final class HablePanel extends androidx.activity.ComponentDialog {
         begin();
     }
 
+    // Opening the text field should not initialize a second UI toolkit. The
+    // caption bridge reads the current transcript and listens for later partials.
+    private void caption(String words){
+        transcript.setText(words);
+        if(captionsAttached||words.isEmpty())return;
+        captionsAttached=true;
+        try{
+            Class.forName("com.euthopiar.HableCaptions").getMethod("attach",Activity.class,FrameLayout.class,TextView.class,View.class,boolean.class)
+                .invoke(null,host,stage,transcript,orb,p.motion);
+        }catch(ReflectiveOperationException|LinkageError absent){ /* Non-embedded Cinema. */ }
+    }
     @Override public void show(){
         super.show();
         Window w=getWindow();
@@ -135,8 +152,6 @@ final class HablePanel extends androidx.activity.ComponentDialog {
         int size=orb.getLayoutParams().width;
         int y=center(width,height,size,p.vertical)-size/2;
         orb.setTranslationY(y);
-        int row=Math.min(ui.dp(358),Math.max(1,width-ui.dp(28)));
-        if(field.getLayoutParams().width!=row){field.getLayoutParams().width=row;field.requestLayout();}
         int above=y-ui.dp(6);
         if(field.getVisibility()==View.VISIBLE){
             above-=Math.max(field.getHeight(),ui.dp(56));field.setTranslationY(Math.max(0,above));
@@ -180,7 +195,10 @@ final class HablePanel extends androidx.activity.ComponentDialog {
         if(cmd.kind==Command.Kind.STOP){mute();return;}
         if(cmd.kind==Command.Kind.HELP){settings();return;}
         if(cmd.kind==Command.Kind.UNKNOWN){failure("Try “pause”, “back ten seconds” or “settings”.");return;}
-        if(SystemClock.elapsedRealtime()>=expires || !Objects.equals(target,Hable.session(host))){
+        if(SystemClock.elapsedRealtime()>=expires){
+            failure("Command expired. Tap the orb to try again.");return;
+        }
+        if(!Objects.equals(target,Hable.session(host))){
             failure("The player changed. Ask again.");return;
         }
         switch(cmd.kind){
@@ -206,7 +224,7 @@ final class HablePanel extends androidx.activity.ComponentDialog {
         if(!isShowing())return;
         String said=input.getText().toString();
         input.setText("");typing(false);
-        transcript.setText(said);status.setText(reply);orb.announceForAccessibility(reply);
+        caption(said);status.setText(reply);orb.announceForAccessibility(reply);
         begin();
         boolean unavailable=reply.contains("unavailable") || reply.contains("Unavailable") ||
                 reply.contains("changed") || reply.startsWith("No ") || reply.startsWith("Couldn");
@@ -264,7 +282,7 @@ final class HablePanel extends androidx.activity.ComponentDialog {
                 @Override public void onEndOfSpeech(){if(active()){status.setText("Processing…");orb.state(HableOrb.State.THINKING);}}
                 @Override public void onError(int e){if(active()){failure("No clear command. Speak again or type.");if(auto)main.postDelayed(close,2500);}}
                 @Override public void onEvent(int e,Bundle b){}
-                @Override public void onPartialResults(Bundle b){if(active() && !words(b).isEmpty())transcript.setText(words(b));}
+                @Override public void onPartialResults(Bundle b){if(active() && !words(b).isEmpty())caption(words(b));}
                 @Override public void onResults(Bundle b){
                     if(!active())return;
                     String text=words(b);cancelTurn();

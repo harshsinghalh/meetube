@@ -3,7 +3,10 @@ package com.euthopiar
 import android.content.Context
 import android.os.Bundle
 import androidx.compose.foundation.*
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -121,7 +124,7 @@ internal fun StudioHost(fx: Effects, content: @Composable () -> Unit) {
 private val LocalStudioGlass = staticCompositionLocalOf { true }
 private val LocalStudioMotion = staticCompositionLocalOf { true }
 private val studioRim = Brush.linearGradient(listOf(
-    Color.White.copy(.40f),Color.White.copy(.08f),Color.White.copy(.04f),Color.White.copy(.22f)
+    Color.White.copy(.48f),Color.White.copy(.10f),Color.White.copy(.045f),Color.White.copy(.27f)
 ))
 
 @Composable
@@ -129,9 +132,9 @@ private fun Modifier.studioGlass(tint: Color, shape: Shape, strength: Float = .1
     if (!LocalStudioGlass.current) return clip(shape).background(rowFill)
     val lens = remember(tint, strength) {
         Brush.linearGradient(listOf(
-            lerp(Color(0xff232329),tint,strength).copy(.88f),
-            Color(0xbf1a1a21),
-            lerp(Color(0xff14141a),tint,strength*.45f).copy(.82f)
+            lerp(Color(0xff31343b),tint,strength).copy(.9f),
+            Color(0xde181a20),
+            lerp(Color(0xff1e2128),tint,strength*.45f).copy(.88f)
         ))
     }
     return clip(shape).background(lens).border(1.dp,studioRim,shape)
@@ -168,7 +171,7 @@ private fun Modifier.reflection(tint: Color): Modifier {
         }
     }
 }
-private val muted = Color(0xffb1b1b9)
+private val muted = Color(0xffc1c4ce)
 private val rowFill = Color(0xff1b1b1d)
 private val pill = RoundedCornerShape(50)
 private val audio = PlaybackLanguageOptions.audioLanguages
@@ -189,23 +192,52 @@ private val descriptions = mapOf(
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 private fun SectionTabs(current: String, tint: Color, select: (String) -> Unit) {
-    val motion=LocalStudioMotion.current
-    Row(Modifier.fillMaxWidth().studioGlass(tint,pill).reflection(tint)
-        .horizontalScroll(rememberScrollState()).selectableGroup().padding(horizontal=3.dp)) {
-        for (name in StudioCatalog.sections.keys) {
-            val selected=current==name
-            val request=remember { BringIntoViewRequester() }
-            LaunchedEffect(selected) { if (selected) request.bringIntoView() }
-            val weight by animateFloatAsState(if (selected) 1f else 0f,
-                animationSpec=tween(if (motion) 155 else 0),label="Selection")
-            Box(Modifier.bringIntoViewRequester(request).heightIn(min=48.dp)
-                .selectable(selected,role=Role.Tab) { select(name) }
-                .padding(vertical=4.dp,horizontal=1.dp)
-                .background(tint.copy(alpha=.21f*weight),pill)
-                .border(1.dp,tint.copy(alpha=.44f*weight),pill)
-                .padding(horizontal=13.dp,vertical=10.dp),contentAlignment=Alignment.Center) {
-                Text(name,fontSize=14.sp,fontWeight=FontWeight.SemiBold,
-                    color=lerp(muted,Color.White,weight))
+    val motion = LocalStudioMotion.current
+    val glass = LocalStudioGlass.current
+    val track = rememberScrollState()
+    // The cursor is measured in the scroll content's coordinate space. Moving
+    // it invalidates only the draw pass, leaving the settings list untouched.
+    val bounds = remember { mutableStateMapOf<String, Offset>() }
+    val cursor = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    val target = bounds[current]
+    LaunchedEffect(target, motion) {
+        if (target == null) return@LaunchedEffect
+        if (!motion || cursor.value.y == 0f) cursor.snapTo(target)
+        else cursor.animateTo(target, tween(185))
+    }
+    Box(Modifier.fillMaxWidth().studioGlass(tint,pill).reflection(tint)
+        .horizontalScroll(track).padding(horizontal=3.dp)) {
+        Row(Modifier.selectableGroup().drawWithCache {
+            val top = 3.dp.toPx()
+            val pad = 1.dp.toPx()
+            val rim = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx())
+            val radius = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
+            val fill = Brush.verticalGradient(listOf(
+                lerp(Color.White,tint,.45f).copy(.36f), tint.copy(.19f), tint.copy(.27f)))
+            onDrawBehind {
+                val point = cursor.value
+                if (point.y > 2*pad && size.height > 2*top) {
+                    val start = Offset(point.x+pad,top)
+                    val extent = androidx.compose.ui.geometry.Size(point.y-2*pad,size.height-2*top)
+                    if (glass) {
+                        drawRoundRect(fill,start,extent,radius)
+                        drawRoundRect(studioRim,start,extent,radius,style=rim)
+                    } else drawRoundRect(tint.copy(.24f),start,extent,radius)
+                }
+            }
+        }) {
+            for (name in StudioCatalog.sections.keys) {
+                val selected = current == name
+                val request = remember { BringIntoViewRequester() }
+                LaunchedEffect(selected) { if (selected) request.bringIntoView() }
+                Box(Modifier.onPlaced { coordinates ->
+                    bounds[name]=Offset(coordinates.positionInParent().x,coordinates.size.width.toFloat())
+                }.bringIntoViewRequester(request).heightIn(min=50.dp)
+                    .selectable(selected,role=Role.Tab) { if (!selected) select(name) }
+                    .padding(horizontal=14.dp,vertical=10.dp),contentAlignment=Alignment.Center) {
+                    Text(name,fontSize=14.sp,fontWeight=FontWeight.SemiBold,
+                        color=if (selected) Color.White else muted)
+                }
             }
         }
     }
@@ -242,8 +274,11 @@ private fun Toolbar(title: String, tint: Color, query: String?, enabled: Boolean
                     .reflection(tint).padding(9.dp),tint=Color.White)
             }
             if (showSave) {
-                TextButton(onClick=save,enabled=enabled,contentPadding=PaddingValues(horizontal=14.dp),
-                    colors=ButtonDefaults.textButtonColors(containerColor=tint,contentColor=Color.Black)) {
+                val sheen=remember(tint) { Brush.linearGradient(listOf(
+                    lerp(tint,Color.White,.7f),lerp(tint,Color.White,.35f),lerp(tint,Color.White,.52f))) }
+                val surface=if(LocalStudioGlass.current) Modifier.clip(pill).background(sheen).border(1.dp,studioRim,pill) else Modifier.background(tint,pill)
+                TextButton(onClick=save,enabled=enabled,modifier=surface,contentPadding=PaddingValues(horizontal=16.dp),
+                    colors=ButtonDefaults.textButtonColors(contentColor=Color.Black, disabledContentColor=Color.DarkGray)) {
                     Text(if (enabled) "Save" else "Saving",fontWeight=FontWeight.Bold)
                 }
             }
@@ -261,7 +296,7 @@ private fun StudioRow(id: String, title: String, value: String?, tint: Color, ac
         verticalAlignment=Alignment.CenterVertically) {
         SettingArt(id,tint,active)
         Column(Modifier.weight(1f).padding(horizontal=13.dp)) {
-            Text(title,color=Color.White,fontSize=15.sp,lineHeight=20.sp)
+            Text(title,color=Color.White,fontSize=15.sp,lineHeight=20.sp,fontWeight=FontWeight.Medium)
             if (value != null) Text(value,color=lerp(tint,Color.White,.28f),fontSize=13.sp,lineHeight=18.sp,maxLines=2,
                 overflow=TextOverflow.Ellipsis)
             if (hint.isNotEmpty()) Text(hint,color=muted,fontSize=12.sp,lineHeight=16.sp)
@@ -361,15 +396,17 @@ internal fun StudioPanel(start: String, close: () -> Unit) {
     var error by remember { mutableStateOf(false) }
     val scroll = rememberLazyListState()
     val term = search.orEmpty().trim()
-    LaunchedEffect(term) { if (term.isNotEmpty()) scroll.scrollToItem(0) }
+    // Reset on search clear as well. Keeping the old filtered index hides the first controls.
+    LaunchedEffect(term,group) { scroll.scrollToItem(0) }
     val visible = remember(group,term) {
         if (term.isEmpty()) StudioCatalog.sections.getValue(group)
         else StudioCatalog.all.values.filter { opt -> opt.title.contains(term,true) ||
             opt.values.any { it.contains(term,true) } || opt.hint.contains(term,true) }
     }
-    val showAudio = if (term.isEmpty()) group=="Player" else matchesLanguage(term,AUDIO,audio)
+    val showAudio = if (term.isEmpty()) group=="Player" else remember(term) { matchesLanguage(term,AUDIO,audio) }
     val showCaption = if (term.isEmpty()) group=="Player"
-        else matchesLanguage(term,"$CAPTION subtitles default subtitle language",captions)
+        else remember(term) { matchesLanguage(term,"$CAPTION subtitles default subtitle language",captions) }
+    val showGrade = (group=="Player" && term.isEmpty()) || term.isNotEmpty() && "MeeVision color grading profiles LUT".contains(term,true)
     val showServer = if (term.isEmpty()) group=="Player" else "$SERVER source stream".contains(term,true)
     fun back() {
         if (saving) return
@@ -422,7 +459,7 @@ internal fun StudioPanel(start: String, close: () -> Unit) {
     val motion = fx.on("tabMotion") && !com.euthopiar.ui.theme.LocalReduceMotion.current
     val surface=remember(glass,tint,fx) {
         val base=if (glass) fx.back(Color(0xff09090e)) else Color.Black
-        Brush.verticalGradient(if (glass) listOf(lerp(base,tint,.17f),base,Color.Black)
+        Brush.verticalGradient(if (glass) listOf(lerp(base,tint,.10f),base,Color.Black)
             else listOf(Color.Black,Color.Black))
     }
     CompositionLocalProvider(LocalStudioGlass provides glass,LocalStudioMotion provides motion) {
@@ -453,7 +490,6 @@ internal fun StudioPanel(start: String, close: () -> Unit) {
             if (search == null) SectionTabs(group,tint) { name ->
                 if (!saving && group != name) {
                     group = name
-                    scope.launch { scroll.scrollToItem(0) }
                 }
             }
             if (error) Text("Couldn’t save. Try again.",color=Color(0xffffaa93))
@@ -468,15 +504,15 @@ internal fun StudioPanel(start: String, close: () -> Unit) {
                 }
                 LazyColumn(state=scroll,modifier=Modifier.weight(1f),
                     contentPadding=PaddingValues(top=9.dp,bottom=24.dp)) {
-                    if ((group=="Player" && term.isEmpty()) || term.isNotEmpty() && "MeeVision grading LUT".contains(term,true)) item("meevision") {
-                        ChoiceRow("MeeVision","Color grading","Profiles and custom LUTs",tint,!saving) { HostHooks.vision.accept(context) }
-                    }
                     if (!split && term.isEmpty()) item("sample") {
                         Row(Modifier.fillMaxWidth().padding(bottom=8.dp).then(card),
                             verticalAlignment=Alignment.CenterVertically) {
                             OverviewLabel(group,Modifier.weight(1f).padding(end=12.dp))
                             SectionArt(group,fx,Modifier.fillMaxWidth(.38f).height(81.dp))
                         }
+                    }
+                    if (showGrade) item("meevision") {
+                        ChoiceRow("MeeVision","Color grading","Profiles and custom LUTs",tint,!saving) { HostHooks.vision.accept(context) }
                     }
                     if (showCaption) item("captions") {
                         val selected = captionDraft ?: pins.caption
@@ -512,7 +548,7 @@ internal fun StudioPanel(start: String, close: () -> Unit) {
                             picker=option.id
                         }
                     }
-                    if (visible.isEmpty() && !showCaption && !showAudio && !showServer) item("empty") { EmptySearch() }
+                    if (visible.isEmpty() && !showCaption && !showAudio && !showServer && !showGrade) item("empty") { EmptySearch() }
                     if (term.isEmpty()) item("reset") {
                         TextButton(enabled=!saving,onClick={
                             draft = draft + visible.associate { it.id to it.initial }

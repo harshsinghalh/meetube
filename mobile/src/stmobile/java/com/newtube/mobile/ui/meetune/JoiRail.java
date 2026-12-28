@@ -12,6 +12,9 @@ import android.widget.LinearLayout;
 final class JoiRail extends LinearLayout {
     private final Paint highlight = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int slop;
+    private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.view.animation.Interpolator curve =
+            new android.view.animation.PathInterpolator(.19f,.95f,.24f,1f);
     private float x, y, center;
     private View candidate, active;
     private float resting = Float.NaN;
@@ -41,7 +44,7 @@ final class JoiRail extends LinearLayout {
         if (Math.abs(to-from)<1) return;
         resting = from;
         settle = android.animation.ValueAnimator.ofFloat(from, to).setDuration(185);
-        settle.setInterpolator(new android.view.animation.PathInterpolator(.19f, .95f, .24f, 1f));
+        settle.setInterpolator(curve);
         settle.addUpdateListener(v -> {
             resting = v.getAnimatedFraction() >= 1f ? Float.NaN : (float)v.getAnimatedValue();
             invalidate();
@@ -55,6 +58,17 @@ final class JoiRail extends LinearLayout {
         super(context);
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
         highlight.setColor(0x55ffffff);
+    }
+
+    @Override protected void onSizeChanged(int w,int h,int oldW,int oldH) {
+        super.onSizeChanged(w,h,oldW,oldH);
+        if (h <= 0) return;
+        rim.setStyle(Paint.Style.STROKE);
+        rim.setStrokeWidth(Math.max(1f, getResources().getDisplayMetrics().density));
+        rim.setShader(new android.graphics.LinearGradient(0,0,0,h,
+                new int[]{0xe5ffffff,0x29ffffff,0x0cffffff,0x88ffffff},null,android.graphics.Shader.TileMode.CLAMP));
+        if(settle!=null)settle.cancel();
+        resting=Float.NaN;
     }
 
     void chooser(boolean open) { chooser = open; }
@@ -73,6 +87,8 @@ final class JoiRail extends LinearLayout {
             case MotionEvent.ACTION_MOVE:
                 float dx = Math.abs(e.getX()-x), dy = Math.abs(e.getY()-y);
                 if (!cancelled && dx > slop && dx > dy) {
+                    if (settle != null) settle.cancel();
+                    resting = Float.NaN;
                     dragging = true;
                     getParent().requestDisallowInterceptTouchEvent(true);
                     track(e);
@@ -149,10 +165,8 @@ final class JoiRail extends LinearLayout {
             highlight.setStyle(Paint.Style.FILL);
             highlight.setColor(candidate != null ? 0x64ffffff : tint);
             canvas.drawRoundRect(l,inset,r,h,h,h,highlight);
-            highlight.setStyle(Paint.Style.STROKE);
-            highlight.setStrokeWidth(Math.max(1f, inset*.38f));
-            highlight.setColor(candidate != null ? 0xa0ffffff : 0x42ffffff);
-            canvas.drawRoundRect(l,inset,r,h,h,h,highlight);
+            rim.setAlpha(candidate != null ? 245 : 173);
+            canvas.drawRoundRect(l,inset,r,h,h,h,rim);
         }
         super.dispatchDraw(canvas);
     }

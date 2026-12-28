@@ -1,5 +1,6 @@
 package com.newtube.mobile.ui.hable;
 
+import com.newtube.mobile.ui.common.LensSurface;
 import android.Manifest;
 import android.app.Activity;
 import android.content.*;
@@ -25,7 +26,11 @@ public final class HableSettings extends Activity {
         ui=new HableViews(this);
         ScrollView scroll=new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setBackground(ui.glass(0,0xff15192d,0xff080913,0xff0c0816));
+        getWindow().setStatusBarColor(0xff11161d);
+        getWindow().setNavigationBarColor(0xff08090d);
+        scroll.setBackground(new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0xff141b23,0xff090a0e,0xff08090d}));
         page=ui.box(true);
         page.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);
         page.setPadding(ui.dp(20),ui.dp(16),ui.dp(20),ui.dp(36));
@@ -39,7 +44,11 @@ public final class HableSettings extends Activity {
         Profile.load(this,profile->{if(!isDestroyed() && !isFinishing()){p=profile;render();}});
     }
     private void section(String title){
-        ui.add(page,ui.text(title,19,0xfff8f7ff),24);
+        TextView label=ui.text(title,19,LensSurface.INK);
+        label.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        label.setLetterSpacing(-.018f);
+        if(Build.VERSION.SDK_INT>=28)label.setAccessibilityHeading(true);
+        ui.add(page,label,22);
     }
     private void note(String text){
         ui.add(page,ui.text(text,14,0xffb7bdd4),8);
@@ -47,7 +56,12 @@ public final class HableSettings extends Activity {
     private void toggle(String label, boolean checked,Consumer<Boolean> change){
         Switch sw=new Switch(this);
         sw.setText(label);sw.setTextColor(0xfff3f6ff); sw.setTextSize(16);sw.setMinHeight(ui.dp(52));
-        sw.setSwitchPadding(ui.dp(10));sw.setChecked(checked);
+        sw.setSwitchPadding(ui.dp(10));
+        android.content.res.ColorStateList track=new android.content.res.ColorStateList(
+                new int[][]{{android.R.attr.state_checked},{}},new int[]{0xff51aa98,0xff595d68});
+        sw.setTrackTintList(track);
+        sw.setThumbTintList(android.content.res.ColorStateList.valueOf(0xfff4f8ff));
+        sw.setChecked(checked);
         sw.setOnCheckedChangeListener((v,on)->{
             cancel();
             boolean wasArmed=p.wake;
@@ -63,11 +77,22 @@ public final class HableSettings extends Activity {
     private void choice(String title,String[] names,int current,Consumer<Integer> change){
         ui.add(page,ui.text(title,14,0xffc7cbe1),15);
         LinearLayout row=ui.box(false);
+        row.setPadding(ui.dp(3),ui.dp(3),ui.dp(3),ui.dp(3));
+        row.setBackground(LensSurface.panel(row,28));
         for(int i=0;i<names.length;i++){
             final int index=i;
-            TextView item=ui.button(names[i],()->{cancel();change.accept(index);p.save(this,false);render();});
+            TextView item=ui.button(names[i],()->{
+                if(row.getChildAt(index).isSelected())return;
+                cancel();change.accept(index);p.save(this,false);
+                for(int k=0;k<row.getChildCount();k++)row.getChildAt(k).setSelected(k==index);
+                orb.style(p.palette,p.motion);
+                int side=ui.dp(58+10*p.size);
+                orb.getLayoutParams().height=orb.getLayoutParams().width=side;
+                orb.requestLayout();
+            });
+            item.setPadding(ui.dp(3),ui.dp(5),ui.dp(3),ui.dp(5));
+            LensSurface.control(item,24,true);
             item.setSelected(i==current);
-            if(i==current) item.setBackground(ui.glass(24,0xff505e83,0xff343153));
             ui.weight(row,item,i==0?0:5);
         }
         ui.add(page,row,7);
@@ -75,30 +100,38 @@ public final class HableSettings extends Activity {
     private void render(){
         page.removeAllViews();
         LinearLayout heading=ui.box(false);
-        ui.weight(heading,ui.text("Hable",28,0xffffffff),0);
+        TextView name=ui.text("Hable",26,LensSurface.INK);
+        name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        name.setLetterSpacing(-.035f);
+        ui.weight(heading,name,0);
         heading.addView(ui.button("Done",this::finish));
         ui.add(page,heading,0);
         orb=new HableOrb(this);
         orb.style(p.palette,p.motion);
         orb.state(HableOrb.State.THINKING);
-        LinearLayout.LayoutParams lens=new LinearLayout.LayoutParams(ui.dp(82),ui.dp(82));
-        lens.gravity=Gravity.CENTER_HORIZONTAL;
-        page.addView(orb,lens);
-        notice=ui.text("Double-tap with two fingers to speak or type. Hable hides when finished.",15,0xffcddcf8);
-        notice.setGravity(Gravity.CENTER);
+        LinearLayout hero=ui.box(false);
+        hero.setBackground(LensSurface.panel(hero,26));
+        hero.setPadding(ui.dp(10),ui.dp(14),ui.dp(16),ui.dp(14));
+        int side=ui.dp(58+10*p.size);
+        LinearLayout.LayoutParams lens=new LinearLayout.LayoutParams(side,side);
+        lens.gravity=Gravity.CENTER_VERTICAL;
+        hero.addView(orb,lens);
+        notice=ui.text("Double-tap with two fingers. Tap the orb to type or hold it for settings.",15,0xffcddcf8);
+        notice.setGravity(Gravity.START);
         notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        ui.add(page,notice,2);
+        ui.weight(hero,notice,10);
+        ui.add(page,hero,16);
         section("Appearance");
         toggle("Enable Hable",p.show,on->{p.show=on;if(!on)p.wake=false;});
         if(getPackageManager().resolveActivity(new Intent().setClassName(this,"com.euthopiar.HableCueSettings"),0)!=null)
             ui.add(page,ui.button("Captions and transcript style",()->startActivity(new Intent().setClassName(this,"com.euthopiar.HableCueSettings"))),12);
         toggle("Always shimmer on navigation",p.shimmer,on->{p.shimmer=on;com.newtube.mobile.ui.common.Prism.configure(on);});
-        note("By default the color follows gestures and Hable. Continuous motion uses more power.");
+        note("When off, the edge light follows gestures and Hable.");
         toggle("Animate while active",p.motion,on->p.motion=on);
         choice("Glass",new String[]{"Aurora","Ember","Silver"},p.palette,i->p.palette=i);
         choice("Size",new String[]{"Small","Balanced","Large"},p.size,i->p.size=i);
         choice("Portrait height",new String[]{"Raised","Sensor","Lower"},p.vertical<.8f?0:p.vertical<.865f?1:2,i->p.vertical=new float[]{.74f,.83f,.89f}[i]);
-        note("Centered at 80% in landscape. The portrait position is approximate.");
+        note("In landscape the orb stays 80% down the screen.");
         section("Voice");
         note("Typing works offline. Voice is optional. Android’s on-device recognizer is used when available.");
         toggle("Voice commands",p.voice && permitted(),on->{

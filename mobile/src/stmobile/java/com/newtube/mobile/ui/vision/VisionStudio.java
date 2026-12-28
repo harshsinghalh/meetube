@@ -1,6 +1,8 @@
 package com.newtube.mobile.ui.vision;
 
 import android.app.*;
+import com.newtube.mobile.ui.common.LensSurface;
+import com.newtube.mobile.ui.common.HighRefresh;
 import android.content.*;
 import android.content.res.Configuration;
 import android.graphics.*;
@@ -28,7 +30,12 @@ public final class VisionStudio extends Activity {
     private Map<String,String> library=Collections.emptyMap();
     private int tab,strategy,codec,rate,resolution,generation;
     private FrameLayout root;
-    private LinearLayout column;
+    private LinearLayout column, tabs, modeBar;
+    private ScrollView scroll;
+    private final TextView[] swatches = new TextView[Look.NAMES.length];
+    private final int[][] palettes = new int[Look.NAMES.length][4];
+    private int shownTab = -1;
+    private final int[] offsets = new int[5];
     private TextView status,apply,stop;
     private Comparison preview;
     private final Runnable debounce=this::render;
@@ -40,8 +47,11 @@ public final class VisionStudio extends Activity {
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
-        getWindow().setStatusBarColor(0xff0d0e16);
-        root=new FrameLayout(this);root.setBackgroundColor(0xff0d0e16);
+        HighRefresh.apply(this, true);
+        getWindow().setStatusBarColor(0xff101319);
+        getWindow().setNavigationBarColor(0xff090a0d);
+        root=new FrameLayout(this);root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0xff141922,0xff08090d,0xff101319}));
         root.setOnApplyWindowInsetsListener((v,i)->{
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
             return i;
@@ -53,6 +63,15 @@ public final class VisionStudio extends Activity {
             Look initial=GradeStore.read(this);
             Map<String,String> files=GradeStore.library(this);
             Bitmap ramps=calibration();
+            // A small tonal strip for each profile sampled through the actual transform.
+            Look seed = new Look();
+            int[] samples={0xff142335,0xff377e8f,0xffc58c69,0xfff4dfbf};
+            float[] scratch=new float[3];
+            for(int i=0;i<palettes.length;i++){
+                seed.apply(i);
+                Cube cube=seed.compile(5,null,null);
+                for(int k=0;k<samples.length;k++)palettes[i][k]=cube.pixel(samples[k],scratch);
+            }
             main.post(()->{
                 if(isDestroyed())return;
                 loading=false;look=initial;library=files;chart=ramps;screen();render();
@@ -81,14 +100,14 @@ public final class VisionStudio extends Activity {
         lp.setMargins(dp(3),dp(3),dp(3),dp(3));l.addView(v,lp);
     }
     private TextView chip(String label,boolean selected,Runnable action){
-        Button b=new Button(this);b.setAllCaps(false);b.setText(label);b.setTextSize(14);
-        b.setMinHeight(dp(46));b.setMinimumHeight(dp(46));b.setMinimumWidth(dp(40));b.setMinWidth(dp(40));
-        b.setGravity(Gravity.CENTER);b.setPadding(dp(14),dp(6),dp(14),dp(6));
-        b.setTextColor(selected?0xff0d2825:INK);b.setSelected(selected);
-        GradientDrawable shape=new GradientDrawable(GradientDrawable.Orientation.TL_BR,selected?
-            new int[]{0xffd2ffe9,0xff9edced}:new int[]{0xff292d40,0xff191c28});
-        shape.setCornerRadius(dp(23));shape.setStroke(1,selected?0x99cefff4:0x345c6789);
-        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x447c97bc),shape,null));
+        Button b=new Button(this,null,android.R.attr.borderlessButtonStyle);
+        b.setStateListAnimator(null);
+        b.setAllCaps(false);b.setText(label);b.setTextSize(14);
+        b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setMinimumWidth(dp(48));b.setMinWidth(dp(48));
+        b.setGravity(Gravity.CENTER);b.setPadding(dp(13),dp(6),dp(13),dp(6));
+        LensSurface.control(b,25,false);
+        b.setSelected(selected);
         b.setOnClickListener(v->{if(!busy)action.run();});
         return b;
     }
@@ -108,10 +127,20 @@ public final class VisionStudio extends Activity {
         add(left,preview,-1,wide?0:dp(Math.min(210,Math.max(102,getResources().getConfiguration().screenHeightDp/4))),wide?1:0);
         status=text("",13,MUTED);status.setMaxLines(3);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         add(left,status,-1,-2,0);
-        LinearLayout tabs=rail(right);
+        tabs=rail(right);
         String[] names={"Looks","Match","Adjust","Library","Export"};
-        for(int i=0;i<names.length;i++){int index=i;add(tabs,chip(names[i],i==tab,()->{tab=index;screen();description();}),-2,-2,0);}
-        ScrollView sc=new ScrollView(this);column=line(true);sc.addView(column);
+        tabs.setBackground(LensSurface.panel(tabs,28));
+        for(int i=0;i<names.length;i++){
+            int index=i;
+            TextView item=chip(names[i],i==tab,()->{
+                if(tab!=index){tab=index;refresh();description();}
+            });
+            LensSurface.control(item,24,true);
+            item.setPadding(dp(8),dp(5),dp(8),dp(5));
+            add(tabs,item,-2,-2,0);
+        }
+        ScrollView sc=scroll=new ScrollView(this);column=line(true);sc.addView(column);
+        shownTab=-1;
         add(right,sc,-1,0,1);
         LinearLayout bottom=line(false);add(right,bottom,-1,-2,0);
         stop=chip("Reset",false,()->{});stop.setOnClickListener(v->{
@@ -123,11 +152,36 @@ public final class VisionStudio extends Activity {
         apply=chip("Use in all players",true,this::use);
         add(bottom,apply,0,-2,1);
         lock(busy);
+        refresh();
+        description();
+    }
+    private void refresh(){
+        if(shownTab>=0)offsets[shownTab]=scroll.getScrollY();
+        shownTab=tab;
+        for(int i=0;i<tabs.getChildCount();i++)tabs.getChildAt(i).setSelected(i==tab);
+        View selected=tabs.getChildAt(tab);
+        selected.post(()->{
+            if(selected.isAttachedToWindow()&&selected.isSelected()){
+                HorizontalScrollView row=(HorizontalScrollView)tabs.getParent();
+                row.scrollTo(selected.getLeft()-(row.getWidth()-selected.getWidth())/2,0);
+            }
+        });
+        Arrays.fill(swatches,null);
+        column.removeAllViews();
         controls();
+        // A laid-out ScrollView otherwise clamps to the previous page's range.
+        int y=offsets[tab];
+        scroll.addOnLayoutChangeListener(new View.OnLayoutChangeListener(){
+            @Override public void onLayoutChange(View view,int l,int t,int r,int b,int ol,int ot,int or,int ob){
+                view.removeOnLayoutChangeListener(this);
+                view.scrollTo(0,y);
+            }
+        });
     }
     private LinearLayout rail(LinearLayout box){
         HorizontalScrollView row=new HorizontalScrollView(this);row.setHorizontalScrollBarEnabled(false);
-        LinearLayout content=line(false);row.addView(content);add(box,row,-1,-2,0);return content;
+        row.setFillViewport(true);
+        LinearLayout content=line(false);content.setGravity(Gravity.CENTER);row.addView(content);add(box,row,-1,-2,0);return content;
     }
     private void note(String text){add(column,text(text,14,MUTED),-1,-2,0);}
     private void heading(String text){
@@ -161,26 +215,25 @@ public final class VisionStudio extends Activity {
             public void onStartTrackingTouch(SeekBar s){}
             public void onStopTrackingTouch(SeekBar s){}
         });
-        add(column,bar,-1,dp(40),0);
+        add(column,bar,-1,dp(48),0);
     }
     private void controls(){
         if(tab==0){
-            choices(new String[]{"Original","Manual","Adaptive"},!look.enabled?0:look.adaptive?2:1,i->{
-                look.enabled=i!=0;look.adaptive=i==2;match=false;
-                if(i==1&&look.profile==0&&look.lut.isEmpty())look.apply(1);
-            });
-            if(look.adaptive&&look.enabled)note("Adaptive Colour Grade uses the scene’s light and color. Uncertain frames stay close to the original.");
-            else{
-                heading("Profile");
-                for(int i=0;i<Look.NAMES.length;i+=4){
-                    LinearLayout r=rail(column);
-                    for(int k=i;k<Math.min(i+4,Look.NAMES.length);k++){
-                        int id=k;add(r,chip(Look.NAMES[k],look.profile==k&&look.lut.isEmpty()&&!match,()->{
-                            look.apply(id);match=false;update();
-                        }),-2,-2,0);
-                    }
-                }
+            modeBar=rail(column);
+            String[] modes={"Original","Manual","Adaptive"};
+            for(int i=0;i<modes.length;i++){
+                int mode=i;
+                TextView button=chip(modes[i],false,()->{
+                    boolean adaptive=look.enabled&&look.adaptive;
+                    look.enabled=mode!=0;look.adaptive=mode==2;match=false;
+                    if(mode==1&&look.profile==0&&look.lut.isEmpty())look.apply(1);
+                    if(adaptive!=look.adaptive)update();else selectLook();
+                });
+                add(modeBar,button,-2,-2,0);
             }
+            if(look.adaptive&&look.enabled)note("Adaptive follows the light and color of each scene. Low-confidence frames stay close to the original.");
+            else profiles();
+            highlightLook();
             quality();
             toggle("Compare in players · original on left",look.split,x->look.split=x);
             note("Comparison only affects playback. Exports use the full image.");
@@ -239,6 +292,45 @@ public final class VisionStudio extends Activity {
             }
         }
     }
+    private void selectLook(){
+        highlightLook();
+        description();
+        later();
+    }
+    private void highlightLook(){
+        int mode=!look.enabled?0:look.adaptive?2:1;
+        for(int i=0;i<modeBar.getChildCount();i++)modeBar.getChildAt(i).setSelected(i==mode);
+        for(int i=0;i<swatches.length;i++){
+            if(swatches[i]!=null)swatches[i].setSelected(mode==1&&look.profile==i&&look.lut.isEmpty()&&!match);
+        }
+    }
+    private void profiles(){
+        heading("Profiles");
+        Configuration config=getResources().getConfiguration();
+        int width=config.screenWidthDp;
+        if(config.orientation==Configuration.ORIENTATION_LANDSCAPE)width/=2;
+        int count=Math.max(1,Math.min(5,(int)((width-28)/(154*config.fontScale))));
+        LinearLayout row=null;
+        for(int i=1;i<swatches.length;i++){
+            if((i-1)%count==0){
+                row=line(false);
+                row.setWeightSum(count);
+                column.addView(row,new LinearLayout.LayoutParams(-1,-2));
+            }
+            int id=i;
+            TextView tile=chip(Look.NAMES[i],false,()->{look.apply(id);match=false;selectLook();});
+            tile.setTextSize(13);tile.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+            tile.setPadding(dp(10),dp(9),dp(10),dp(9));
+            LensSurface.control(tile,16,false);
+            GradientDrawable strip=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,palettes[i]);
+            strip.setCornerRadius(dp(5));strip.setSize(dp(33),dp(30));
+            strip.setStroke(1,0x55ffffff);
+            tile.setCompoundDrawablesRelativeWithIntrinsicBounds(strip,null,null,null);
+            tile.setCompoundDrawablePadding(dp(8));
+            swatches[i]=tile;
+            add(row,tile,0,-1,1);
+        }
+    }
     private void quality(){
         slider("Strength",0,look.strength,x->look.strength=x);
         choices(new String[]{"Eco 17³","Balanced 33³","Ultra 65³"},look.quality,i->look.quality=i);
@@ -247,7 +339,7 @@ public final class VisionStudio extends Activity {
         toggle("Reduce effects for heat and battery",look.battery,x->look.battery=x);
     }
     private String info(ChromaMedia a){return a.width+" × "+a.height+(a.video?" · "+a.frames+" sampled frames · "+a.cuts+" possible cuts":" · sRGB proxy");}
-    private void update(){screen();later();}
+    private void update(){refresh();description();later();}
     private void say(String text){status.setText(text);}
     private void description(){
         String name=!look.enabled?"Original":look.adaptive?"Adaptive":match?"Reference match":
@@ -501,10 +593,12 @@ public final class VisionStudio extends Activity {
         int w=768,h=384;int[] rgb=new int[w*h];
         int[] samples={0xff351e18,0xff69402e,0xffa65e40,0xffca8a62,0xffebbc9a,0xfff5d6ba,
             0xffa3c383,0xff18503f,0xff284d87,0xff63c8d7,0xffe65945,0xffd79b3e};
+        float[] hsv=new float[3];
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
             float u=x/(w-1f),v=y/(float)h;
+            hsv[0]=u*360;hsv[1]=.55f+(v-.22f)*.76f;hsv[2]=1-(v-.22f)*1.18f;
             rgb[y*w+x]=v<.22f?Color.rgb(u,u,u):v>.76f?samples[x/64]:
-                Color.HSVToColor(new float[]{u*360,.55f+(v-.22f)*.76f,1-(v-.22f)*1.18f});
+                Color.HSVToColor(hsv);
         }
         return Bitmap.createBitmap(rgb,w,h,Bitmap.Config.ARGB_8888);
     }
@@ -512,11 +606,18 @@ public final class VisionStudio extends Activity {
         Bitmap before,after;
         float divider=.5f,zoom=1;
         final Paint p=new Paint(Paint.FILTER_BITMAP_FLAG|Paint.ANTI_ALIAS_FLAG);
-        final Path mask=new Path();
+
         final RectF dst=new RectF();
         final GestureDetector taps;
         Comparison(){
-            super(VisionStudio.this);setContentDescription("Original on left, grade on right. Drag to compare. Double tap for zoom.");
+            super(VisionStudio.this);
+            setOutlineProvider(new ViewOutlineProvider(){
+                @Override public void getOutline(View view,Outline outline){
+                    outline.setRoundRect(0,0,view.getWidth(),view.getHeight(),dp(21));
+                }
+            });
+            setClipToOutline(true);
+            setContentDescription("Original on left, grade on right. Drag to compare. Double tap for zoom.");
             setFocusable(true);setClickable(true);setOnClickListener(v->{divider=divider<.5f?1:0;invalidate();});
             taps=new GestureDetector(getContext(),new GestureDetector.SimpleOnGestureListener(){
                 @Override public boolean onDown(MotionEvent e){return true;}
@@ -532,14 +633,17 @@ public final class VisionStudio extends Activity {
         }
         @Override protected void onDraw(Canvas c){
             int w=getWidth(),h=getHeight();float x=w*divider;
-            mask.rewind();mask.addRoundRect(0,0,w,h,dp(21),dp(21),Path.Direction.CW);
-            int start=c.save();c.clipPath(mask);c.drawColor(0xff03050a);
+            int start=c.save();c.drawColor(0xff03050a);
             if(before!=null&&!before.isRecycled()){
                 float scale=zoom*Math.min(w/(float)before.getWidth(),h/(float)before.getHeight());
                 float dx=before.getWidth()*scale/2,dy=before.getHeight()*scale/2;
                 dst.set(w/2f-dx,h/2f-dy,w/2f+dx,h/2f+dy);
+                boolean ready=after!=null&&!after.isRecycled()&&after.getWidth()==before.getWidth()&&after.getHeight()==before.getHeight();
+                int left=c.save();
+                if(ready)c.clipRect(0,0,x,h);
                 c.drawBitmap(before,null,dst,p);
-                if(after!=null&&!after.isRecycled()&&after.getWidth()==before.getWidth()&&after.getHeight()==before.getHeight()){
+                c.restoreToCount(left);
+                if(ready){
                     int clip=c.save();c.clipRect(x,0,w,h);c.drawBitmap(after,null,dst,p);c.restoreToCount(clip);
                 }
                 p.setColor(0xeeffffff);p.setStrokeWidth(dp(1));c.drawLine(x,0,x,h,p);c.drawCircle(x,h*.5f,dp(9),p);

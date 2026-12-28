@@ -44,6 +44,8 @@ public class JoiFrameStressTest {
             Bitmap bitmap=Bitmap.createBitmap(480,128,Bitmap.Config.ARGB_8888);
             Canvas canvas=new Canvas(bitmap);
             SakugaTimeline timeline=new SakugaTimeline(a.getSharedPreferences("stress",0));
+            String output=System.getenv("JOI_CAPTURES");
+            long[] ns=output==null?null:new long[14400];
             for (int i=0;i<14400;i++) {
                 int tick=i%120, cycle=i/120;
                 ShadowSystemClock.advanceBy(Duration.ofNanos(((i+1)*1000000000L/120)-(i*1000000000L/120)));
@@ -51,6 +53,7 @@ public class JoiFrameStressTest {
                 if (cycle%2!=0) x=180-x;
                 int action=tick==0 ? MotionEvent.ACTION_DOWN : tick==119 ? (cycle%5==0
                         ? MotionEvent.ACTION_CANCEL : MotionEvent.ACTION_UP) : MotionEvent.ACTION_MOVE;
+                long start=ns==null?0L:System.nanoTime();
                 MotionEvent e=MotionEvent.obtain(cycle*1000L,i*1000L/120,action,x,24,0);
                 rail.dispatchTouchEvent(e);
                 e.recycle();
@@ -64,9 +67,16 @@ public class JoiFrameStressTest {
                 assertEquals(save+1,canvas.getSaveCount());
                 canvas.restoreToCount(save);
                 assertEquals(1,canvas.getSaveCount());
+                if(ns!=null)ns[i]=System.nanoTime()-start;
             }
             assertArrayEquals(new int[]{48,0,48},clicks);
             bitmap.recycle();
+            // Host-side timing of this isolated native software draw only. Write
+            // after the loop so file output doesn't pollute the measurements.
+            if(ns!=null)try(var out=new java.io.PrintWriter(new java.io.File(output,"joi-canvas.csv"))){
+                out.println("sample,host_draw_ns");
+                for(int i=0;i<ns.length;i++)out.println(i+","+ns[i]);
+            }catch(java.io.FileNotFoundException e){throw new AssertionError(e);}
         }
     }
 

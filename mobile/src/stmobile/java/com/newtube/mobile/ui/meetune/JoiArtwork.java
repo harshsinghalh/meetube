@@ -156,19 +156,22 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
         image.setImageMatrix(matrix);
     }
 
+    private final Path softwareClip = new Path();
     @Override protected void dispatchDraw(Canvas canvas) {
         if (!canvas.isHardwareAccelerated() && getClipToOutline()) {
             int pass = canvas.save();
-            Path clip = new Path();
-            float r = Joi.dp(getContext(), 16);
-            clip.addRoundRect(0, 0, getWidth(), getHeight(), r, r, Path.Direction.CW);
-            canvas.clipPath(clip);
+            canvas.clipPath(softwareClip);
             super.dispatchDraw(canvas);
             canvas.restoreToCount(pass);
         } else super.dispatchDraw(canvas);
     }
 
-    @Override protected void onSizeChanged(int w, int h, int ow, int oh) { frame(); }
+    @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
+        softwareClip.rewind();
+        float r = Joi.dp(getContext(), 16);
+        softwareClip.addRoundRect(0, 0, w, h, r, r, Path.Direction.CW);
+        frame();
+    }
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
@@ -264,14 +267,13 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
         }
 
         void player(View surface,boolean playing) {
-            if (portrait == null) return;
             if (playing != (pausedAt == 0)) {
                 long now = SystemClock.uptimeMillis();
                 if (playing) started += now - pausedAt;
                 pausedAt = playing ? 0 : now;
                 invalidate();
             }
-            portrait.source(surface,playing);
+            if(portrait!=null)portrait.source(surface,playing);
         }
 
         private void syncPortrait() {
@@ -431,8 +433,8 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
         @Override protected void dispatchDraw(Canvas canvas) {
             Bitmap cover = custom == null ? this.cover : custom;
             if (style == 3 || getWidth() < 1 || getHeight() < 1) return;
+            boolean paused = pausedAt != 0 && customUri == null;
             if (scene != null) {
-                boolean paused = pausedAt != 0 && customUri == null;
                 long elapsed = motion ? (paused ? pausedAt : SystemClock.uptimeMillis()) - started + period/8 : period/5;
                 int pass = canvas.save();
                 scene.begin(canvas,cover,customUri != null,getWidth(),getHeight(),elapsed,period,motion,
@@ -449,7 +451,7 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
                 return;
             }
             int w = getWidth(), h = getHeight();
-            long time = motion ? SystemClock.uptimeMillis() - started : period / 2;
+            long time = motion ? (paused ? pausedAt : SystemClock.uptimeMillis()) - started : period / 2;
             float phase = (time % period) / (float) period;
             float f = Math.min(1f, Math.min(phase, 1 - phase) * 5);
             float reveal = .014f + .986f * f * f * (3 - 2 * f);
@@ -506,7 +508,7 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
                 canvas.drawPath(shape, edge);
             }
             canvas.restore();
-            if (motion && isShown() && getWindowVisibility() == VISIBLE && hasWindowFocus()) postInvalidateOnAnimation();
+            if (motion && !paused && isShown() && getWindowVisibility() == VISIBLE && hasWindowFocus()) postInvalidateOnAnimation();
         }
     }
 }

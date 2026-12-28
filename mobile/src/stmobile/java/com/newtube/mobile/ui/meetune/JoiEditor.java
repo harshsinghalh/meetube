@@ -1,6 +1,7 @@
 package com.newtube.mobile.ui.meetune;
 
 import android.app.Activity;
+import com.newtube.mobile.ui.common.LensSurface;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.graphics.*;
@@ -89,12 +90,12 @@ final class JoiEditor extends Dialog {
             });
         }
         LinearLayout top=line();
-        root.addView(top,lp(-1,dp(44)));
-        top.addView(button("Cancel",this::cancel),lp(dp(74),dp(38)));
+        root.addView(top,lp(-1,dp(50)));
+        top.addView(button("Cancel",this::cancel),lp(dp(76),dp(48)));
         TextView scope=text(id==null?"Joi defaults":"Joi editor",14,WHITE);
         top.addView(scope,new LinearLayout.LayoutParams(0,-1,1));
         done=button("Done",this::commit);
-        top.addView(done,lp(dp(68),dp(38)));
+        top.addView(done,lp(dp(68),dp(48)));
 
         FrameLayout slot=new FrameLayout(a);
         root.addView(slot,new LinearLayout.LayoutParams(-1,0,1));
@@ -185,22 +186,23 @@ final class JoiEditor extends Dialog {
         redo.setTextSize(22);
         undo.setContentDescription("Undo");
         redo.setContentDescription("Redo");
-        nav.addView(undo,lp(dp(42),dp(42)));
-        nav.addView(redo,lp(dp(42),dp(42)));
+        nav.addView(undo,lp(dp(48),dp(48)));
+        nav.addView(redo,lp(dp(48),dp(48)));
         tabs=line();
         for (int i=0;i<TABS.length;i++) {
             int k=i;
             TextView tab=button(TABS[i].toUpperCase(java.util.Locale.ROOT),()->showPage(k));
-            tabs.addView(tab,lp(dp(78),dp(42)));
+            LensSurface.control(tab,24,true);
+            tabs.addView(tab,lp(dp(Math.max(78,TABS[i].length()*9+18)),dp(48)));
         }
         HorizontalScrollView rail=scroller(tabs);
-        rail.setBackground(round(SURFACE,28,true));
-        LinearLayout.LayoutParams middle=new LinearLayout.LayoutParams(0,dp(46),1);
+        rail.setBackground(LensSurface.panel(rail,26));
+        LinearLayout.LayoutParams middle=new LinearLayout.LayoutParams(0,dp(52),1);
         middle.setMargins(dp(5),0,dp(5),0);
         nav.addView(rail,middle);
         TextView overflow=button("•••",this::menu);
         overflow.setContentDescription("More design options");
-        nav.addView(overflow,lp(dp(44),dp(44)));
+        nav.addView(overflow,lp(dp(48),dp(48)));
         refresh();
         showPage(0);
     }
@@ -344,7 +346,7 @@ final class JoiEditor extends Dialog {
     }
     private TextView button(String s,Runnable action) {
         TextView t=text(s,13,WHITE);
-        t.setBackground(round(SURFACE,30,true));
+        LensSurface.control(t,26,false);
         t.setOnClickListener(view->{ Joi.feedback(view); action.run(); });
         return t;
     }
@@ -355,8 +357,6 @@ final class JoiEditor extends Dialog {
         role=0;
         for (int i=0;i<TABS.length;i++) {
             TextView tab=(TextView)tabs.getChildAt(i);
-            tab.setBackground(i==index ? round(0xff404044,23,true) : null);
-            tab.setTextColor(i==index ? WHITE : MUTED);
             tab.setSelected(i==index);
         }
         tabs.requestLayout();
@@ -377,6 +377,14 @@ final class JoiEditor extends Dialog {
         GradientDrawable d=round(fill,30,true);
         if (selected) d.setStroke(dp(2),accent);
         face.setBackground(d);
+        if(page!=2 && page!=3){
+            android.graphics.drawable.Drawable glyph=JoiToolIcon.forTool(name);
+            if(glyph!=null){
+                face.setText("");
+                face.setForeground(glyph);
+            }
+            if(!selected)face.setBackground(LensSurface.panel(face,24));
+        }
         if (page==2) {
             // Keep pale swatches legible on dark artwork and dark ones on the black canvas.
             face.setBackground(round(SURFACE,28,true));
@@ -385,13 +393,14 @@ final class JoiEditor extends Dialog {
             face.setForeground(inset);
             if (selected) ((GradientDrawable)face.getBackground()).setStroke(dp(2),accent);
         }
-        group.addView(face,lp(dp(46),dp(46)));
+        group.addView(face,lp(dp(48),dp(48)));
         group.addView(text(name,11,selected?WHITE:MUTED),lp(-1,dp(page==2?15:23)));
         if (page==2) {
             int index=java.util.Arrays.asList(ROLES).indexOf(name);
             boolean auto=draft.get("c"+index)==0;
             group.addView(text(auto?"Automatic":"Custom",9,auto?MUTED:accent),lp(-1,dp(13)));
         }
+        group.setFocusable(true);
         group.setContentDescription(name);
         group.setSelected(selected);
         group.setOnClickListener(v->{ Joi.feedback(v); action.run(); });
@@ -407,6 +416,7 @@ final class JoiEditor extends Dialog {
             GradientDrawable bg=round(SURFACE,13,false);
             if (selected) bg.setStroke(dp(2),WHITE);
             t.setBackground(bg);
+            t.setTextColor(WHITE);
             t.setSelected(selected);
             if (key.equals("crop")) {
                 String cover=photo==null?this.row.item.art:photo;
@@ -472,19 +482,20 @@ final class JoiEditor extends Dialog {
             if (page==3) choices("f"+role,JoiStyle.FONTS);
             else {
                 LinearLayout swatches=line();
-                swatches.addView(button("Automatic",()->set("c"+role,0)),lp(dp(93),dp(34)));
-                swatches.addView(button("HEX",this::hex),lp(dp(50),dp(34)));
+                swatches.addView(button("Automatic",()->set("c"+role,0)),lp(dp(93),dp(48)));
+                swatches.addView(button("HEX",this::hex),lp(dp(50),dp(48)));
                 swatches.addView(new View(a),new LinearLayout.LayoutParams(0,1,1));
+                LinearLayout quick=line();
                 for (int c:new int[]{palette.base,palette.accent,accent,WHITE,Color.BLACK}) {
                     View v=new View(a);
-                    v.setBackground(round(c,24,true));
+                    v.setBackground(new android.graphics.drawable.InsetDrawable(round(c,24,true),dp(8)));
                     v.setContentDescription(String.format("#%06X",c&0xffffff));
                     v.setOnClickListener(x->set("c"+role,c));
-                    LinearLayout.LayoutParams tile=lp(dp(27),dp(27));
-                    tile.leftMargin=dp(3);
-                    swatches.addView(v,tile);
+                    v.setFocusable(true);
+                    quick.addView(v,lp(dp(48),dp(48)));
                 }
-                tools.addView(swatches,lp(-1,dp(38)));
+                swatches.addView(scroller(quick),lp(-1,dp(48)));
+                tools.addView(swatches,lp(-1,dp(50)));
                 tools.addView(new Colors(draft.color(role,colors[role])),lp(-1,dp(79)));
             }
             return;
@@ -492,14 +503,11 @@ final class JoiEditor extends Dialog {
         String[] names=page==0 ? new String[]{"Artwork","Filter","Adjust","Motion","Spatial","Photo","Color","Position","Looks"}
                 : page==1 ? new String[]{"Text","Logo","Font","Size","Spacing","Effects","Blend","Align","Show","Style"}
                 : new String[]{"Wash","Feather","Focus","Zoom","Automatic"};
-        String[] icons=page==0 ? new String[]{"▯","◑","☷","≈","◇","＋","◉","↔","Aa"}
-                : page==1 ? new String[]{"Aa","✒","Aa","ᴀA","A↔","✦","◐","≡","◉","Aa"}
-                : new String[]{"◒","≋","◎","＋","✦"};
         if (id==null && page==1) names[0]="Wrap";
         for (int i=0;i<names.length;i++) {
             if (id==null && (page==0 && i==5 || page==1 && i==1)) continue;
             int k=i;
-            circle(row,names[i],icons[i],sub==i?0xff38383d:SURFACE,sub==i,()->{
+            circle(row,names[i],"Aa",sub==i?0xff38383d:SURFACE,sub==i,()->{
                 if (page==0 && k==5) choose.accept(false);
                 else if (page==0 && k==8) looks();
                 else if (page==1 && k==0 && id!=null) title();

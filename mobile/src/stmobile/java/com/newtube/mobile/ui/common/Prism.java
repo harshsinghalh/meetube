@@ -17,7 +17,7 @@ public final class Prism extends View {
     private final float dp;
     private final int[] location=new int[2];
     private Shader rainbow;
-    private long start=-8000;
+    private long start=-8000, last=-8000;
     private boolean tracking,visible;
     private float phase,center=.5f;
     public Prism(Context c){
@@ -53,8 +53,10 @@ public final class Prism extends View {
     }
     public void pulse(){
         long t=SystemClock.uptimeMillis();
-        if(t-start>1400)phase=(center-.5f)*135;
-        start=t;invalidate();
+        // Keep one attack while dragging. Re-starting on MOVE makes a 120 Hz swipe invisible.
+        if(t-last>1420)start=t;
+        phase=(center-.5f)*135;
+        last=t;invalidate();
     }
     @Override protected void onAttachedToWindow(){super.onAttachedToWindow();mounted.put(this,true);visible=true;}
     @Override protected void onDetachedFromWindow(){mounted.remove(this);visible=false;super.onDetachedFromWindow();}
@@ -65,12 +67,12 @@ public final class Prism extends View {
         rainbow=new SweepGradient(w*.5f,h*.5f,colors,null);paint.setShader(rainbow);
     }
     @Override protected void onDraw(Canvas c){
-        if(rainbow==null||!visible||!ValueAnimator.areAnimatorsEnabled())return;
-        long now=SystemClock.uptimeMillis(),elapsed=now-start;
+        if(getHeight()==0||rainbow==null||!visible||!ValueAnimator.areAnimatorsEnabled())return;
+        long now=SystemClock.uptimeMillis(),elapsed=now-last;
         boolean active=elapsed<1420;
         if(!active && (!continuous||!hasWindowFocus()))return;
         float t=Math.min(1,elapsed/1420f),v=1-t;
-        float opacity=Math.max(continuous?.35f:0,Math.min(1,elapsed/96f)*Math.min(1,v*2.4f));
+        float opacity=Math.max(continuous?.35f:0,Math.min(1,(now-start)/96f)*Math.min(1,v*2.4f));
         float x=getWidth()*.5f,y=getHeight()*.5f;
         spin.setScale(x/y,1,x,y);
         spin.preRotate((now%9800)*360f/9800+phase+190*(1-v*v),x,y);

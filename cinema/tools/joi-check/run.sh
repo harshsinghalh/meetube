@@ -5,18 +5,30 @@ export ANDROID_SERIAL=${ANDROID_SERIAL:-emulator-5554}
 test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
 app=io.github.harshsinghalh.meetube.lighting
 mkdir -p results
+tools=$(cd "$(dirname "$0")" && pwd)
+measure_glass() {
+    local phase=$1
+    adb shell dumpsys display >"results/$phase-display.txt"
+    adb shell dumpsys SurfaceFlinger --latency >"results/$phase-vsync.txt"
+    timeout 900 adb shell am instrument -w -r -e stage glass "$app.joitest/check.JoiProbe" >"results/$phase.txt"
+    python3 "$tools/frames.py" "results/$phase.txt" --csv "results/$phase.csv" | tee "results/$phase-summary.txt"
+}
 adb shell wm size 810x1752
 adb shell wm density 320
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
 adb shell input keyevent 82
 adb install old.apk
-adb install -r new.apk
 adb install -t tests.apk
+# Opt into the paired benchmark on a disposable AVD with two signed versions.
+# Use a 1.0.16 baseline or newer exposing the MeeVision comparison control.
+if [[ ${MEASURE_GLASS:-0} = 1 ]]; then measure_glass before; fi
+adb install -r new.apk
 if [[ $(adb shell getprop ro.build.version.sdk | tr -d '\r') -ge 33 ]]; then
     adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
 fi
-adb shell dumpsys package "$app" | grep 'versionCode=10016'
+adb shell dumpsys package "$app" | grep 'versionCode=10017'
+if [[ ${MEASURE_GLASS:-0} = 1 ]]; then measure_glass after; fi
 adb logcat -c
 timeout 600 adb shell am instrument -w -r "$app.joitest/check.JoiProbe" > results/test.txt 2>&1 || true
 cat results/test.txt
