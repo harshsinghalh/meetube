@@ -74,6 +74,19 @@ public class HableTest {
         assertEquals(20,segmenter.accept(block).length);
     }
 
+    @Test public void constantSoundAtStartupDoesNotPermanentlyBlockTheNextPhrase() {
+        Segmenter segmenter=new Segmenter(true);
+        short[] noise=new short[WakePhrase.HOP],speech=new short[WakePhrase.HOP];
+        Arrays.fill(noise,(short)340);
+        Arrays.fill(speech,(short)2400);
+        for(int i=0;i<220;i++) assertNull(segmenter.accept(noise));
+        for(int i=0;i<10;i++) assertNull(segmenter.accept(speech));
+        for(int i=0;i<8;i++) assertNull(segmenter.accept(noise));
+        for(int i=0;i<22;i++) assertNull(segmenter.accept(speech));
+        for(int i=0;i<14;i++) assertNull(segmenter.accept(noise));
+        assertEquals(40,segmenter.accept(noise).length);
+    }
+
     @Test public void profileRoundtripAndCorruption() throws Exception {
         float[][][] phrases=new float[3][31][WakePhrase.DIM];
         for(float[][] p:phrases)for(float[] f:p)f[0]=1;

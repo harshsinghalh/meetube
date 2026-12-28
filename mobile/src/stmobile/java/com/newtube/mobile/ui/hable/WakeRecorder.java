@@ -11,7 +11,7 @@ import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Explicitly enabled only while the owning surface is in front. No service or network. */
+/** Local-only capture. The foreground dock, trainer and optional visible service share one lease. */
 final class WakeRecorder {
     interface Result {
         void finished(float[][] sample,String error);
@@ -22,17 +22,17 @@ final class WakeRecorder {
     private volatile boolean closed;
     private final File lock;
     private final Result result;
-    WakeRecorder(Context c, float[][][] templates,Result reply) {
+    WakeRecorder(Context c, float[][][] templates,boolean hey,Result reply) {
         lock=new File(c.getNoBackupFilesDir(),"hable-input.lock");
         result=reply;
-        AUDIO.execute(()->record(templates));
+        AUDIO.execute(()->record(templates,hey));
     }
     void stop(){ closed=true; }
-    private void record(float[][][] templates) {
+    private void record(float[][][] templates,boolean hey) {
         boolean training=templates==null;
         AudioRecord audio=null;
         short[] hop=new short[WakePhrase.HOP];
-        Segmenter detector=new Segmenter();
+        Segmenter detector=new Segmenter(hey);
         String error=null;
         float[][] match=null;
         try (RandomAccessFile f=new RandomAccessFile(lock,"rw"); var lease=f.getChannel().tryLock()) {
@@ -46,9 +46,13 @@ final class WakeRecorder {
             if(audio.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING) throw new IOException();
             for(int count=0;!closed;count++){
                 if (training && count>=450) {error="No clear phrase. Try again.";break;}
-                int n=audio.read(hop,0,hop.length);
-                if(n<=0) throw new IOException();
-                if(n!=hop.length) continue;
+                int used=0;
+                while(!closed && used<hop.length){
+                    int n=audio.read(hop,used,hop.length-used);
+                    if(n<=0) throw new IOException();
+                    used+=n;
+                }
+                if(closed)break;
                 float[][] features=detector.accept(hop);
                 if(training && count%3==0){
                     float value=detector.level;

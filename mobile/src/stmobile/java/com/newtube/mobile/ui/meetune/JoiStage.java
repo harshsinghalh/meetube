@@ -51,7 +51,7 @@ public final class JoiStage extends FrameLayout {
     private final LinearLayout chips, source;
     private final JoiButton star, add, play, shuffle, miniPlay, next, menu, back;
     private final ImageView thumb;
-    private final View mini, divider, progress;
+    private final View mini, divider, progress, hable;
     private final JoiDock dock;
     private final boolean card, showProgress;
     private final int washStyle, tap;
@@ -158,6 +158,8 @@ public final class JoiStage extends FrameLayout {
         back = button(Icon.DOWN, 19, actions::minimize);
         if (Option.DOCK.on(c)) { menu.setVisibility(GONE); back.setVisibility(GONE); }
         else dock.setVisibility(GONE);
+        hable = c instanceof Activity activity ? com.newtube.mobile.ui.hable.Hable.shortcut(activity) : null;
+        if (hable != null) addView(hable);
         mini = new View(c);
         addView(mini);
         mini.setContentDescription("Open Now Playing");
@@ -434,6 +436,8 @@ public final class JoiStage extends FrameLayout {
         }
         at(divider,edge,y-dp(6),span,Math.max(1,dp(.65f)));
         at(menu,right-dp(44),topInset+dp(6),dp(44),dp(44));
+        if (hable != null) at(hable, right-dp(menu.getVisibility()==VISIBLE ? 98 : 48),
+                topInset+dp(4), dp(48), dp(48));
         at(back,edge,topInset+dp(6),dp(44),dp(44));
         int size = Math.min(dp(48), w/7);
         y -= size+dp(12);

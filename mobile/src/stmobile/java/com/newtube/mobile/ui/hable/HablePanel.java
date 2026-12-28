@@ -19,6 +19,7 @@ final class HablePanel extends androidx.activity.ComponentDialog {
     private final Activity host;
     private final Profile p;
     private final HableOrb orb;
+    private final VoiceLight light;
     private final TextView status,mic,send,transcript;
     private final FrameLayout stage;
     private final LinearLayout field;
@@ -47,11 +48,13 @@ final class HablePanel extends androidx.activity.ComponentDialog {
         stage=new FrameLayout(a);
         stage.setOnClickListener(v->dismiss());
         stage.setContentDescription("Close Hable");
+        light=new VoiceLight(a,p.motion);
+        if(p.edges)stage.addView(light,new FrameLayout.LayoutParams(-1,-1));
         orb=new HableOrb(a);
-        orb.style(p.palette,p.motion);
+        orb.style(p.palette,p.motion,p.design);
         orb.setContentDescription("Hable · tap to type, hold for settings");
         int size=ui.dp(58+10*p.size);
-        stage.addView(orb,new FrameLayout.LayoutParams(size,size,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
+        stage.addView(orb,new FrameLayout.LayoutParams(HableOrb.widthFor(size,p.design),size,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
         transcript=new TextView(a);
         status=ui.text("",14,0xfffafaff);
         status.setGravity(Gravity.CENTER);
@@ -61,7 +64,9 @@ final class HablePanel extends androidx.activity.ComponentDialog {
         status.setBackground(LensSurface.panel(status,21));
         status.setVisibility(View.GONE);
         status.setMaxWidth(ui.dp(330));
-        stage.addView(status,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
+        FrameLayout.LayoutParams chip=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        chip.leftMargin=chip.rightMargin=ui.dp(14);
+        stage.addView(status,chip);
         field=new LinearLayout(a){
             @Override protected void onMeasure(int widthSpec,int heightSpec){
                 int width=Math.min(ui.dp(358),MeasureSpec.getSize(widthSpec));
@@ -137,7 +142,7 @@ final class HablePanel extends androidx.activity.ComponentDialog {
         super.show();
         Window w=getWindow();
         w.setLayout(-1,-1);
-        if(p.motion && android.animation.ValueAnimator.areAnimatorsEnabled()){
+        if(p.motion && (Build.VERSION.SDK_INT<26 || android.animation.ValueAnimator.areAnimatorsEnabled())){
             orb.setScaleX(.68f);orb.setScaleY(.68f);orb.setAlpha(0f);
             orb.animate().scaleX(1).scaleY(1).alpha(1).setDuration(200)
                 .setInterpolator(new android.view.animation.DecelerateInterpolator(2)).start();
@@ -149,7 +154,7 @@ final class HablePanel extends androidx.activity.ComponentDialog {
     private void place(){
         int height=stage.getHeight(), width=stage.getWidth();
         if(height<1||width<1)return;
-        int size=orb.getLayoutParams().width;
+        int size=orb.getLayoutParams().height;
         int y=center(width,height,size,p.vertical)-size/2;
         orb.setTranslationY(y);
         int above=y-ui.dp(6);
@@ -178,7 +183,7 @@ final class HablePanel extends androidx.activity.ComponentDialog {
         awaiting=null;
         if(recognition!=null){recognition.destroy();recognition=null;}
         if(speech!=null){speech.stop();speech.shutdown();speech=null;}
-        orb.state(HableOrb.State.STILL);
+        orb.state(HableOrb.State.STILL);light.signal(0);
         send.setText("Go");mic.setText(p.voice?"Speak":"Enable voice");
     }
     private void failure(String message){
@@ -249,7 +254,7 @@ final class HablePanel extends androidx.activity.ComponentDialog {
                         @Override public void onStart(String id){main.post(()->{if(turn==token)orb.state(HableOrb.State.SPEAKING);});}
                         @Override public void onAudioAvailable(String id,byte[] audio){
                             int peak=0;for(int i=1;i<audio.length;i+=8)peak=Math.max(peak,Math.abs(audio[i]));
-                            final float level=peak/128f;main.post(()->{if(turn==token)orb.signal(level);});
+                            final float level=peak/128f;main.post(()->{if(turn==token){orb.signal(level);light.signal(level);}});
                         }
                         @Override public void onDone(String id){main.post(()->{if(turn==token)dismiss();});}
                         @Override public void onError(String id){onDone(id);}
@@ -277,7 +282,7 @@ final class HablePanel extends androidx.activity.ComponentDialog {
                 private boolean active(){return isShowing() && token==turn && recognition!=null;}
                 @Override public void onReadyForSpeech(Bundle p){if(active()){orb.announceForAccessibility("Listening");status.setText(local?"Listening":"Listening · System");orb.state(HableOrb.State.LISTENING);}}
                 @Override public void onBeginningOfSpeech(){}
-                @Override public void onRmsChanged(float n){if(active())orb.signal((n+3)/14f);}
+                @Override public void onRmsChanged(float n){if(active()){orb.signal((n+3)/14f);light.signal((n+3)/14f);}}
                 @Override public void onBufferReceived(byte[] b){}
                 @Override public void onEndOfSpeech(){if(active()){status.setText("Processing…");orb.state(HableOrb.State.THINKING);}}
                 @Override public void onError(int e){if(active()){failure("No clear command. Speak again or type.");if(auto)main.postDelayed(close,2500);}}

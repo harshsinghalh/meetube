@@ -16,34 +16,106 @@ import com.newtube.mobile.ui.meetune.MeeTuneActivity;
 import com.newtube.mobile.ui.search.MobileSearchActivity;
 import com.newtube.mobile.ui.settings.MobileSettingsActivity;
 import com.newtube.mobile.ott.MyOttActivity;
+import com.newtube.mobile.ott.OttPlayer;
 import com.newtube.mobile.cinema.Cinema;
 import java.util.Objects;
 
-/** Scoped to the active app window. No accessibility service, system overlay, or screen sharing. */
+/** The active app window owns foreground input, including when My OTT runs in its own process. */
 public final class Hable implements Application.ActivityLifecycleCallbacks {
     public interface Ott { String command(Activity owner,String action,int amount,String language); }
     public static Ott ott;
     private static Hable instance;
     private Dock dock;
+    private HableService.Lease lease;
+    private Activity resumed;
+    private int generation;
+    static final String MUTED="com.newtube.mobile.hable.MUTED";
+
+    private final BroadcastReceiver stopReceiver=new BroadcastReceiver(){
+        @Override public void onReceive(Context context,Intent intent){
+            generation++;
+            if(lease!=null){lease.close();lease=null;}
+            if(dock!=null){
+                dock.stop();
+                if(dock.profile!=null){
+                    dock.profile.wake=false;
+                    dock.profile.background=false;
+                }
+                if(dock.panel!=null)dock.panel.dismiss();
+            }
+            if(resumed instanceof HableSettings settings)settings.disarm();
+        }
+    };
+
+    /** A small, static glass lens. The 48dp target is larger than the visible icon. */
+    public static View shortcut(Activity a) {
+        HableViews ui=new HableViews(a);
+        FrameLayout hit=new FrameLayout(a);
+        hit.setMinimumWidth(ui.dp(48));hit.setMinimumHeight(ui.dp(48));
+        FrameLayout lens=new FrameLayout(a);
+        lens.setBackground(com.newtube.mobile.ui.common.LensSurface.panel(lens,20));
+        HableOrb mark=new HableOrb(a);
+        mark.style(0,false,HableOrb.HALO);
+        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        lens.addView(mark,new FrameLayout.LayoutParams(ui.dp(36),ui.dp(36),Gravity.CENTER));
+        hit.addView(lens,new FrameLayout.LayoutParams(ui.dp(39),ui.dp(39),Gravity.CENTER));
+        hit.setContentDescription("Ask Hable");
+        hit.setFocusable(true);
+        hit.setForeground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x55c4ddff),null,null));
+        hit.setOnClickListener(v->activate(a));
+        hit.setOnLongClickListener(v->{if(!blocked(a))HableSettings.open(a);return true;});
+        hit.setAccessibilityDelegate(new View.AccessibilityDelegate(){
+            @Override public void onInitializeAccessibilityNodeInfo(View v,android.view.accessibility.AccessibilityNodeInfo info){
+                super.onInitializeAccessibilityNodeInfo(v,info);
+                info.setClassName(android.widget.Button.class.getName());
+            }
+        });
+        return hit;
+    }
+    public static void activate(Activity a){
+        if(blocked(a))return;
+        Dock d=instance==null?null:instance.dock;
+        if(d!=null && d.a==a && !d.closed){
+            if(d.profile==null)d.pending=true;
+            else if(!d.profile.show)HableSettings.open(a);
+            else d.open(false);
+        }
+    }
 
     public static void install(Application app) {
         if(instance!=null) return;
         instance=new Hable();
         app.registerActivityLifecycleCallbacks(instance);
+        androidx.core.content.ContextCompat.registerReceiver(app,instance.stopReceiver,
+            new IntentFilter(MUTED),androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
     }
     public static void lockChanged(Activity a) {
         if(instance!=null && instance.dock!=null && instance.dock.a==a) instance.dock.update();
     }
     @Override public void onActivityResumed(Activity a) {
         if(dock!=null){ dock.close(); dock=null; }
-        if (!(a instanceof MobilePlaybackActivity || a instanceof MeeTuneActivity ||
+        if(lease!=null){lease.close();lease=null;}
+        resumed=a;
+        int ticket=++generation;
+        if(a instanceof HableSettings)return;
+        Profile.load(a,p->{
+            if(ticket==generation && resumed==a && !a.isFinishing() && !a.isDestroyed() && p.background)
+                lease=HableService.hold(a);
+        });
+        if (!(a instanceof HableEntry || a instanceof OttPlayer || a instanceof MobilePlaybackActivity || a instanceof MeeTuneActivity ||
               a instanceof MobileBrowseActivity || a instanceof MobileSettingsActivity ||
               a instanceof MobileSearchActivity || (ott!=null && a.getClass().getName().equals("com.euthopiar.MainActivity")))) return;
         if(a.getWindow().getDecorView() instanceof FrameLayout)
             dock=new Dock(a,(FrameLayout)a.getWindow().getDecorView());
+        if(a instanceof HableEntry && dock!=null)dock.pending=true;
     }
     @Override public void onActivityPaused(Activity a) {
         if(dock!=null && dock.a==a){ dock.close(); dock=null; }
+        if(resumed==a){
+            resumed=null;
+            if(lease!=null){lease.close();lease=null;}
+        }
     }
     @Override public void onActivityDestroyed(Activity a){onActivityPaused(a);}
     @Override public void onActivityCreated(Activity a,Bundle b){}
@@ -55,10 +127,12 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
         return a.isFinishing() || a.isDestroyed() ||
                 (Build.VERSION.SDK_INT>=24 && a.isInPictureInPictureMode()) ||
                 a.getSystemService(KeyguardManager.class).isKeyguardLocked() ||
+                a instanceof OttPlayer player && player.hableSession()==null ||
                 a instanceof MobilePlaybackActivity && ((MobilePlaybackActivity)a).hableLocked() ||
                 ott!=null && "Locked".equals(ott.command(a,"LOCK",0,""));
     }
     static String session(Activity a) {
+        if(a instanceof OttPlayer player)return player.hableSession();
         if(ott!=null) return ott.command(a,"SESSION",0,"");
         if(a instanceof MeeTuneActivity) {
             String active=((MeeTuneActivity)a).hableSession();
@@ -69,6 +143,7 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
     }
     static String run(Activity a, Command cmd,String expected){
         if(blocked(a) || !Objects.equals(session(a),expected)) return "Screen changed. Try again.";
+        if(a instanceof OttPlayer player)return player.hableCommand(cmd);
         if(ott!=null){
             String reply=ott.command(a,cmd.kind.name(),cmd.amount,cmd.text);
             if(reply!=null) return reply;
@@ -117,7 +192,9 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
         Profile profile;
         HablePanel panel;
         WakeRecorder mic;
-        boolean closed,unavailable;
+        boolean closed,pending;
+        int failures;
+        long retryAfter;
         final Runnable check=this::update;
         final Runnable arm=this::listen;
         Dock(Activity activity, FrameLayout view){
@@ -142,19 +219,28 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
             Profile.load(a,p->{
                 if(closed)return;
                 com.newtube.mobile.ui.common.Prism.configure(p.shimmer);
-                if(!p.show)return;
                 profile=p;
+                if(!p.show){
+                    if(pending)HableSettings.open(a);
+                    if(a instanceof HableEntry)a.finish();
+                    return;
+                }
                 root.getViewTreeObserver().addOnWindowFocusChangeListener(this);
                 update();
             });
         }
         void update(){
             root.removeCallbacks(check);
-            if(closed || profile==null) return;
+            if(closed || profile==null || !profile.show) return;
             boolean blocked=blocked(a);
             if(blocked && panel!=null) panel.dismiss();
             boolean visible=!blocked && panel==null && a.hasWindowFocus();
-            if(visible && profile.wake && !unavailable) {
+            if(visible && pending){
+                pending=false;
+                open(false);
+                return;
+            }
+            if(visible && profile.wake && SystemClock.elapsedRealtime()>=retryAfter) {
                 if(mic==null){root.removeCallbacks(arm);root.postDelayed(arm,400);}
             } else stop();
             if((ott!=null && panel!=null) || profile.wake) root.postDelayed(check,850);
@@ -166,12 +252,19 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
         void listen(){
             if(closed || panel!=null || !profile.wake || blocked(a) || !a.hasWindowFocus() || mic!=null ||
                a.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) return;
-            mic=new WakeRecorder(a,profile.samples,new WakeRecorder.Result(){
+            if(Profile.muted(a)){profile.wake=false;return;}
+            mic=new WakeRecorder(a,profile.samples,profile.hey,new WakeRecorder.Result(){
                 public void level(float value){}
                 public void finished(float[][] sample,String error){
                     mic=null;stop();
                     if(closed || !a.hasWindowFocus() || blocked(a))return;
-                    if(error!=null){unavailable=true;Toast.makeText(a,error,Toast.LENGTH_SHORT).show();return;}
+                    if(error!=null){
+                        if(++failures==2)Toast.makeText(a,error,Toast.LENGTH_SHORT).show();
+                        retryAfter=SystemClock.elapsedRealtime()+Math.min(15000,400L<<Math.min(failures,5));
+                        update();return;
+                    }
+                    if(Profile.muted(a)){profile.wake=false;return;}
+                    failures=0;
                     open(true);
                 }
             });
@@ -180,7 +273,11 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
             if(closed || panel!=null || profile==null || !a.hasWindowFocus() || blocked(a)) return;
             stop();
             panel=new HablePanel(a,profile);
-            panel.setOnDismissListener(d->{panel=null;update();});
+            panel.setOnDismissListener(d->{
+                panel=null;
+                if(a instanceof HableEntry){a.finish();return;}
+                update();
+            });
             panel.show();
             if(profile.voice) panel.startVoice(auto);
             com.newtube.mobile.ui.common.Prism.pulseAll();

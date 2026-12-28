@@ -36,7 +36,7 @@ public final class Command {
     public static Command parse(String raw) {
         if (raw==null || raw.length()>160) return of(Kind.UNKNOWN);
         String s=raw.toLowerCase(Locale.ROOT).trim().replaceAll("[?!।.]+$","")
-                .replaceAll("[,\\s]+"," ").replaceFirst("^(?:hey )?(?:hable|hay bull|हेबल) ","")
+                .replaceAll("[,\\s]+"," ").replaceFirst("^(?:hey )?(?:hable|habble|hubble|hay bull|हेबल) ","")
                 .replaceFirst("^please ","").replaceFirst(" please$","");
         if (s.startsWith("search for ") && s.length()>11) return of(Kind.FIND,0,s.substring(11));
         if (s.contains(" and ")) {

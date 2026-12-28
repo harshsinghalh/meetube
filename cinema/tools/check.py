@@ -128,6 +128,19 @@ contains(ui/'ui/hable/HablePanel.java','createOnDeviceSpeechRecognizer', 'if(!co
 contains('cinema/ott/host/com/newtube/mobile/ott/EmbeddedOtt.java', 'HableOtt::command')
 require(activities['com.newtube.mobile.ui.hable.HableSettings'].get(android+'exported')=='false',
         'Hable settings must stay private')
+require(activities['com.newtube.mobile.ui.hable.HableEntry'].get(android+'exported')=='false',
+        'Hable notification actions must stay private')
+listener=next((s for s in manifest.findall('application/service')
+               if s.get(android+'name')=='com.newtube.mobile.ui.hable.HableService'), None)
+require(listener is not None and listener.get(android+'exported')=='false'
+        and listener.get(android+'foregroundServiceType')=='microphone'
+        and listener.get(android+'stopWithTask')=='true' and not list(listener),
+        'Review the private microphone service lifecycle')
+contains(ui/'ui/hable/HableService.java','START_NOT_STICKY', 'ACTION_SCREEN_OFF', 'STOP_FOREGROUND_REMOVE')
+contains(ui/'ui/hable/HomeLens.java','SpeechRecognizer.createOnDeviceSpeechRecognizer',
+         'FLAG_NOT_TOUCHABLE', 'Settings.canDrawOverlays')
+contains(ott/'OttPlayer.java', 'Hable.shortcut(this)', 'hableSession()')
+contains('cinema/ott/host/com/newtube/mobile/ott/EmbeddedOtt.java', 'Hable::shortcut')
 print('Hable command, player and privacy integration checked.')
 require(activities['com.newtube.mobile.ui.vision.VisionStudio'].get(android+'exported')=='false','MeeVision must stay private')
 contains(ui/'ui/hable/Hable.java','TwoFingerTap','Prism.touch')

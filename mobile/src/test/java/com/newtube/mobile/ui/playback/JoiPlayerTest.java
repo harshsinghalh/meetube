@@ -72,6 +72,32 @@ public class JoiPlayerTest {
         fail("No visible control " + label);
     }
 
+    private static View onlyAssistant(View root) {
+        var buttons = new java.util.ArrayList<View>();
+        root.findViewsWithText(buttons, "Ask Hable", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+        buttons.removeIf(v -> !v.isShown());
+        assertEquals(1, buttons.size());
+        View hit = buttons.get(0);
+        assertTrue(hit.isClickable() && hit.isFocusable() && hit.isLongClickable());
+        assertEquals(Math.round(root.getResources().getDisplayMetrics().density * 48), hit.getWidth());
+        return hit;
+    }
+
+    @Test public void videoOptionsFitSmallScreensAfterHidingAndRestoringMusic() {
+        var row = new android.widget.LinearLayout(org.robolectric.RuntimeEnvironment.getApplication());
+        for (int i = 0; i < 5; i++) row.addView(new View(row.getContext()), 48, 48);
+        for (int available = 220; available <= 900; available++) {
+            for (int visible : new int[]{5, 4, 2, 1}) {
+                for (int i = 1; i < 5; i++)
+                    row.getChildAt(i).setVisibility(i < visible ? View.VISIBLE : View.GONE);
+                int width = MobilePlaybackActivity.fitPlayerOptions(row, available, 48);
+                assertEquals(visible * Math.min(48, available / visible), width);
+                assertTrue(width <= available);
+                assertTrue(row.getChildAt(0).getLayoutParams().width >= 44);
+            }
+        }
+    }
+
     private static void render(View v, String name) throws Exception {
         Bitmap frame = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888);
         v.draw(new Canvas(frame));
@@ -96,6 +122,8 @@ public class JoiPlayerTest {
                 View root = parent.findViewById(R.id.meetune_player);
                 root.animate().cancel();
                 root.setAlpha(1);
+                layout(parent,360,720);
+                onlyAssistant(parent);
                 skin.notice("No connection");
                 layout(parent,360,720);
                 var hits = new java.util.ArrayList<View>();
@@ -285,9 +313,33 @@ public class JoiPlayerTest {
             assertEquals(View.VISIBLE,deck.getVisibility());
             assertEquals(420,deck.getLeft());
             assertEquals(420,deck.getWidth());
+            if (System.getenv("JOI_CAPTURES") != null) {
+                View root = parent.findViewById(R.id.meetune_player);
+                root.animate().cancel();
+                root.setAlpha(1);
+                deck.names("After Midnight", "MeeTune");
+                render(parent, "joiLandscape");
+            }
+            View assistant = onlyAssistant(parent);
+            assertSame(deck, assistant.getParent());
+            assertTrue(assistant.getLeft() > 320 && assistant.getTop() < 48);
+            for (int height = 280; height <= 420; height += 4) {
+                deck.insets(24, 24);
+                layout(deck, 568, height);
+                for (int i = 0; i < deck.getChildCount(); i++) {
+                    View other = deck.getChildAt(i);
+                    if (other == assistant || other.getVisibility() != View.VISIBLE) continue;
+                    assertFalse("Overlap at " + height + "dp: " + other.getContentDescription(),
+                            assistant.getRight() > other.getLeft() && assistant.getLeft() < other.getRight()
+                            && assistant.getBottom() > other.getTop() && assistant.getTop() < other.getBottom());
+                }
+            }
+            deck.insets(0, 0);
+            layout(parent,840,388);
             click(deck,"Play");
             click(deck,"Lyrics");
             layout(parent,840,388);
+            assertSame(assistant, onlyAssistant(parent));
             assertEquals(View.VISIBLE, parent.findViewById(R.id.meetune_player_lyrics_page).getVisibility());
             click(deck,"Lyrics");
             click(deck,"Pause");
@@ -316,14 +368,17 @@ public class JoiPlayerTest {
                 layout(parent,1080,2340);
                 assertEquals(View.VISIBLE,stage.getVisibility());
                 assertEquals(View.GONE,deck.getVisibility());
+                assertSame(stage, onlyAssistant(parent).getParent());
                 click(stage,"Open Now Playing");
                 layout(parent,1080,2340);
                 assertEquals(1080,deck.getWidth());
+                assertSame(deck, onlyAssistant(parent).getParent());
                 assertEquals(View.GONE,stage.getVisibility());
                 click(deck,i%2==0 ? "Lyrics" : "Up next");
                 layout(parent,1080,2340);
                 assertEquals(View.VISIBLE,deck.getVisibility());
                 assertEquals(View.VISIBLE,page.getVisibility());
+                assertSame(parent.findViewById(R.id.meetune_player_head), onlyAssistant(parent).getParent());
                 assertEquals(View.INVISIBLE,original.getVisibility());
                 click(deck,i%2==0 ? "Lyrics" : "Up next");
                 click(deck,"Show artwork");
@@ -399,6 +454,7 @@ public class JoiPlayerTest {
                 layout(parent,405,876);
                 assertEquals(View.VISIBLE,stage.getVisibility());
                 assertEquals(View.GONE,deck.getVisibility());
+                assertSame(stage, onlyAssistant(parent).getParent());
                 assertEquals(0,deck.getTranslationY(),.001f);
                 assertEquals(1,deck.getAlpha(),.001f);
             }
@@ -440,6 +496,7 @@ public class JoiPlayerTest {
             for (int i=0;i<40;i++) {
                 assertEquals(View.VISIBLE,stage.getVisibility());
                 assertEquals(View.GONE,deck.getVisibility());
+                assertSame(stage, onlyAssistant(parent).getParent());
                 assertTrue(stage.videoFoot()>0 && stage.videoFoot()<stage.getHeight());
                 click(stage,"Open full controls");
                 assertEquals(View.VISIBLE,deck.getVisibility());

@@ -20,6 +20,34 @@ public final class HableSettings extends Activity {
     private WakeRecorder recorder;
     private final float[][][] draft=new float[WakePhrase.EXAMPLES][][];
     private int count;
+    private HableService.Lease lease;
+    private boolean resumed;
+    private int revision;
+    private void unbind(){
+        revision++;
+        if(lease!=null){lease.close();lease=null;}
+    }
+    void disarm(){
+        unbind();
+        cancel();
+        if(p!=null){p.wake=false;p.background=false;render();}
+    }
+    // Hold the listener while the user can train a new phrase. Releasing this
+    // binding on Home lets the already-visible microphone service take over.
+    private void syncListener(){
+        if(!p.background){
+            unbind();
+            HableService.stop(this);
+            return;
+        }
+        if(!resumed || lease!=null)return;
+        int ticket=++revision;
+        Profile.load(this,saved->{
+            if(ticket!=revision || !resumed || !p.background || !saved.background || isFinishing())return;
+            lease=HableService.hold(this);
+            if(lease==null)notice.setText("Background listening is off. Check microphone and notification access.");
+        });
+    }
     public static void open(Activity a){a.startActivity(new Intent(a,HableSettings.class));}
     @Override protected void onCreate(Bundle saved){
         super.onCreate(saved);
@@ -66,6 +94,7 @@ public final class HableSettings extends Activity {
             cancel();
             boolean wasArmed=p.wake;
             change.accept(on);
+            if(!p.wake)p.background=false;
             p.save(this,p.wake && !wasArmed);
             render();
         });
@@ -85,10 +114,12 @@ public final class HableSettings extends Activity {
                 if(row.getChildAt(index).isSelected())return;
                 cancel();change.accept(index);p.save(this,false);
                 for(int k=0;k<row.getChildCount();k++)row.getChildAt(k).setSelected(k==index);
-                orb.style(p.palette,p.motion);
+                orb.style(p.palette,p.motion,p.design);
                 int side=ui.dp(58+10*p.size);
-                if (orb.getLayoutParams().width!=side) {
-                    orb.getLayoutParams().height=orb.getLayoutParams().width=side;
+                int width=HableOrb.widthFor(side,p.design);
+                if (orb.getLayoutParams().width!=width || orb.getLayoutParams().height!=side) {
+                    orb.getLayoutParams().height=side;
+                    orb.getLayoutParams().width=width;
                     orb.requestLayout();
                 }
             });
@@ -100,6 +131,7 @@ public final class HableSettings extends Activity {
         ui.add(page,row,7);
     }
     private void render(){
+        syncListener();
         page.removeAllViews();
         LinearLayout heading=ui.box(false);
         TextView name=ui.text("Hable",26,LensSurface.INK);
@@ -109,24 +141,26 @@ public final class HableSettings extends Activity {
         heading.addView(ui.button("Done",this::finish));
         ui.add(page,heading,0);
         orb=new HableOrb(this);
-        orb.style(p.palette,p.motion);
+        orb.style(p.palette,p.motion,p.design);
         orb.state(HableOrb.State.THINKING);
-        LinearLayout hero=ui.box(false);
+        LinearLayout hero=ui.box(true);
         hero.setBackground(LensSurface.panel(hero,26));
-        hero.setPadding(ui.dp(10),ui.dp(14),ui.dp(16),ui.dp(14));
+        hero.setPadding(ui.dp(12),ui.dp(12),ui.dp(12),ui.dp(16));
         int side=ui.dp(58+10*p.size);
-        LinearLayout.LayoutParams lens=new LinearLayout.LayoutParams(side,side);
-        lens.gravity=Gravity.CENTER_VERTICAL;
+        LinearLayout.LayoutParams lens=new LinearLayout.LayoutParams(HableOrb.widthFor(side,p.design),side);
+        lens.gravity=Gravity.CENTER_HORIZONTAL;
         hero.addView(orb,lens);
         notice=ui.text("Double-tap with two fingers. Tap the orb to type or hold it for settings.",15,0xffcddcf8);
-        notice.setGravity(Gravity.START);
+        notice.setGravity(Gravity.CENTER);
         notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        ui.weight(hero,notice,10);
+        ui.add(hero,notice,6);
         ui.add(page,hero,16);
+        choice("Assistant design",new String[]{"Halo","Cosmos","Liquid"},p.design,i->p.design=i);
         section("Appearance");
         toggle("Enable Hable",p.show,on->{p.show=on;if(!on)p.wake=false;});
         if(getPackageManager().resolveActivity(new Intent().setClassName(this,"com.euthopiar.HableCueSettings"),0)!=null)
             ui.add(page,ui.button("Captions and transcript style",()->startActivity(new Intent().setClassName(this,"com.euthopiar.HableCueSettings"))),12);
+        toggle("Voice edge light",p.edges,on->p.edges=on);
         toggle("Always shimmer on navigation",p.shimmer,on->{p.shimmer=on;com.newtube.mobile.ui.common.Prism.configure(on);});
         note("When off, the edge light follows gestures and Hable.");
         toggle("Animate while active",p.motion,on->p.motion=on);
@@ -146,16 +180,35 @@ public final class HableSettings extends Activity {
             note("The system service may send command audio online. Leave off for on-device recognition only.");
             choice("Speech language",new String[]{"Device","English","हिन्दी"},p.language,i->p.language=i);
             toggle("Speak replies offline",p.spoken,on->p.spoken=on);
-            section("Wake word  ·  Experimental");
-            note("Say Hable on its own, wait for Listening, then give a command. Listening uses battery and works only on supported screens while the app is in front. Other voices or media can trigger it.");
-            if(p.samples!=null && p.show)
-                toggle("Listen for Hable",p.wake,on->p.wake=on);
+            section("Hey Habble");
+            note("Say “Hey Habble” in one breath. Wait for the orb to listen before giving a command. Sound nearby can also trigger it.");
+            if(p.samples!=null && !p.hey) note("Your saved examples use the old phrase. Record all three again for “Hey Habble”.");
+            if(p.samples!=null && p.show){
+                toggle(p.hey?"Listen for Hey Habble":"Listen for saved phrase",p.wake,on->p.wake=on);
+                if(p.wake && Build.VERSION.SDK_INT>=26){
+                    note("Background mode keeps the microphone on while the phone is unlocked and shows a Stop notification. Detection stays on this device. It uses battery.");
+                    toggle("Listen outside MeeTube",p.background,on->{
+                        if(on && Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+                            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},452);
+                            on=false;
+                        }
+                        p.background=on;
+                    });
+                    if(p.background){
+                        boolean draw=android.provider.Settings.canDrawOverlays(this);
+                        note(draw?"The orb can appear on Home and over other apps.":"Allow display over other apps to see the orb on Home. Otherwise tap the wake notification.");
+                        ui.add(page,ui.button(draw?"Manage display access":"Allow display over other apps",this::displayAccess),8);
+                        if(Build.VERSION.SDK_INT<31 || !android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this))
+                            note("Automatic commands need Android’s offline speech service. Tap the notification or orb to continue manually.");
+                    }
+                }
+            }
             note("Record three examples in a quiet room. Only sound features stay on this device, outside backups. Raw recordings are discarded.");
             learn=ui.button(trainingLabel(),this::train);
             ui.add(page,learn,12);
         } else note("You can continue using typed commands without microphone access.");
         if(p.samples!=null || count>0) ui.add(page,ui.button("Forget voice examples",()->{
-            cancel();clearDraft();p.samples=null;p.wake=false;p.save(this,false);render();
+            cancel();clearDraft();p.samples=null;p.hey=false;p.wake=false;p.background=false;HableService.stop(this);p.save(this,false);render();
         }),8);
         section("Try saying");
         note("“Go back ten seconds and turn on English captions”\n“Speed 1.25”    “Show lyrics”    “Open queue”\n“Search for jazz”    “Open Joi editor”    “Open Aether”\n“Open My OTT”    “Pin this server”    “Stop listening”");
@@ -166,9 +219,9 @@ public final class HableSettings extends Activity {
     private void train(){
         if(recorder!=null){cancel();return;}
         if(!permitted() || !hasWindowFocus()) return;
-        learn.setText("Say Hable now  ·  Tap to stop");
+        learn.setText("Say “Hey Habble”  ·  Tap to stop");
         orb.state(HableOrb.State.LISTENING);
-        recorder=new WakeRecorder(this,null,new WakeRecorder.Result(){
+        recorder=new WakeRecorder(this,null,true,new WakeRecorder.Result(){
             public void level(float n){orb.signal(n);}
             public void finished(float[][] sample,String error){
                 recorder=null;orb.state(HableOrb.State.STILL);
@@ -179,15 +232,35 @@ public final class HableSettings extends Activity {
                 }
                 draft[count++]=sample;
                 if(count==draft.length){
-                    p.samples=draft.clone();clearDraft();
+                    p.samples=draft.clone();p.hey=true;p.background=false;clearDraft();
                     p.wake=false;p.save(HableSettings.this,false);render();
-                    Toast.makeText(HableSettings.this,p.show?"Ready. Turn on Listen for Hable.":"Enable Hable to enable wake.",Toast.LENGTH_LONG).show();
+                    Toast.makeText(HableSettings.this,p.show?"Ready. Turn on Listen for Hey Habble.":"Enable Hable to enable wake.",Toast.LENGTH_LONG).show();
                 } else learn.setText(trainingLabel());
             }
         });
     }
+    private void displayAccess(){
+        try{
+            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    android.net.Uri.parse("package:"+getPackageName())));
+        }catch(ActivityNotFoundException|SecurityException ex){
+            notice.setText("Display access unavailable. Use the notification instead.");
+        }
+    }
+    @Override protected void onResume(){
+        super.onResume();
+        resumed=true;
+        if(p!=null && p.wake && Profile.muted(this))disarm();
+        else if(p!=null && p.background)render();
+    }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
         super.onRequestPermissionsResult(code,permissions,results);
+        if(code==452 && p!=null){
+            p.background=p.wake && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;
+            p.save(this,false);render();
+            if(!p.background)notice.setText("Enable notifications to see and stop background listening.");
+            return;
+        }
         if(code!=451 || p==null) return;
         p.voice=permitted();p.wake=false;p.save(this,false);render();
         if(!p.voice) notice.setText("Microphone access is off. Type a command instead.");
@@ -196,5 +269,5 @@ public final class HableSettings extends Activity {
         if(recorder!=null){recorder.stop();recorder=null;learn.setText(trainingLabel());orb.state(HableOrb.State.STILL);}
     }
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(!focus)cancel();}
-    @Override protected void onPause(){cancel();super.onPause();}
+    @Override protected void onPause(){resumed=false;unbind();cancel();super.onPause();}
 }

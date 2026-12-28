@@ -288,7 +288,8 @@ public class MobilePlaybackActivity extends MobileActivity
     private boolean mTimeRemaining; // MEETUBE(issue #67): the time pill counts down, toggled by a tap
     /** Previous / play-pause / next, and the top-right options: they step aside while scrubbing. */
     @Nullable private View mTransport;
-    @Nullable private View mOptionsRow;
+    private ViewGroup mOptionsRow;
+    private View mHableButton;
     /** Over the top of the video: "Release to cancel" (seek bar). */
     @Nullable private TextView mTopPill;
     @Nullable private TextView mInfoPill;
@@ -1425,6 +1426,9 @@ public class MobilePlaybackActivity extends MobileActivity
         mSubtitlesButton = findViewById(R.id.mobile_player_subtitles);
         mMoreButton = findViewById(R.id.mobile_player_more);
         mSpeedButton = placeSpeedButton();
+        // The assistant follows the same auto-hide, lock and PiP lifecycle as all top controls.
+        mHableButton = com.newtube.mobile.ui.hable.Hable.shortcut(this);
+        mOptionsRow.addView(mHableButton, 0, new LinearLayout.LayoutParams(dp(48), dp(48)));
         mPrevButton = findViewById(R.id.mobile_player_previous);
         mNextButton = findViewById(R.id.mobile_player_next);
         // MEETUBE(glass): every control over the video sits on a see-through tinted disc (time: a
@@ -4373,7 +4377,12 @@ public class MobilePlaybackActivity extends MobileActivity
         ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) mTitleView.getLayoutParams();
         lp.setMarginStart(dp(full ? 16 : 104));
         lp.topMargin = dp(full ? 62 : 10);
-        lp.setMarginEnd(dp(full ? 16 : 148 + (mMeeTuneButton != null && mMeeTuneButton.getVisibility() == View.VISIBLE ? 48 : 0)));
+        // The controls can retain pre-rotation dimensions while hidden. Use the video box first.
+        int width = mVideoArea != null && mVideoArea.getWidth() > 0 ? mVideoArea.getWidth() : mControlsRoot.getWidth();
+        if (width <= 0) width = getResources().getDisplayMetrics().widthPixels;
+        width -= mControlsRoot.getPaddingLeft() + mControlsRoot.getPaddingRight();
+        int options = fitPlayerOptions(mOptionsRow, width - dp(100), dp(48));
+        lp.setMarginEnd(full ? dp(16) : options + dp(4));
         mTitleView.setLayoutParams(lp);
         // Landscape: centred on the top row's buttons (issue #165); upright: its first line at the top.
         // Both: TextView.setMinHeight leaves the View-level floor (the layout's minHeight) in place,
@@ -4382,6 +4391,26 @@ public class MobilePlaybackActivity extends MobileActivity
         mTitleView.setMinimumHeight(full ? 0 : dp(48));
         mTitleView.setGravity((full ? Gravity.TOP : Gravity.CENTER_VERTICAL) | Gravity.START);
         mPlayerAuthor.setVisibility(full ? View.VISIBLE : View.GONE);
+    }
+
+    /** Reserve only the visible controls. On narrow screens share available space so the
+     * music shortcut and the assistant can coexist without covering the audio button. */
+    static int fitPlayerOptions(ViewGroup row, int available, int preferred) {
+        int count = 0;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            if (row.getChildAt(i).getVisibility() != View.GONE) count++;
+        }
+        if (count == 0) return 0;
+        int cell = Math.max(1, Math.min(preferred, available / count));
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View child = row.getChildAt(i);
+            ViewGroup.LayoutParams params = child.getLayoutParams();
+            if (params.width != cell) {
+                params.width = cell;
+                child.setLayoutParams(params);
+            }
+        }
+        return count * cell;
     }
 
     /**
@@ -12795,6 +12824,8 @@ public class MobilePlaybackActivity extends MobileActivity
      */
     private void setScrubChrome(boolean scrubbing) {
         mScrubChromeHidden = scrubbing;
+        // A transparent View still receives touches, so hide the assistant during a seek.
+        if (mHableButton != null) mHableButton.setVisibility(scrubbing ? View.INVISIBLE : View.VISIBLE);
         float alpha = scrubbing ? 0f : 1f;
         long duration = scrubbing ? Motion.FADE_OUT_MS : Motion.FADE_IN_MS;
         for (View view : new View[] {mBackButton, mAudioButton, mSpeedButton, mTitleView, mPlayerAuthor, mOptionsRow, mTransport,

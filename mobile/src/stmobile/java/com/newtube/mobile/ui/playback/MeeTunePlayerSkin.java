@@ -165,6 +165,7 @@ public final class MeeTunePlayerSkin {
     private final LinearLayout mLyricLines;
     private final ImageView mHeadLike;
     private final ImageView mHeadMore;
+    @Nullable private View mHeadHable;
     private final ImageView mLyricsButton;
     private android.graphics.drawable.Drawable mLyricsButtonBg;
     /** Customize's Glacier player style: the same page restyled once, at build (applyGlacier). */
@@ -628,6 +629,17 @@ public final class MeeTunePlayerSkin {
         }
         if (mGlacier) applyGlacier();
         if (mMinimal) applyMinimal();
+        if (context instanceof android.app.Activity activity) {
+            // Weighted title text yields space without moving Like, More or the queue actions.
+            int size = Joi.dp(context, 48);
+            ViewGroup head = mRoot.findViewById(R.id.meetune_player_head);
+            mHeadHable = com.newtube.mobile.ui.hable.Hable.shortcut(activity);
+            head.addView(mHeadHable, 2, new LinearLayout.LayoutParams(size, size));
+            if (!joi) {
+                ((ViewGroup) mTitleRow).addView(com.newtube.mobile.ui.hable.Hable.shortcut(activity), 1,
+                        new LinearLayout.LayoutParams(size, size));
+            }
+        }
         if (joi) {
             Runnable add = () -> {
                 if (context instanceof android.app.Activity) Joi.add((android.app.Activity) context, mVideo);
@@ -743,6 +755,8 @@ public final class MeeTunePlayerSkin {
             mJoi.setLayoutParams(layout);
         }
         mJoi.beside(beside);
+        // The landscape deck stays on the right while lyrics and queue occupy the left pane.
+        if (mHeadHable != null) mHeadHable.setVisibility(beside && visible ? View.GONE : View.VISIBLE);
         mJoi.page(mMode == LYRICS, mMode == QUEUE, beside || (mVideoSong && !videoArtwork()));
         mArtRest = mLand || (mJoiCard && !mVideoSong) ? Joi.dp(mRoot.getContext(), 16) : 0;
         ((FadeImage)mArt).setFade(0);

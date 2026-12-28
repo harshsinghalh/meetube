@@ -3,6 +3,10 @@ package com.euthopiar
 import android.app.Activity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import com.euthopiar.ui.util.findActivity
 import com.euthopiar.ui.player.PlayerSidePanelType
 import com.euthopiar.ui.player.PlayerViewModel
 
@@ -11,6 +15,13 @@ object HableOtt {
     private class Binding(val owner: Activity, val session: Int, val player: PlayerViewModel)
     private var current: Binding? = null
     private var generation = 0
+
+    @Composable
+    internal fun Shortcut(modifier: Modifier) {
+        val create = HostHooks.hable ?: return
+        val owner = LocalContext.current.findActivity() ?: return
+        AndroidView(factory = { create.apply(owner) }, modifier = modifier)
+    }
 
     @Composable
     internal fun Bind(owner: Activity?, media: String, model: PlayerViewModel) {

@@ -22,6 +22,7 @@ public final class HostHooks {
         View create(Context context, int style);
     }
     public static java.util.function.BiFunction<Context,android.os.Bundle,Boolean> save = (context,changes) -> true;
+    public static java.util.function.Function<Activity,View> hable;
     public static Consumer<Activity> search = activity -> {};
     public static java.util.function.Function<Context,View> prism = View::new;
     public static Runnable pulse = () -> {};

@@ -29,6 +29,7 @@ final class JoiDeck extends FrameLayout {
     private final TextView title, artist, elapsed, format, remaining, output;
     private final JoiButton star, add, shuffle, previous, play, next, repeat, cast, lyrics, queue, more, down;
     private final Timeline bar;
+    private final View hable;
     private final Paint wash = new Paint(Paint.DITHER_FLAG);
     private boolean beside;
     private final boolean actions, modes, outputEnabled;
@@ -57,6 +58,9 @@ final class JoiDeck extends FrameLayout {
         star = key(Icon.STAR, 21, like);
         add = key(Icon.ADD, 22, save);
         down = key(Icon.DOWN, 22, controls::minimize);
+        hable = c instanceof android.app.Activity activity
+                ? com.newtube.mobile.ui.hable.Hable.shortcut(activity) : null;
+        if (hable != null) addView(hable);
         shuffle = key(Icon.SHUFFLE, 25, () -> {
             MeeTune.setShuffle(c, !MeeTune.shuffle(c));
             modes();
@@ -185,6 +189,7 @@ final class JoiDeck extends FrameLayout {
         lyrics.style(palette, words, false);
         queue.style(palette, upcoming, false);
         down.setVisibility(upcoming ? GONE : VISIBLE);
+        syncShortcut();
         down.setContentDescription(minimize ? "Minimize player" : words ? "Close lyrics" : "Show artwork");
         for (View v : new View[]{title, artist}) v.setVisibility(compact ? GONE : VISIBLE);
         star.setVisibility(!compact && actions ? VISIBLE : GONE);
@@ -274,9 +279,15 @@ final class JoiDeck extends FrameLayout {
         lp.height = Math.max(1, height);
     }
 
+    private void syncShortcut() {
+        // In portrait, lyrics and queue use their own header, above the scrolling page.
+        if (hable != null) hable.setVisibility(!beside && (words || queueOpen) ? GONE : VISIBLE);
+    }
+
     void beside(boolean value) {
         if (value == beside) return;
         beside = value;
+        syncShortcut();
         requestLayout();
         invalidate();
     }
@@ -322,12 +333,19 @@ final class JoiDeck extends FrameLayout {
         at(next, w/2+stride-size/2, center-size/2, size, size);
         int mid = center - Math.max(dp(56),Math.min(dp(110), usable/8));
         int badge = Math.min(dp(36), w/10);
-        int labelW = w-2*edge-(actions ? 2*badge+dp(18) : 0);
-        at(title, edge, mid-dp(28), labelW, dp(31));
-        at(artist, edge, mid+dp(3), labelW, dp(25));
-        at(add, right-badge, mid-badge/2, badge, badge);
-        at(star, right-2*badge-dp(8), mid-badge/2, badge, badge);
-        at(down, (w-dp(40))/2, top+dp(3), dp(40), dp(32));
+        // On short landscape windows the two header rows would collide. Keep the actions
+        // together and let the title marquee between the collapse and assistant targets.
+        boolean singleRow = !compact && hable != null && mid-top < dp(80);
+        int textStart = singleRow ? edge+dp(44) : edge;
+        int textEnd = singleRow ? right-dp(52) : right;
+        int labelW = textEnd-textStart-(actions ? 2*badge+dp(18) : 0);
+        if (singleRow) mid = Math.max(mid, top+dp(28));
+        at(title, textStart, mid-dp(28), labelW, dp(31));
+        at(artist, textStart, mid+dp(3), labelW, dp(25));
+        at(add, textEnd-badge, mid-badge/2, badge, badge);
+        at(star, textEnd-2*badge-dp(8), mid-badge/2, badge, badge);
+        at(down, singleRow ? edge : (w-dp(40))/2, top+dp(3), dp(40), dp(32));
+        if (hable != null) at(hable, right-dp(48), top+dp(3), dp(48), dp(48));
         int fade = washStyle == 2 ? dp(66) : washStyle == 1 ? dp(145) : dp(107);
         fadeFrom = compact ? center - dp(56) : mid - Math.min(fade, usable/6);
         fadeTo = compact ? center - dp(24) : mid + dp(42);

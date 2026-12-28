@@ -1,0 +1,6 @@
+PASS pointer drag, arrow keys, panel, saved choices
+PASS all button bounds and hit centers across 18 layouts
+PASS 120 switches, reset, preview and stop
+PASS denied access, simulated live microphone and track teardown
+PASS reduced motion and explorer navigation or WebGL fallback
+PASS no external requests or browser errors

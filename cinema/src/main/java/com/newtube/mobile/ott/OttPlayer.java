@@ -24,6 +24,8 @@ import com.newtube.mobile.cinema.LightStrip;
 import com.newtube.mobile.cinema.SakugaLayer;
 import com.newtube.mobile.cinema.SakugaMotion;
 import com.newtube.mobile.ui.common.HighRefresh;
+import com.newtube.mobile.ui.hable.Hable;
+import com.newtube.mobile.ui.hable.Command;
 
 /** Local documents and consented streams have separate data sources. No shared player singleton. */
 public class OttPlayer extends Activity {
@@ -82,7 +84,16 @@ public class OttPlayer extends Activity {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int)(112*dp),(int)(48*dp),Gravity.TOP|Gravity.START);
         lp.leftMargin = lp.topMargin = (int)(12*dp);
         screen.addView(close,lp);
-        view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)close::setVisibility);
+        View assistant=Hable.shortcut(this);
+        FrameLayout.LayoutParams ask=new FrameLayout.LayoutParams(Math.round(48*dp),Math.round(48*dp),
+                Gravity.TOP|Gravity.END);
+        ask.setMarginEnd(Math.round(12*dp));
+        ask.topMargin=lp.topMargin;
+        screen.addView(assistant,ask);
+        view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)visibility -> {
+            close.setVisibility(visibility);
+            assistant.setVisibility(visibility);
+        });
         setContentView(screen);
         if (!approved) {
             new AlertDialog.Builder(this).setTitle("Play in My OTT?")
@@ -155,6 +166,46 @@ public class OttPlayer extends Activity {
         engine.setMediaItem(item.build(),position);
         engine.setPlayWhenReady(play);
         engine.prepare();
+    }
+
+    // A local file or approved external stream owns its own transport. Never
+    // fall through to another player's controls or skip the consent dialog.
+    public String hableSession() {
+        return approved && engine!=null && failure==null ? "local/"+System.identityHashCode(engine) : null;
+    }
+
+    public String hableCommand(Command action) {
+        if(hableSession()==null) return "Player unavailable";
+        switch(action.kind){
+            case PLAY:
+                if(engine.getPlaybackState()==Player.STATE_ENDED)engine.seekToDefaultPosition();
+                engine.play();return "Play";
+            case PAUSE: engine.pause();return "Paused";
+            case SEEK: case ABSOLUTE:
+                if(!engine.isCurrentMediaItemSeekable() || engine.getDuration()<=0)return "Seeking unavailable";
+                engine.seekTo(action.target(engine.getCurrentPosition(),engine.getDuration()));
+                return "Position updated";
+            case SPEED: engine.setPlaybackSpeed(action.amount/100f);return "Speed "+(action.amount/100f)+"×";
+            case CAPTIONS: case AUDIO:
+                boolean text=action.kind==Command.Kind.CAPTIONS;
+                int type=text?androidx.media3.common.C.TRACK_TYPE_TEXT:androidx.media3.common.C.TRACK_TYPE_AUDIO;
+                var params=engine.getTrackSelectionParameters().buildUpon().clearOverridesOfType(type);
+                if(text && action.amount<0){
+                    engine.setTrackSelectionParameters(params.setTrackTypeDisabled(type,true).build());
+                    return "Captions off";
+                }
+                for(var group:engine.getCurrentTracks().getGroups()){
+                    if(group.getType()!=type)continue;
+                    for(int i=0;i<group.length;i++){
+                        if(!group.isTrackSupported(i) || !action.matchesLanguage(group.getTrackFormat(i).language))continue;
+                        var override=new androidx.media3.common.TrackSelectionOverride(group.getMediaTrackGroup(),i);
+                        engine.setTrackSelectionParameters(params.setTrackTypeDisabled(type,false).setOverrideForType(override).build());
+                        return text?"Captions on":"Audio updated";
+                    }
+                }
+                return "Track unavailable";
+            default: return "Unavailable in this player";
+        }
     }
 
     private void snapshot() {

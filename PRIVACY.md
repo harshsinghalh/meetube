@@ -1,6 +1,6 @@
 # Privacy Policy for MeeTube
 
-**Last updated:** December 24, 2026
+**Last updated:** December 28, 2026
 
 This Privacy Policy applies to **MeeTube**, an open-source YouTube client for
 Android phones (package ID `io.yash.meetube`). MeeTube is an
@@ -11,7 +11,7 @@ YouTube, or SmartTube's developer.
 
 MeeTube has **no backend of its own**, except a small relay used only while you
 are in a Party (section 5), and its developer collects **no personal data**. The app talks only to YouTube/Google, a small set of community services
-you can disable, and (for update checks) GitHub. There are no analytics, no
+you can disable, and (for update checks) GitHub. The Lighting build also includes optional Hable speech services described below. There are no analytics, no
 trackers, no advertising, and no crash reporting.
 
 ## 2. Data the developer collects
@@ -20,6 +20,27 @@ trackers, no advertising, and no crash reporting.
 MeeTube has no developer-controlled server, no account system of its own, and no telemetry or analytics frameworks (no Firebase, no Crashlytics, no
 Sentry, no ad SDKs). The developer does not receive, store, or have access to
 any information about you or your usage.
+
+### Hable voice controls in Lighting
+
+Voice and background listening start off. Using typed commands or the player
+shortcut does not require access to your microphone. If you choose to train
+“Hey Habble”, three examples are converted to voice features on the device.
+Raw samples are discarded. Features remain in app-private, no-backup storage
+until you use **Forget voice examples**, clear app data or uninstall.
+
+**Listen outside MeeTube** runs a microphone foreground service while the
+phone is unlocked. Use **Stop listening** in its notification to turn off wake
+detection. With separate **Display over other apps** approval, a successful
+match can show a short-lived Hable control over the launcher or another app.
+This access is optional. Without it, tap the wake notification. Neither the
+control nor the glow reads the contents of other windows. The detector can
+mistake nearby speech for your wake phrase. It cannot verify your identity.
+
+Automatic commands require Android's on-device recognizer. For manually
+started commands, enabling **Allow system speech fallback** permits the
+device's speech provider to process audio under its own policy, potentially
+online. Spoken searches use the same services as typed searches.
 
 ## 3. YouTube / Google
 

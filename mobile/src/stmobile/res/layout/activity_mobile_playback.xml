@@ -153,9 +153,7 @@
                     android:src="@drawable/ic_player_headphones"
                     android:tint="@color/mobile_player_audio_tint" />
 
-                <!-- paddingEnd must clear the full top-right options row (mobile_player_options):
-                     3 icon buttons * 48dp (no end margin) = 144dp. Otherwise the wrapped
-                     title runs under the leftmost option (cast) icon. -->
+                <!-- placeTitle reserves the current width of the options, including Hable. -->
                 <!-- MEETUBE(fullscreen): the title, and in the vertical fullscreen the channel under it
                      (placeTitle moves them below the top row there, YouTube's). -->
                 <LinearLayout
@@ -173,7 +171,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="104dp"
                     android:layout_marginTop="10dp"
-                    android:layout_marginEnd="148dp"
+                    android:layout_marginEnd="196dp"
                     android:background="@drawable/bg_mobile_menu_row"
                     android:ellipsize="end"
                     android:gravity="center_vertical|start"
@@ -209,7 +207,7 @@
 
                 </LinearLayout>
 
-                <!-- Top-right player options, YouTube-style trio: Cast, Subtitles/CC, and the
+                <!-- Top-right player options: Hable (added in code), Cast, Subtitles/CC, and the
                      gear. Everything else (quality, speed, PiP, the long tail) lives one level
                      down in the gear's bottom sheet (openPlayerMenu). -->
                 <LinearLayout

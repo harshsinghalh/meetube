@@ -23,6 +23,18 @@ def install(code, change):
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.semantics.setProgress
 import com.euthopiar.LocalEffects""")
+    # Keep the existing PiP, Cast and Lock controls anchored to the end of the row.
+    change(controls, """                .padding(horizontal = Dimens.spacing24, vertical = Dimens.spacing12)
+                .graphicsLayer { alpha = scrubAlpha },""", """                .padding(
+                    horizontal = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 380)
+                        Dimens.spacing8 else Dimens.spacing24,
+                    vertical = Dimens.spacing12
+                )
+                .graphicsLayer { alpha = scrubAlpha },""")
+    change(controls, "                if (isPipSupported && onEnterPip != null) {", """                if (!isScreenLocked && !isScrubbing) {
+                    com.euthopiar.HableOtt.Shortcut(Modifier.size(Dimens.minTouchTarget))
+                }
+                if (isPipSupported && onEnterPip != null) {""")
     change(controls, "var showTooltip by remember { mutableStateOf(false) }", """val press = rememberLiquidPressState()
     val progress = animateLiquidPressProgress(press.isPressed)
     val glass = LocalEffects.current.on("glass")
