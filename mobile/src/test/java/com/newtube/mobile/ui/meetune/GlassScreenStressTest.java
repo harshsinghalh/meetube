@@ -65,6 +65,7 @@ public class GlassScreenStressTest {
         String output=System.getenv("JOI_CAPTURES");
         long[] timings=new long[output==null ? Math.min(120,count) : count];
         long[] scheduled=new long[timings.length],started=new long[timings.length];
+        long[] inputTime=new long[timings.length],layoutTime=new long[timings.length];
         Bitmap bitmap=Bitmap.createBitmap(405,876,Bitmap.Config.ARGB_8888);
         Canvas canvas=new Canvas(bitmap);
         layout(root);
@@ -87,11 +88,15 @@ public class GlassScreenStressTest {
                 }
                 long start=System.nanoTime();
                 input.accept(i);
+                long dispatched=System.nanoTime();
                 if (root.isLayoutRequested()) layout(root);
+                long laidOut=System.nanoTime();
                 bitmap.eraseColor(0);
                 root.draw(canvas);
                 long finish=System.nanoTime();
                 timings[i]=finish-start;
+                inputTime[i]=dispatched-start;
+                layoutTime[i]=laidOut-dispatched;
                 started[i]=start-origin;
                 slot=Math.max(slot+1,(finish-origin)*120/1_000_000_000L+1);
                 assertEquals(1,canvas.getSaveCount());
@@ -102,9 +107,10 @@ public class GlassScreenStressTest {
             bitmap.recycle();
         }
         if (output!=null) try (var log=new PrintWriter(new File(output,name+".csv"))) {
-            log.println("sample,host_draw_ns,scheduled_offset_ns,start_offset_ns");
+            log.println("sample,host_draw_ns,scheduled_offset_ns,start_offset_ns,input_ns,layout_ns,draw_ns");
             for (int i=0;i<timings.length;i++) log.println(
-                    i+","+timings[i]+","+scheduled[i]+","+started[i]);
+                    i+","+timings[i]+","+scheduled[i]+","+started[i]+","+inputTime[i]+","+
+                    layoutTime[i]+","+(timings[i]-inputTime[i]-layoutTime[i]));
         }
     }
 

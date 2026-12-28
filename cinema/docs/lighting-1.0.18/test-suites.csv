@@ -1,0 +1,6 @@
+suite,tests,failures,errors,skipped
+com.newtube.mobile.ui.hable.HableSettingsUiTest,1,0,0,0
+com.newtube.mobile.ui.hable.HableUiTest,4,0,0,0
+com.newtube.mobile.ui.meetune.JoiAlbumTest,15,0,0,0
+com.newtube.mobile.ui.meetune.JoiEditorTest,8,0,0,0
+com.newtube.mobile.ui.meetune.GlassScreenStressTest,3,0,0,0

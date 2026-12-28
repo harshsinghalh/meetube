@@ -1,0 +1,53 @@
+dumpsys SurfaceFlinger --latency (first line, ns)
+8333333
+dumpsys display
+Service dumps disabled due to hung system process.
+
+Selected Android system log lines
+12-28 04:30:14.476 W/Watchdog( 2021): *** WATCHDOG KILLING SYSTEM PROCESS: Blocked in handler on main thread (main)
+12-28 04:37:19.089 W/Watchdog( 2424): *** WATCHDOG KILLING SYSTEM PROCESS: Blocked in handler on main thread (main)
+12-28 04:48:41.014 W/Watchdog( 2670): *** WATCHDOG KILLING SYSTEM PROCESS: Blocked in handler on main thread (main)
+12-28 05:05:39.123 W/Watchdog( 3033): Debugger connected: Watchdog is *not* killing the system process
+12-28 05:09:37.098 W/Watchdog( 3033): Debugger connected: Watchdog is *not* killing the system process
+12-28 05:10:43.617 W/Watchdog( 3033): Debugger connected: Watchdog is *not* killing the system process
+12-28 05:11:50.997 W/Watchdog( 3033): Debugger connected: Watchdog is *not* killing the system process
+12-28 05:12:59.843 W/Watchdog( 3033): Debugger connected: Watchdog is *not* killing the system process
+12-28 05:14:24.105 W/Watchdog( 3033): Debugger connected: Watchdog is *not* killing the system process
+12-28 05:16:06.783 W/Watchdog( 3033): Debugger connected: Watchdog is *not* killing the system process
+12-28 05:17:25.993 W/Watchdog( 3033): Debugger connected: Watchdog is *not* killing the system process
+12-28 05:18:03.056 E/ActivityManager( 3033): ANR in com.android.systemui
+12-28 05:18:43.827 W/Watchdog( 3033): Debugger connected: Watchdog is *not* killing the system process
+12-28 05:21:32.583 I/SurfaceFlinger( 1768): Boot is finished (3521621 ms)
+12-28 05:21:48.840 I/ActivityManager( 3033): User 0 state changed from BOOTING to RUNNING_LOCKED
+12-28 05:22:14.271 W/Watchdog( 3033): Debugger connected: Watchdog is *not* killing the system process
+12-28 05:25:24.961 W/Watchdog( 3033): Debugger connected: Watchdog is *not* killing the system process
+12-28 05:27:34.376 W/Watchdog( 3033): Debugger connected: Watchdog is *not* killing the system process
+12-28 05:28:29.019 E/ActivityManager( 3033): ANR in com.android.inputmethod.latin
+12-28 05:29:15.796 W/Watchdog( 3033): *** WATCHDOG KILLING SYSTEM PROCESS: Blocked in handler on foreground thread (android.fg), Blocked in handler on main thread (main)
+12-28 05:39:24.606 W/Watchdog( 4335): Debugger connected: Watchdog is *not* killing the system process
+12-28 05:42:14.774 W/Watchdog( 4335): Debugger connected: Watchdog is *not* killing the system process
+12-28 05:43:28.246 W/Watchdog( 4335): Debugger connected: Watchdog is *not* killing the system process
+12-28 05:44:16.978 E/ActivityManager( 4335): ANR in com.android.systemui
+12-28 05:44:48.260 W/Watchdog( 4335): Debugger connected: Watchdog is *not* killing the system process
+12-28 05:45:01.143 I/SurfaceFlinger( 1768): Boot is finished (4930178 ms)
+12-28 05:45:08.195 I/ActivityManager( 4335): User 0 state changed from BOOTING to RUNNING_LOCKED
+12-28 05:45:15.406 E/ActivityManager( 4335): ANR in com.android.networkstack
+12-28 05:49:26.779 E/ActivityManager( 4335): ANR in com.android.inputmethod.latin
+12-28 05:50:07.659 W/Watchdog( 4335): Debugger connected: Watchdog is *not* killing the system process
+12-28 05:52:07.749 W/Watchdog( 4335): Debugger connected: Watchdog is *not* killing the system process
+12-28 05:54:26.262 W/Watchdog( 4335): Debugger connected: Watchdog is *not* killing the system process
+12-28 05:55:49.574 W/Watchdog( 4335): Debugger connected: Watchdog is *not* killing the system process
+12-28 05:56:49.635 E/ActivityManager( 4335): ANR in com.android.systemui
+12-28 05:57:57.234 W/Watchdog( 4335): Debugger connected: Watchdog is *not* killing the system process
+
+Package manager response on the first 1.0.17 APK installation attempt
+Exception occurred while executing:
+java.lang.NullPointerException: Attempt to invoke virtual method 'void android.content.pm.PackageManagerInternal.freeStorage(java.lang.String, long, int)' on a null object reference
+	at com.android.server.StorageManagerService.allocateBytes(StorageManagerService.java:3263)
+	at android.os.storage.StorageManager.allocateBytes(StorageManager.java:2099)
+	at android.os.storage.StorageManager.allocateBytes(StorageManager.java:2156)
+	at com.android.server.pm.PackageInstallerSession.doWriteInternal(PackageInstallerSession.java:723)
+	at com.android.server.pm.PackageInstallerSession.write(PackageInstallerSession.java:670)
+
+Diagnostic detach
+Detached 2026-12-28T05:57:13.962015767Z
