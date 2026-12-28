@@ -27,7 +27,7 @@ adb install -r new.apk
 if [[ $(adb shell getprop ro.build.version.sdk | tr -d '\r') -ge 33 ]]; then
     adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
 fi
-adb shell dumpsys package "$app" | grep 'versionCode=10017'
+adb shell dumpsys package "$app" | grep 'versionCode=10018'
 if [[ ${MEASURE_GLASS:-0} = 1 ]]; then measure_glass after; fi
 adb logcat -c
 timeout 600 adb shell am instrument -w -r "$app.joitest/check.JoiProbe" > results/test.txt 2>&1 || true

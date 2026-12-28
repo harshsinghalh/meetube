@@ -22,7 +22,12 @@ final class JoiEditor extends Dialog {
     private final MeeTuneAdapter.Row row;
     private final Runnable saved;
     private final java.util.function.Consumer<Boolean> choose;
-    private final LinearLayout root, tools, tabs, trackList;
+    private final LinearLayout root, tabs, trackList;
+    private final FrameLayout toolSlot;
+    // Retain only the five top-level panels for the current draft. Detached
+    // panels are outside the layout, focus and accessibility hierarchies.
+    private final LinearLayout[] panels=new LinearLayout[TABS.length];
+    private LinearLayout tools;
     private final FrameLayout preview;
     private final JoiAlbum album;
     private final ArrayDeque<String> past=new ArrayDeque<>(),future=new ArrayDeque<>();
@@ -141,6 +146,8 @@ final class JoiEditor extends Dialog {
             public void artwork() {}
             public void more(View view) {}
             public void theme(JoiAlbum album,Joi.Palette colors) {
+                if (palette==null || palette.base!=colors.base || palette.ink!=colors.ink ||
+                        palette.detail!=colors.detail || palette.accent!=colors.accent) clearPanels();
                 palette=colors;
                 trackList.setBackgroundColor(colors.base);
                 now.setTextColor(colors.ink);
@@ -176,8 +183,8 @@ final class JoiEditor extends Dialog {
         }
         footer();
         album.load(photo,video);
-        tools=column();
-        root.addView(tools,lp(-1,-2));
+        toolSlot=new FrameLayout(a);
+        root.addView(toolSlot,lp(-1,-2));
         LinearLayout nav=line();
         root.addView(nav,lp(-1,dp(52)));
         undo=button("↶",()->travel(past,future));
@@ -411,13 +418,9 @@ final class JoiEditor extends Dialog {
         LinearLayout row=strip(65);
         for (int i=0;i<names.length;i++) {
             int k=i;
-            TextView t=button(names[i],()->set(key,k));
             boolean selected=draft.get(key)==i;
             GradientDrawable bg=round(SURFACE,13,false);
             if (selected) bg.setStroke(dp(2),WHITE);
-            t.setBackground(bg);
-            t.setTextColor(WHITE);
-            t.setSelected(selected);
             if (key.equals("crop")) {
                 String cover=photo==null?this.row.item.art:photo;
                 ImageView tile=new ImageView(a);
@@ -438,6 +441,10 @@ final class JoiEditor extends Dialog {
                 row.addView(box,lp(dp(71),-1));
                 continue;
             }
+            TextView t=text(names[i],13,WHITE);
+            t.setOnClickListener(v->{ Joi.feedback(v); set(key,k); });
+            t.setBackground(bg);
+            t.setSelected(selected);
             if (key.matches("f[0-3]") && k<JoiStyle.FAMILIES.length)
                 t.setTypeface(Typeface.create(JoiStyle.FAMILIES[k],Typeface.NORMAL));
             LinearLayout.LayoutParams lp=lp(dp(Math.max(75,names[i].length()*8+20)),dp(52));
@@ -469,8 +476,22 @@ final class JoiEditor extends Dialog {
         line.addView(seek,new LinearLayout.LayoutParams(0,dp(43),1));
         tools.addView(line,lp(-1,dp(43)));
     }
+    private void clearPanels() {
+        java.util.Arrays.fill(panels,null);
+    }
     private void controls() {
-        tools.removeAllViews();
+        boolean top=sub==0 && role==0;
+        LinearLayout next=top ? panels[page] : null;
+        if (next!=null && next==tools) return;
+        toolSlot.removeAllViews();
+        tools=next==null ? column() : next;
+        if (next==null) {
+            buildControls();
+            if (top) panels[page]=tools;
+        }
+        toolSlot.addView(tools,new FrameLayout.LayoutParams(-1,-2));
+    }
+    private void buildControls() {
         LinearLayout row=strip(79);
         if (page==2 || page==3) {
             int[] colors={palette.ink,palette.detail,palette.ink,WHITE,palette.base};
@@ -669,6 +690,7 @@ final class JoiEditor extends Dialog {
         return state.toString();
     }
     private void checkpoint() {
+        clearPanels();
         if (past.size()>=64) past.removeFirst();
         past.addLast(snapshot());
         future.clear();
@@ -695,6 +717,7 @@ final class JoiEditor extends Dialog {
         root.postOnAnimation(()->{ pending=false; if (isShowing()) refresh(); });
     }
     private void refresh() {
+        clearPanels();
         album.design(draft);
         done.setEnabled(defaults || inherit || !original.equals(draft.toString()) || !TextUtils.equals(photo,initialPhoto));
         done.setBackground(round(done.isEnabled()?accent:SURFACE,24,true));

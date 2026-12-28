@@ -87,8 +87,10 @@ public final class HableSettings extends Activity {
                 for(int k=0;k<row.getChildCount();k++)row.getChildAt(k).setSelected(k==index);
                 orb.style(p.palette,p.motion);
                 int side=ui.dp(58+10*p.size);
-                orb.getLayoutParams().height=orb.getLayoutParams().width=side;
-                orb.requestLayout();
+                if (orb.getLayoutParams().width!=side) {
+                    orb.getLayoutParams().height=orb.getLayoutParams().width=side;
+                    orb.requestLayout();
+                }
             });
             item.setPadding(ui.dp(3),ui.dp(5),ui.dp(3),ui.dp(5));
             LensSurface.control(item,24,true);

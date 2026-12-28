@@ -276,6 +276,49 @@ public class JoiEditorTest {
         }
     }
 
+    @Test public void revisitToolsWithoutRebuildingOrReplayingOldEdits() {
+        try (var controller=Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a=controller.get();
+            a.setTheme(R.style.Theme_NewTube);
+            Joi.Option.MOTION.set(a,0);
+            MeeTuneAdapter.Host host=(MeeTuneAdapter.Host)Proxy.newProxyInstance(getClass().getClassLoader(),
+                    new Class[]{MeeTuneAdapter.Host.class},(o,m,args)->null);
+            JoiEditor dialog=new JoiEditor(a,host,JoiEditor.defaultsPreview(a),null,
+                    logo->fail("Unexpected picker"),()->fail("Unexpected save"));
+            dialog.show();
+            View root=ReflectionHelpers.getField(dialog,"root");
+            View original=label(root,"Framed");
+            assertNotNull(original);
+            tap(root,"TITLE");
+            assertNull(label(root,"Framed"));
+            View wrap=label(root,"Two lines");
+            assertNotNull(wrap);
+            tap(root,"COLORS");
+            tap(root,"FONTS");
+            tap(root,"BACKGROUND");
+            tap(root,"ARTWORK");
+            assertSame(original,label(root,"Framed"));
+            tap(root,"TITLE");
+            assertSame(wrap,label(root,"Two lines"));
+            tap(root,"Two lines");
+            assertTrue(label(root,"Two lines").isSelected());
+            tap(root,"ARTWORK");
+            assertNotSame(original,label(root,"Framed"));
+            tap(root,"TITLE");
+            assertTrue(label(root,"Two lines").isSelected());
+            ((View)ReflectionHelpers.getField(dialog,"undo")).performClick();
+            tap(root,"ARTWORK");
+            tap(root,"TITLE");
+            assertFalse(label(root,"Two lines").isSelected());
+            ((View)ReflectionHelpers.getField(dialog,"redo")).performClick();
+            tap(root,"FONTS");
+            tap(root,"TITLE");
+            assertTrue(label(root,"Two lines").isSelected());
+            tap(root,"Cancel");
+            assertFalse(MeeTune.prefs(a).contains(JoiStyle.DEFAULT));
+        }
+    }
+
     @Test public void repeatedEditorOpenAndCancelNeverWritesThrough() {
         try (var controller=Robolectric.buildActivity(ComponentActivity.class).setup()) {
             ComponentActivity a=controller.get();
