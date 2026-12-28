@@ -15,6 +15,7 @@ import android.os.PowerManager;
 import android.view.View;
 import android.view.WindowManager;
 import org.robolectric.shadows.ShadowSettings;
+import org.robolectric.shadows.ShadowAudioRecord;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -203,6 +204,67 @@ public class HableWakeTest {
             reload();
             assertNull(HableService.hold(activity));
             assertNull(context.peekNextStartedService());
+        }
+    }
+
+    // Return partial reads like a real recorder, including a pause between words.
+    private static final class PhraseInput implements ShadowAudioRecord.AudioRecordSource {
+        final short[] first=pulse(27), second=pulse(11);
+        int offset;
+        @Override public int readInShortArray(short[] dest,int from,int length,boolean blocking){
+            int size=Math.min(length,123);
+            if(offset>=60*WakePhrase.HOP)return -1;
+            for(int i=0;i<size;i++,offset++){
+                int frame=offset/WakePhrase.HOP, col=offset%WakePhrase.HOP;
+                dest[from+i]=frame<12?first[col]:frame>=22 && frame<40?second[col]:0;
+            }
+            return size;
+        }
+    }
+
+    @Test public void twoWordAudioAfterHomeShowsLensOrTapNotificationAndRebindCleansUp() throws Exception {
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS);
+        var notifications=shadowOf(app.getSystemService(NotificationManager.class));
+        notifications.setNotificationsEnabled(true);
+        var p=enrolled();
+        p.motion=false;
+        p.samples=new float[][][]{segment(8),segment(10),segment(12)};
+        p.save(app,true);
+        assertTrue(reload().background);
+        var streams=new java.util.WeakHashMap<android.media.AudioRecord,PhraseInput>();
+        ShadowAudioRecord.setSourceProvider(record -> streams.computeIfAbsent(record, key -> new PhraseInput()));
+        var controller=Robolectric.buildService(HableService.class).create();
+        var service=controller.get();
+        shadowOf(service.getSystemService(PowerManager.class)).setIsInteractive(true);
+        shadowOf(service.getSystemService(KeyguardManager.class)).setKeyguardLocked(false);
+        var intent=new Intent(app,HableService.class);
+        try {
+            service.onBind(intent);
+            service.onStartCommand(intent,0,1);
+            for(boolean overlay:new boolean[]{false,true}){
+                ShadowSettings.setCanDrawOverlays(overlay);
+                service.onUnbind(intent);
+                shadowOf(Looper.getMainLooper()).idleFor(800,TimeUnit.MILLISECONDS);
+                reload();
+                ExecutorService audio=ReflectionHelpers.getStaticField(WakeRecorder.class,"AUDIO");
+                audio.submit(()->{}).get(20,TimeUnit.SECONDS);
+                shadowOf(Looper.getMainLooper()).idle();
+                HomeLens lens=ReflectionHelpers.getField(service,"lens");
+                assertEquals(overlay,lens!=null);
+                assertEquals(!overlay,notifications.getNotification(43181)!=null);
+                if(!overlay){
+                    var tap=shadowOf(notifications.getNotification(43181).contentIntent).getSavedIntent();
+                    assertEquals(HableEntry.class.getName(),tap.getComponent().getClassName());
+                }
+                service.onRebind(intent);
+                assertNull(notifications.getNotification(43181));
+                assertNull(ReflectionHelpers.getField(service,"lens"));
+                assertNull(ReflectionHelpers.getField(service,"mic"));
+            }
+        } finally {
+            controller.destroy();
+            ShadowSettings.setCanDrawOverlays(false);
+            ShadowAudioRecord.clearSource();
         }
     }
 

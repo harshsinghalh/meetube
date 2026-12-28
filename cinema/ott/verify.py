@@ -22,6 +22,20 @@ def verify_manifest():
     require(data.getroot().get("package") == "io.github.harshsinghalh.meetube.lighting", "Wrong host package")
     app = data.find("application")
     require(app.get(ns + "name") == "com.newtube.mobile.MobileMainApplication", "Wrong Application")
+    wake = "com.newtube.mobile.ui.hable."
+    listener = app.find(f"service[@{ns}name='{wake}HableService']")
+    require(listener is not None and listener.get(ns+"exported") == "false"
+            and listener.get(ns+"foregroundServiceType") == "microphone"
+            and listener.get(ns+"stopWithTask") == "true" and not listener.findall("intent-filter"),
+            "Review merged wake service exposure and lifetime")
+    for name in ("HableEntry", "HableSettings"):
+        activity = app.find(f"activity[@{ns}name='{wake}{name}']")
+        require(activity is not None and activity.get(ns+"exported") == "false"
+                and not activity.findall("intent-filter"), f"Unexpected public Hable entry {name}")
+    permissions = {p.get(ns+"name") for p in data.findall("uses-permission")}
+    required = {"RECORD_AUDIO","POST_NOTIFICATIONS","FOREGROUND_SERVICE",
+                "FOREGROUND_SERVICE_MICROPHONE","SYSTEM_ALERT_WINDOW"}
+    require({"android.permission."+key for key in required} <= permissions, "Missing Hable grant declaration")
     providers = [n for n in app.findall("provider") if n.get(ns+"name") == "com.newtube.mobile.ott.OttStyleProvider"]
     require(len(providers) == 1 and providers[0].get(ns+"exported") == "false"
             and providers[0].get(ns+"grantUriPermissions") == "false" and providers[0].get(ns+"process") is None

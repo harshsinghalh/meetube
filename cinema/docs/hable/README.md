@@ -37,7 +37,18 @@ Unzip the download and open **index.html** in a modern browser. The larger art i
 - For the interactive universe, select **Cosmos → Explore**. Rotate, pinch or scroll, choose one of nine destinations, or use keys 1–9. Reset with 0 and exit with Escape. This view requires WebGL 2.
 - Open the sliders to switch palettes, change the size, toggle motion or hide the landscape. Preferences stay in the current browser when local storage is available.
 
+[See a selected destination in Cosmos](screens/explorer.png)
+
 ## Verification
+
+[All 51 targeted Android host tests passed](android-tests.csv) with zero skipped cases. This includes 48 Hable and Joi tests and three My OTT tests. Two Android API levels exercise the notification permission rules. A simulated AudioRecord supplies the detector with partial buffers, including a pause between words. The test checks that the service opens the overlay when permitted, sends a notification otherwise, and releases the microphone and both surfaces on return to the app. A separate case exercises 100 foreground and background handoffs.
+
+The first combined My OTT run failed during the top bar exit and the dock transition. All 64 captured dock frames were identical. The dock passed in isolation. The top bar test now advances the same 460 ms of virtual time in 20 ms steps. Each screen uses its own Compose test worker. The combined run produced 102 distinct images in 120 frame captures. It checks the assistant alongside PiP, casting and lock controls, removal when hidden, locked or scrubbing, and 1,200 synthetic pointer updates through the scrubber. These are simulated inputs and renders.
+
+![My OTT expanded dock and moving seek thumb](screens/ott-scrub.png)
+
+All 11 local upstream merge and conflict scenarios passed, including the protected Hable and My OTT files. Eight additional tests cover the frame statistics parser and profiling command using fixed inputs. To exercise those tools on a connected Android 12+ device that supports FrameTimeline, select it using `ANDROID_SERIAL`, start an active Hable session and run `HABLE_MODE=active bash cinema/tools/profile_lighting.sh hable-run 45 hable timeline`. Repeat with the `hable-myott` scope and a fresh output directory while using My OTT.
+
 
 The [browser checks](browser.txt) exercise pointer and keyboard input, permission denial, a simulated microphone, track cleanup, state restoration, 120 rapid switches and 18 layouts. Run `node cinema/docs/hable/studio.test.cjs` with Playwright installed. Set `CHROMIUM` if Chromium is outside /usr/bin. A switch count is not a frame rate.
 

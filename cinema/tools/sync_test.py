@@ -38,7 +38,7 @@ def check(mode):
                 'mobile/build.gradle','mobile/src/stmobile/AndroidManifest.xml','cinema/src/main/res/values/cinema.xml',
                 *['mobile/src/stmobile/java/com/newtube/mobile/'+p+'.java' for p in [
                     'ui/playback/MobilePlaybackActivity','ui/playback/MeeTunePlayerSkin',
-                    'ui/hable/HablePanel','ui/hable/Hable','ui/vision/Vision',
+                    'ui/hable/HablePanel','ui/hable/Hable','ui/hable/HableService','ui/hable/HomeLens','ui/vision/Vision',
                     'player/HomePreviewPlayer','player/ShortsPeekPlayer','ui/browse/MobileBrowseActivity',
                     'ui/meetune/JoiArtwork','ui/meetune/JoiStripLoop', 'ui/meetune/MeeTuneActivity', 'ui/meetune/JoiDock','ui/meetune/JoiPortrait','ui/browse/GreetingOverlay','ui/common/Haptics','ui/settings/SettingsPages','update/AppUpdates']]]:
             (fork/name).parent.mkdir(parents=True,exist_ok=True)

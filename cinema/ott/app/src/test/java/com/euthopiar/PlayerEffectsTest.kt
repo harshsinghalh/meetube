@@ -51,65 +51,6 @@ class PlayerEffectsTest {
         assertFalse(PlaybackLanguageOptions.matchesLanguage("en","off"))
     }
 
-    @Test fun assistantSharesTopBarAndLeavesNoTargetWhenLockedScrubbingOrHidden() {
-        ShadowChoreographer.setPaused(true)
-        ShadowChoreographer.setFrameDelay(Duration.ofMillis(20))
-        val previous = HostHooks.hable
-        var calls = 0
-        try {
-            HostHooks.hable = java.util.function.Function { activity ->
-                android.view.View(activity).apply {
-                    contentDescription = "Ask Hable"
-                    setOnClickListener { calls++ }
-                }
-            }
-            Robolectric.buildActivity(ComponentActivity::class.java).setup().use { controller ->
-                val activity = controller.get()
-                val root = activity.window.decorView as ViewGroup
-                var locked by mutableStateOf(false)
-                var scrubbing by mutableStateOf(false)
-                var visible by mutableStateOf(true)
-                activity.setContent {
-                    WithEffects {
-                        PlayerTopBar(visible = visible, isScrubbing = scrubbing,
-                            title = "A long video title ".repeat(15), subtitle = null,
-                            isTvSeries = false, seasonNumber = null, episodeNumber = null,
-                            isScreenLocked = locked, onToggleLock = {}, isPipSupported = true,
-                            onEnterPip = {}, onBack = {})
-                    }
-                }
-                fun pump() = Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(460))
-                fun buttons() = root.descendants.filter { it.contentDescription == "Ask Hable" }.toList()
-                pump()
-                val hit = buttons().single()
-                assertEquals(96,hit.width)
-                assertTrue(hit.performClick())
-                assertEquals(1,calls)
-                val labels = root.descendants.filterIsInstance<RootForTest>().flatMap {
-                    it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true)
-                }.mapNotNull { it.config.getOrNull(SemanticsActions.OnClick)?.label }.toList()
-                assertTrue(labels.contains("Picture in Picture"))
-                assertTrue(labels.contains(activity.getString(R.string.myott_player_cast_external_desc)))
-                assertTrue(labels.contains(activity.getString(R.string.myott_player_lock_desc)))
-                locked = true
-                pump()
-                assertTrue(buttons().isEmpty())
-                locked = false
-                scrubbing = true
-                pump()
-                assertTrue(buttons().isEmpty())
-                scrubbing = false
-                pump()
-                assertEquals(1,buttons().size)
-                visible = false
-                pump()
-                assertTrue(buttons().isEmpty())
-            }
-        } finally {
-            HostHooks.hable = previous
-        }
-    }
-
     @Test fun accessibleDockAndScrubberSurviveSettingsChanges() {
         ShadowChoreographer.setPaused(true)
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(20))
@@ -286,6 +227,76 @@ class PlayerEffectsTest {
                 assertTrue(kotlin.math.abs(position-last*100000f)<=100f)
             }
             pump()
+        }
+    }
+}
+
+// The guest library forks once per class. A second Compose activity in the
+// same worker otherwise inherits the previous paused Choreographer.
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w860dp-h390dp-land-xhdpi")
+class PlayerEffectsTopBarTest {
+    @Test fun assistantSharesTopBarAndLeavesNoTargetWhenLockedScrubbingOrHidden() {
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(20))
+        val previous = HostHooks.hable
+        var calls = 0
+        try {
+            HostHooks.hable = java.util.function.Function { activity ->
+                android.view.View(activity).apply {
+                    contentDescription = "Ask Hable"
+                    setOnClickListener { calls++ }
+                }
+            }
+            Robolectric.buildActivity(ComponentActivity::class.java).setup().use { controller ->
+                val activity = controller.get()
+                val root = activity.window.decorView as ViewGroup
+                var locked by mutableStateOf(false)
+                var scrubbing by mutableStateOf(false)
+                var visible by mutableStateOf(true)
+                activity.setContent {
+                    WithEffects {
+                        PlayerTopBar(visible = visible, isScrubbing = scrubbing,
+                            title = "A long video title ".repeat(15), subtitle = null,
+                            isTvSeries = false, seasonNumber = null, episodeNumber = null,
+                            isScreenLocked = locked, onToggleLock = {}, isPipSupported = true,
+                            onEnterPip = {}, onBack = {})
+                    }
+                }
+                // Advance the paused Compose clock one frame at a time. A single jump
+                // can start the exit tween without running its completion frame.
+                fun pump() = repeat(23) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20))
+                }
+                fun buttons() = root.descendants.filter { it.contentDescription == "Ask Hable" }.toList()
+                pump()
+                val hit = buttons().single()
+                assertEquals(96,hit.width)
+                assertTrue(hit.performClick())
+                assertEquals(1,calls)
+                val labels = root.descendants.filterIsInstance<RootForTest>().flatMap {
+                    it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true)
+                }.mapNotNull { it.config.getOrNull(SemanticsActions.OnClick)?.label }.toList()
+                assertTrue(labels.contains("Picture in Picture"))
+                assertTrue(labels.contains(activity.getString(R.string.myott_player_cast_external_desc)))
+                assertTrue(labels.contains(activity.getString(R.string.myott_player_lock_desc)))
+                locked = true
+                pump()
+                assertTrue(buttons().isEmpty())
+                locked = false
+                scrubbing = true
+                pump()
+                assertTrue(buttons().isEmpty())
+                scrubbing = false
+                pump()
+                assertEquals(1,buttons().size)
+                visible = false
+                pump()
+                assertTrue(buttons().isEmpty())
+            }
+        } finally {
+            HostHooks.hable = previous
         }
     }
 }
