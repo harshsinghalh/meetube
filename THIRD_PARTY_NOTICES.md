@@ -109,3 +109,14 @@ LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
+
+## Joyride in the optional Lighting build
+
+[Joyride](https://github.com/fundotinc/joyride/tree/a1ff07875a8c7a46feb007eba7f57032b617ab0e)
+by Thomas Dimson and contributors is included under the
+[MIT license](cinema/joyride/LICENSE). The original notices in the setup artwork
+identify the [Apache 2.0 license](cinema/joyride/NOTICE-APACHE-2.0).
+The fork adds the Lighting host integration, scoped resources, microphone
+coordination, authentication checks and Android session identity. The WebRTC
+Android dependency is provided by [webrtc-sdk](https://github.com/webrtc-sdk/android).
+Joyride is experimental and independent of OpenAI.

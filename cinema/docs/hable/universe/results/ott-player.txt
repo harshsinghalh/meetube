@@ -1,0 +1,11 @@
+JUnit version 4.13.2
+..
+Time: 280.606
+
+OK (2 tests)
+
+JUnit version 4.13.2
+.
+Time: 186.644
+
+OK (1 test)

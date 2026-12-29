@@ -1,3 +1,9 @@
+# Hable · Lighting 1.0.20 preview
+
+[Universe, glass input and test results](universe/README.md) · [Joyride sign-in and controls](../../joyride/README.md)
+
+The offline visualizer below covers the preceding release. Use the new guide for current Android and desktop behavior.
+
 # Hable · Lighting 1.0.19 preview
 
 [Download the offline visualizer](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/heads/meetune/hable-studio/cinema/docs/hable/Hable-Studio.zip) · [HTML](index.html) · [File checksums](SHA256SUMS) · [Wake test results](wake.csv)

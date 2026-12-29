@@ -1,0 +1,57 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="jr_app_name" translatable="false">Joyride</string>
+    <string name="jr_skydive_access_title">Skydive isn\'t available on your account</string>
+    <string name="jr_skydive_access_detail">Skydive is available with ChatGPT Pro in supported regions outside the EU, Switzerland and the UK. <a href="https://openai.com/index/meet-skydive/">Learn&#160;more</a></string>
+    <string name="jr_switch_account">Switch account or workspace</string>
+    <string name="jr_controls_name">Lighting · Joyride Controls</string>
+    <string name="jr_controls_wait">Connecting to Joyride Controls…</string>
+    <string name="jr_controls_timeout">Joyride Controls didn’t connect. Tap Start to try again.</string>
+    <string name="jr_controls_hint">Tap %1$s.\nBlocked? Return to Lighting.</string>
+    <string name="jr_home_credit">An experiment by <a href="https://x.com/fundotinc">fun.inc</a>\nNot affiliated with OpenAI</string>
+    <string name="jr_more_options">More options</string>
+    <string name="jr_session_limit">Session limit</string>
+    <plurals name="jr_session_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="jr_replay_setup">Replay setup</string>
+    <string name="jr_sign_out">Sign out</string>
+    <string name="jr_widget_name">Start Joyride</string>
+    <string name="jr_widget_description">Start a voice session with Joy.</string>
+    <string name="jr_add_widget">Add Widget to Home</string>
+    <string name="jr_add_tile">Add to Quick Settings</string>
+    <string name="jr_tile_active">Active</string>
+    <string name="jr_tile_inactive">Inactive</string>
+    <string name="jr_tile_already_added">Joyride is already in Quick Settings.</string>
+    <string name="jr_manual_tile">Open Quick Settings, tap Edit, and add Joyride.</string>
+    <string name="jr_manual_widget">Touch and hold an empty spot on your Home screen, then choose Widgets → Joyride → Start Joyride.</string>
+    <!-- The animation paints each dot independently. -->
+    <string name="jr_connecting" tools:ignore="TypographyEllipsis">Connecting...</string>
+    <string name="jr_listening">Listening</string>
+    <string name="jr_mute_microphone">Mute microphone</string>
+    <string name="jr_unmute_microphone">Unmute microphone</string>
+    <string name="jr_microphone_muted">Microphone muted</string>
+    <string name="jr_connecting_muted">Connecting with microphone muted…</string>
+    <string name="jr_voice_greeting">"Let's ride!"</string>
+    <string name="jr_working">Working</string>
+    <string name="jr_access">During a session, Joyride reads the focused window, taps, swipes and edits text on your behalf. Screen sharing starts separately. Return to Lighting and tap Stop to end control.</string>
+    <string name="jr_meet_joy">Open the foil pouch to meet Joy</string>
+    <string name="jr_greeting">"Hi, I'm Joy."</string>
+    <string name="jr_sharing_notice">Start shares your screen with OpenAI. Voice sessions also share your microphone. Stop ends sharing and control.</string>
+    <string name="jr_enable_controls">Turn on %1$s to let Joy read screens, tap and type during a session. Skip to keep access off.</string>
+    <string name="jr_access_help_title">Did Android block Joyride?</string>
+    <string name="jr_access_help">In App info, tap ⋮ and choose\n<b>Allow restricted settings</b>.</string>
+    <string name="jr_open_app_info">Open App info</string>
+    <string name="jr_retry_title">Back to Accessibility</string>
+    <string name="jr_retry_help">Tap <b>^1</b>, then turn on\n<b>Use ^1</b>.</string>
+    <string name="jr_still_blocked">Still blocked?</string>
+    <string name="jr_open_accessibility">Open Accessibility</string>
+    <string name="jr_start_voice">Start Joyride with voice</string>
+    <string name="jr_stop_session">Stop Joyride</string>
+    <string name="jr_session_active">Joyride is active</string>
+    <string name="jr_sign_in_channel">Sign-in</string>
+    <string name="jr_signing_in">Signing in to ChatGPT…</string>
+    <string name="jr_return_to_finish">Return to Lighting to finish signing in. You can close this tab.</string>
+    <string name="jr_login_cancelled">Sign-in didn’t complete. Return to Lighting to try again.</string>
+    <string name="jr_pill_timeout">Max session length hit</string>
+</resources>

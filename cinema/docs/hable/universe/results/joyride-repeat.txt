@@ -1,0 +1,14 @@
+✔ the packaged auth boundary exposes only denial categories (239.063119ms)
+✔ typed startup waits for the matching receipt and never retries on stale responses (106.500381ms)
+✔ an interrupt or withheld Android permission while aiming cancels the pending tap (80.964886ms)
+✔ an unresolved or declined safety decision never emits a device action (70.767618ms)
+✔ offline JS bridge measures 12,000 rotation cycles and denies stale input (29808.781601ms)
+ℹ Node v24.22.3 host CPU, synthetic metadata, no codecs or device. {"cycles":12000,"elapsedMs":25176.947,"p50Ms":0.1847,"p95Ms":9.2161,"p99Ms":30.7888,"p100Ms":769.6256}
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 32399.123637

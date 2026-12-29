@@ -1,0 +1,6 @@
+PASS quiet opening, drag vs tap, keyboard, glow, reduced motion and draft
+PASS local speech event routing, 30-second timer callbacks, review before execution
+PASS appearance persistence, lens and pin toggles, role preservation, six layouts
+PASS MeeTune silent PCM playback, pause, seek, resume and working transitions
+PASS 200 consecutive command bar toggles with graphics and speech unavailable
+PASS stale recognition, no second microphone, 24 scene changes, typed navigation, GPU and speech fallback

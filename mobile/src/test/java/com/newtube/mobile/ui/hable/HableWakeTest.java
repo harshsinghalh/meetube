@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.Application;
 import android.app.KeyguardManager;
 import android.app.Notification;
+import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Intent;
@@ -19,6 +20,7 @@ import org.robolectric.shadows.ShadowAudioRecord;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -204,6 +206,95 @@ public class HableWakeTest {
             reload();
             assertNull(HableService.hold(activity));
             assertNull(context.peekNextStartedService());
+        }
+    }
+
+    @Test public void blockingStopChannelPreventsStartingTheListener() {
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS);
+        var manager=app.getSystemService(NotificationManager.class);
+        shadowOf(manager).setNotificationsEnabled(true);
+        assertTrue(HableService.permitted(app));
+        manager.createNotificationChannel(new NotificationChannel("hable_listening","Listening",NotificationManager.IMPORTANCE_NONE));
+        assertFalse(HableService.permitted(app));
+        try(var host=Robolectric.buildActivity(Activity.class).setup()){
+            assertNull(HableService.hold(host.get()));
+            assertNull(shadowOf(app).peekNextStartedService());
+        }
+    }
+
+    @Test public void blockingStopChannelWhileRecordingReleasesMicAndCancelsRearm() throws Exception {
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS);
+        var manager=app.getSystemService(NotificationManager.class);
+        shadowOf(manager).setNotificationsEnabled(true);
+        enrolled().save(app,true);
+        assertTrue(reload().background);
+        var controller=Robolectric.buildService(HableService.class).create();
+        var service=controller.get();
+        shadowOf(service.getSystemService(PowerManager.class)).setIsInteractive(true);
+        shadowOf(service.getSystemService(KeyguardManager.class)).setKeyguardLocked(false);
+        var reading=new CountDownLatch(1);
+        var resume=new CountDownLatch(1);
+        ShadowAudioRecord.setSourceProvider(record -> new ShadowAudioRecord.AudioRecordSource(){
+            @Override public int readInShortArray(short[] dest,int from,int length,boolean blocking){
+                reading.countDown();
+                try{resume.await(15,TimeUnit.SECONDS);}
+                catch(InterruptedException e){Thread.currentThread().interrupt();}
+                return -1;
+            }
+        });
+        try {
+            service.onStartCommand(new Intent(app,HableService.class),0,1);
+            var main=shadowOf(Looper.getMainLooper());
+            main.idleFor(850,TimeUnit.MILLISECONDS);
+            reload();
+            assertTrue(reading.await(15,TimeUnit.SECONDS));
+            WakeRecorder recorder=ReflectionHelpers.getField(service,"mic");
+            assertNotNull(recorder);
+            var change=new Intent(NotificationManager.ACTION_NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED)
+                    .setPackage(app.getPackageName());
+            manager.createNotificationChannel(new NotificationChannel("other","Other",NotificationManager.IMPORTANCE_NONE));
+            app.sendBroadcast(change);
+            main.idle();
+            assertSame(recorder,ReflectionHelpers.getField(service,"mic"));
+            manager.createNotificationChannel(new NotificationChannel("hable_listening","Listening",NotificationManager.IMPORTANCE_NONE));
+            app.sendBroadcast(change);
+            main.idle();
+            assertTrue(shadowOf(service).isStoppedBySelf());
+            assertTrue(shadowOf(service).isForegroundStopped());
+            assertEquals(Boolean.TRUE,ReflectionHelpers.getField(recorder,"closed"));
+            assertNull(ReflectionHelpers.getField(service,"mic"));
+            Handler handler=ReflectionHelpers.getField(service,"handler");
+            Runnable arm=ReflectionHelpers.getField(service,"arm");
+            assertFalse(handler.hasCallbacks(arm));
+        } finally {
+            resume.countDown();
+            controller.destroy();
+            ExecutorService audio=ReflectionHelpers.getStaticField(WakeRecorder.class,"AUDIO");
+            audio.submit(()->{}).get(20,TimeUnit.SECONDS);
+            ShadowAudioRecord.clearSource();
+        }
+    }
+
+    @Test public void appNotificationBlockCancelsPendingStart() {
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS);
+        var alerts=shadowOf(app.getSystemService(NotificationManager.class));
+        alerts.setNotificationsEnabled(true);
+        var controller=Robolectric.buildService(HableService.class).create();
+        var service=controller.get();
+        shadowOf(service.getSystemService(PowerManager.class)).setIsInteractive(true);
+        shadowOf(service.getSystemService(KeyguardManager.class)).setKeyguardLocked(false);
+        try {
+            service.onStartCommand(new Intent(app,HableService.class),0,1);
+            Handler handler=ReflectionHelpers.getField(service,"handler");
+            Runnable arm=ReflectionHelpers.getField(service,"arm");
+            assertTrue(handler.hasCallbacks(arm));
+            alerts.setNotificationsEnabled(false);
+            app.sendBroadcast(new Intent(NotificationManager.ACTION_APP_BLOCK_STATE_CHANGED).setPackage(app.getPackageName()));
+            shadowOf(Looper.getMainLooper()).idle();
+            assertTrue(shadowOf(service).isStoppedBySelf());
+            assertFalse(handler.hasCallbacks(arm));
+        } finally {
+            controller.destroy();
         }
     }
 

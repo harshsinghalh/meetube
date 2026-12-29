@@ -6,6 +6,7 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Shader;
 import android.text.TextPaint;
 import android.util.AttributeSet;
@@ -29,7 +30,15 @@ public class GlowEditText extends AppCompatEditText {
     private static int sOn = -1;
 
     private final int[] mColors = new int[SIRI.length];
-    private final Runnable mSettle = () -> fadeTo(0f);
+    private final Matrix mShift = new Matrix();
+    @Nullable private LinearGradient mGradient;
+    private int mLastWidth, mLastBase;
+    private float mLastGlow;
+    private boolean mMotion = true;
+    private final Runnable mSettle = () -> {
+        if (canAnimate()) fadeTo(0f);
+        else stopGlow();
+    };
     private float mGlow;
     private float mPhase;
     @Nullable
@@ -61,9 +70,32 @@ public class GlowEditText extends AppCompatEditText {
         }
     }
 
+    /** The local assistant can disable motion without changing Search preferences. */
+    public void setGlowMotion(boolean enabled) {
+        mMotion = enabled;
+        if (!enabled) stopGlow();
+    }
+
+    private boolean canAnimate() {
+        return mMotion && (android.os.Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled());
+    }
+
+    @Override protected void onVisibilityChanged(android.view.View changed, int visibility) {
+        super.onVisibilityChanged(changed, visibility);
+        if (visibility != VISIBLE && mSettle != null) stopGlow();
+    }
+
     private void ignite() {
-        if (!enabled(getContext())) {
+        if (length() == 0 || !isShown() || !enabled(getContext())) {
             stopGlow();
+            return;
+        }
+        if (!canAnimate()) {
+            stopGlow();
+            mPhase = 0f;
+            mGlow = 1f;
+            applyGlow();
+            postDelayed(mSettle, SETTLE_MS);
             return;
         }
         removeCallbacks(mSettle);
@@ -145,13 +177,20 @@ public class GlowEditText extends AppCompatEditText {
         TextPaint paint = getPaint();
         if (enabled(getContext()) && mGlow > 0f && length() > 0 && getWidth() > 0) {
             int base = getCurrentTextColor();
-            for (int i = 0; i < SIRI.length; i++) {
-                mColors[i] = blend(base, SIRI[i], mGlow);
+            // Once the fade reaches full intensity only the phase changes.
+            // Reuse the same gradient through that entire sweep.
+            if (mGradient == null || mLastWidth != getWidth() || mLastBase != base || mLastGlow != mGlow) {
+                mLastWidth = getWidth();
+                mLastBase = base;
+                mLastGlow = mGlow;
+                for (int i = 0; i < SIRI.length; i++) {
+                    mColors[i] = blend(base, SIRI[i], mGlow);
+                }
+                mGradient = new LinearGradient(0, 0, mLastWidth, 0, mColors, null, Shader.TileMode.MIRROR);
             }
-            float width = getWidth();
-            float shift = mPhase * width * 2f + getScrollX();
-            paint.setShader(new LinearGradient(shift, 0, shift + width, 0, mColors, null,
-                    Shader.TileMode.MIRROR));
+            mShift.setTranslate(mPhase * mLastWidth * 2f + getScrollX(), 0);
+            mGradient.setLocalMatrix(mShift);
+            paint.setShader(mGradient);
             float density = getResources().getDisplayMetrics().density;
             setShadowLayer(10f * density * mGlow, 0f, 0f,
                     Color.argb(Math.round(220 * mGlow), Color.red(HALO), Color.green(HALO), Color.blue(HALO)));

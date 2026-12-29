@@ -12,6 +12,16 @@ See [`../MIGRATION_AUDIT.md`](../MIGRATION_AUDIT.md) for the complete 1:1 Androi
 - **MeeTune (Music):** Seamless dual-app switch sharing SQLite session, audio-only Opus/M4A stream mode, **word/line synced lyrics** (LRCLIB + LyricsPlus cascade + offline SQLite cache), 3 skins (`MeeTune`, `Glacier`, `Glastic`), 10-band spectrum visualizer, **7-band Equalizer (`60 Hz–14 kHz`) with all 13 Android presets**, spatial sound (`Off`/`Light`/`Strong`/`Cinema`/`Wide`), loudness normalization, Slowed/Nightcore, and queue.
 - **Downloads & Storage:** Multi-stream 4K video+audio lossless FFmpeg muxing, MP3/M4A/Opus extraction, `.vtt` subtitle export, offline Range playback, WAL SQLite at `%APPDATA%\MeeTube\meetube.db`, GitHub Releases updater feed.
 
+## Hable in the desktop source
+
+Open Hable from the title bar or press **Ctrl+Shift+H**. Click the orb, press **Enter** or start typing to open the command bar. Click the orb again to tuck away your draft. **Esc**, a click outside the orb and bar, or **Close Hable** dismisses the assistant and clears the draft. Drag or use arrow keys to rotate Universe, scroll or use **+** and **−** to zoom, and press **Home** with the orb focused to reset.
+
+Open **Orb settings** on the left of the bar to choose a shortcut, select Universe or Original Lens, assign scenes, alternate every 30 seconds at rest, or pin one scene. Appearance choices stay in local storage. Select Midnight, Sky or AMOLED, set the motion profile, reduce transparency or turn off the temporary typing glow. The renderer honors system reduced motion and falls back to Lens if WebGL is unavailable.
+
+Dictation is available when the web runtime supports local recognition. Speech events adjust the scene and brightness without opening a second microphone. Review the resulting text before submitting it. Closing the dialog, changing tracks or switching away from the window stops recognition.
+
+After `npm run build`, run `node tests/hable.cjs` with Playwright and Chromium installed. Set `CHROMIUM` to a local Chromium executable or use Playwright's bundled browser. Set `HABLE_CAPTURES` to save screenshots. The test uses the production web bundle, local API fixtures, simulated speech events, controlled timer callbacks and a silent WAV file. Windows packaging, WebView2 recognizer support, real microphones and display refresh rates require separate verification.
+
 ## Verification Proof (Screenshots & Walkthrough Video)
 | Home Desktop (1920×1080) | Watch Player + RYD + Chapters + Up Next |
 |---|---|

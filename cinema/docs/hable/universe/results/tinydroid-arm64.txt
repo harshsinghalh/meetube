@@ -1,0 +1,15 @@
+f2854b18df886778e8b088c819dcddf019c4d940b23045a049090a73653d7766  MeeTube-Lighting-1.0.20.apk
+  1.475 Other("fps 120")
+ 15.101 I Choreographer: Skipped 52 frames!  The application may be doing too much work on its main thread.
+ 17.225 Drawn("io.github.harshsinghalh.meetube.lighting/com.newtube.mobile.ui.settings.MobileSetupActivity")
+ 17.573 I Choreographer: Skipped 43 frames!  The application may be doing too much work on its main thread.
+ 17.895 Idle("com.newtube.mobile.ui.settings.MobileSetupActivity")
+151.246 mem : rss 13316 KiB, pss 13238 KiB, private dirty 13156 KiB, file 6 KiB, java heap 2203 KiB, 5361 classes, 7862218 insns, 20 threads, 0 pictures of video, 83 changes of the screen, 0 video pictures, 0 KiB of photos
+166.862 saved /shot.png
+166.868 jank startup: 94 pictures, ms of work for each: mean 339.69, half 87.45, 95% 970.07, worst 12999.37; drawing 66.46; late 92; together 31931 ms; from a touch to the next picture: mean 0.0 ms, worst 0.0; seen 19.6 a second, 78% uneven, 19.8 ms off; for helpers 0 ms; overdue 37, over 50 ms 14, longest 475.0 ms
+166.872 main startup: ms of the main thread for each picture on its way to the screen: mean 69.74, 95% 205.21, 99% 378.60, worst 378.60; painting: mean 31.57, 95% 77.04, 99% 250.88, worst 250.88
+171.883 rate: 0.6 changes of the screen a second (time between: half under 995 ms, 95% under 1050 ms, longest 1050 ms), 0.0 video pictures a second, longest step 67 ms, cpu 24%, memory at most 16612 KiB, given back 1 times in 24 ms
+171.891 jank sample: 3 pictures, ms of work for each: mean 42.68, half 57.69, 95% 57.93, worst 57.93; drawing 21.17; late 2; together 128 ms; from a touch to the next picture: mean 0.0 ms, worst 0.0; seen 0.0 a second, 0% uneven, 0.0 ms off; for helpers 0 ms; overdue 1, over 50 ms 0, longest 34.9 ms
+171.894 main sample: ms of the main thread for each picture on its way to the screen: mean 21.94, 95% 52.11, 99% 52.11, worst 52.11; painting: mean 9.79, 95% 17.81, 99% 17.81, worst 17.81
+171.921 mem : rss 14140 KiB, pss 14062 KiB, private dirty 13980 KiB, file 6 KiB, java heap 2203 KiB, 5361 classes, 7864040 insns, 20 threads, 0 pictures of video, 97 changes of the screen, 0 video pictures, 0 KiB of photos
+TINY-RESULT 0

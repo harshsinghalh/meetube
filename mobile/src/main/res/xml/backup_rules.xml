@@ -3,7 +3,7 @@
     Android Auto Backup rules for Android 6-11 (android:fullBackupContent).
     Android 12+ reads data_extraction_rules.xml instead; keep the two lists identical.
 
-    Everything is backed up except the files that hold sign-in secrets:
+    Leave session data, embedded service keys and sign-in state on this device.
     - files/global_prefs/media_service_account_data: YouTube accounts with their OAuth
       refresh tokens (GlobalPreferences.setMediaServiceAccountData -> setData writes one
       plain file per key under files/global_prefs/, not shared_prefs).
@@ -11,13 +11,22 @@
     - shared_prefs/AuthTokenCache.xml: YouTubeSignInService's cached access header, which
       also stores the refresh token.
     - shared_prefs/meetune_lock_code.xml: the MeeTune lock screen passcode, as a salted hash.
-    files/global_prefs/media_service_data (visitor cookie, device ids, a few switches) holds
-    no sign-in secret and stays in, like the settings (shared_prefs/*, files/app_prefs/).
-    A restored or transferred install therefore comes back signed out.
+    My OTT shares its preferences file with service credentials. It must stay
+    on the device, along with its separate WebView directory. The AETHER
+    account is sealed with a device-specific key and cannot be restored.
 -->
 <full-backup-content>
     <exclude domain="file" path="global_prefs/" />
     <exclude domain="root" path="app_webview/" />
+    <exclude domain="root" path="app_webview_myott/" />
+    <exclude domain="file" path="datastore/euthopiar_settings.preferences_pb" />
+    <exclude domain="sharedpref" path="aether_account.xml" />
+    <exclude domain="sharedpref" path="joyride_account.xml" />
+    <exclude domain="sharedpref" path="joyride_setup.xml" />
+    <exclude domain="sharedpref" path="trakt_auth_prefs.xml" />
+    <exclude domain="sharedpref" path="simkl_auth_prefs.xml" />
+    <exclude domain="sharedpref" path="euthopiar_session.xml" />
+    <exclude domain="sharedpref" path="euthopiar_settings.xml" />
     <exclude domain="sharedpref" path="youtube_web_signin.xml" />
     <exclude domain="sharedpref" path="AuthTokenCache.xml" />
     <exclude domain="sharedpref" path="discord.xml" />

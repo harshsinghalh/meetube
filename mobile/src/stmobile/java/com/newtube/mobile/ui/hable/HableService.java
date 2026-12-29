@@ -24,13 +24,33 @@ public final class HableService extends Service {
     private int revision,errors;
     private final Runnable arm=this::listen;
     private final BroadcastReceiver display=new BroadcastReceiver(){
-        @Override public void onReceive(Context c,Intent intent){release();schedule(600);}
+        @Override public void onReceive(Context c,Intent intent){
+            if(!started)return;
+            // Re-read the effective grants. An unrelated notification channel
+            // changing must neither interrupt speech nor restart the recorder.
+            if(!permitted(HableService.this,true)){halt();return;}
+            String action=intent.getAction();
+            if(Intent.ACTION_SCREEN_OFF.equals(action) || Intent.ACTION_SCREEN_ON.equals(action)
+                    || Intent.ACTION_USER_PRESENT.equals(action)){
+                release();
+                schedule(600);
+            }
+        }
     };
 
     static boolean permitted(Context c){
-        return Build.VERSION.SDK_INT>=26 && c.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED &&
-                (Build.VERSION.SDK_INT<33 || c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)
-                && c.getSystemService(NotificationManager.class).areNotificationsEnabled();
+        return permitted(c,false);
+    }
+    private static boolean permitted(Context c,boolean requireChannel){
+        if(Build.VERSION.SDK_INT<26 || c.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED ||
+                (Build.VERSION.SDK_INT>=33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED))
+            return false;
+        NotificationManager manager=c.getSystemService(NotificationManager.class);
+        if(manager==null || !manager.areNotificationsEnabled())return false;
+        // A first launch creates this channel in onStartCommand. Once running,
+        // the Stop action must have an enabled channel throughout the session.
+        NotificationChannel channel=manager.getNotificationChannel(CHANNEL);
+        return channel==null ? !requireChannel : channel.getImportance()!=NotificationManager.IMPORTANCE_NONE;
     }
     static boolean unlocked(Context c){
         return c.getSystemService(PowerManager.class).isInteractive() &&
@@ -42,7 +62,7 @@ public final class HableService extends Service {
 
     /** Start only during a visible activity, while microphone permission is in use. */
     static Lease hold(Activity activity){
-        if(!permitted(activity) || Profile.muted(activity))return null;
+        if(!permitted(activity) || Profile.muted(activity) || JoyrideAccess.sharing(activity))return null;
         Intent service=new Intent(activity,HableService.class);
         Lease lease=new Lease(activity);
         try {
@@ -79,7 +99,7 @@ public final class HableService extends Service {
             NotificationManager manager=getSystemService(NotificationManager.class);
             manager.createNotificationChannel(new NotificationChannel(CHANNEL,"Hable listening",NotificationManager.IMPORTANCE_LOW));
             manager.createNotificationChannel(new NotificationChannel(HIT,"Hable wake phrase",NotificationManager.IMPORTANCE_HIGH));
-            if(manager.getNotificationChannel(CHANNEL).getImportance()==NotificationManager.IMPORTANCE_NONE){
+            if(!permitted(this,true)){
                 halt();return START_NOT_STICKY;
             }
             Notification status=notification(false);
@@ -90,6 +110,10 @@ public final class HableService extends Service {
                 IntentFilter filter=new IntentFilter(Intent.ACTION_SCREEN_OFF);
                 filter.addAction(Intent.ACTION_SCREEN_ON);
                 filter.addAction(Intent.ACTION_USER_PRESENT);
+                if(Build.VERSION.SDK_INT>=28){
+                    filter.addAction(NotificationManager.ACTION_APP_BLOCK_STATE_CHANGED);
+                    filter.addAction(NotificationManager.ACTION_NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED);
+                }
                 ContextCompat.registerReceiver(this,display,filter,ContextCompat.RECEIVER_NOT_EXPORTED);
                 registered=true;
             }
@@ -132,7 +156,7 @@ public final class HableService extends Service {
         int ticket=++revision;
         Profile.load(this,p->{
             if(ticket!=revision || bound || !started)return;
-            if(!p.background || !p.wake || !permitted(this)){halt();return;}
+            if(!p.background || !p.wake || !permitted(this,true) || JoyrideAccess.sharing(this)){halt();return;}
             if(!unlocked(this))return;
             mic=new WakeRecorder(this,p.samples,p.hey,new WakeRecorder.Result(){
                 public void level(float ignored){}
@@ -140,7 +164,7 @@ public final class HableService extends Service {
                     if(revision!=ticket)return;
                     mic=null;
                     if(!started || bound || !unlocked(HableService.this))return;
-                    if(!permitted(HableService.this) || Profile.muted(HableService.this)){halt();return;}
+                    if(!permitted(HableService.this,true) || Profile.muted(HableService.this)){halt();return;}
                     if(error!=null || sample==null){
                         schedule(Math.min(15000,500L<<Math.min(5,++errors)));return;
                     }

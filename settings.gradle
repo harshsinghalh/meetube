@@ -20,3 +20,9 @@ if (gradle.startParameter.projectProperties.containsKey('embeddedOtt')) {
     project(':ottApp').projectDir = file('cinema/ott/app')
     project(':ottCore').projectDir = file('cinema/ott/core')
 }
+
+if (gradle.startParameter.projectProperties.containsKey('embeddedOtt') &&
+        gradle.startParameter.projectProperties.containsKey('lighting')) {
+    include ':joyride'
+    project(':joyride').projectDir = file('cinema/joyride/app')
+}

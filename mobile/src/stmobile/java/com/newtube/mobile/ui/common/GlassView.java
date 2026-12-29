@@ -192,6 +192,7 @@ public class GlassView extends FrameLayout {
     private boolean mOnGlass;
     private float mBlurDp = BLUR_DP;
     private int mScale = 1;
+    private int mLensScale = 1;
     /** The widest it grows (glassMaxWidth), 0: no limit. */
     private final int mMaxWidth;
     /** A top bar on a low-end phone: the near-opaque tint, never the live blur (re-blurring the page each frame). */
@@ -554,6 +555,19 @@ public class GlassView extends FrameLayout {
         invalidate();
     }
 
+    /**
+     * Opt-in lower resolution for a live liquid lens. Scale the frost, shape and
+     * dispersion together, leaving icons, text and the rim at display resolution.
+     * Existing glass and the separate setDownscale plain-frost setting stay unchanged.
+     */
+    public void setLensDownscale(int scale) {
+        int next = Math.max(1, Math.min(4, scale));
+        if (next == mLensScale) return;
+        mLensScale = next;
+        mEffectW = -1;
+        invalidate();
+    }
+
     /** MEETUBE(stats): a heavier frost than the default, for a card that sits on glass already. */
     public void setBlur(float dp) {
         if (dp == mBlurDp) return;
@@ -714,7 +728,7 @@ public class GlassView extends FrameLayout {
         mRecordedY = mLoc[1] - mSourceLoc[1];
         int w = getWidth();
         int h = getHeight();
-        int s = mLiquid ? 1 : mScale;
+        int s = mLiquid ? mLensScale : mScale;
         node.setPosition(0, 0, (w + s - 1) / s, (h + mReachTop + mReachBottom + s - 1) / s);
         if (w != mEffectW || h != mEffectH) {
             mEffectW = w;
@@ -742,7 +756,7 @@ public class GlassView extends FrameLayout {
     /** Saturate, blur, then (API 33+) refract the blurred backdrop. */
     @RequiresApi(api = Build.VERSION_CODES.S)
     private RenderEffect effect(int w, int h) {
-        float blur = mBlurDp * mDensity / (mLiquid ? 1 : mScale);
+        float blur = mBlurDp * mDensity / (mLiquid ? mLensScale : mScale);
         ColorMatrix saturate = new ColorMatrix();
         saturate.setSaturation(SATURATION);
         RenderEffect frost = RenderEffect.createBlurEffect(blur, blur,
@@ -761,10 +775,11 @@ public class GlassView extends FrameLayout {
         if (mLens == null) mLens = createLens();
         if (mLens == null) return frost;
         RuntimeShader lens = (RuntimeShader) mLens;
-        lens.setFloatUniform("size", w, h);
-        lens.setFloatUniform("radius", radius(w, h));
-        lens.setFloatUniform("refractionHeight", REFRACTION_HEIGHT_DP * mDensity);
-        lens.setFloatUniform("refractionAmount", -REFRACTION_AMOUNT_DP * mDensity);
+        float scale = 1f / mLensScale;
+        lens.setFloatUniform("size", w * scale, h * scale);
+        lens.setFloatUniform("radius", radius(w, h) * scale);
+        lens.setFloatUniform("refractionHeight", REFRACTION_HEIGHT_DP * mDensity * scale);
+        lens.setFloatUniform("refractionAmount", -REFRACTION_AMOUNT_DP * mDensity * scale);
         lens.setFloatUniform("depthEffect", 1f);
         lens.setFloatUniform("chromaticAberration", 1f);
         return RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(lens, "content"), frost);

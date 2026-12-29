@@ -1,0 +1,34 @@
+# Joyride in Lighting
+
+This Android library embeds [fundotinc/joyride 0.1.29](https://github.com/fundotinc/joyride/tree/a1ff07875a8c7a46feb007eba7f57032b617ab0e) under its [MIT license](LICENSE). See also the [Apache 2.0 artwork notice](NOTICE-APACHE-2.0). It is an experimental third-party client. It has no independent launcher, installer or update channel.
+
+## Use it
+
+1. On an ARM phone with Android 13 or later, open **Settings → Hable → Joyride · Skydive** or ask Hable to **open Joyride**. Opening setup starts no recording. Local Hable commands remain available without an account.
+2. Follow the introduction, then select **Sign in with ChatGPT**. Verify the browser address is **auth.openai.com** before entering credentials. Return to Lighting when prompted. Only the browser handles the credentials. A successful sign-in does not establish Skydive eligibility.
+3. Review **Lighting · Joyride Controls**. Accessibility permission allows reading the focused window, tapping, swiping and editing text. You can skip setup. Leave the permission disabled if you do not want this access.
+4. Before starting, hide sensitive content and notification previews. Use **Session limit** to choose 10, 30 or 60 minutes. Select **Start**, allow microphone and notification access, then review the Android screen-sharing prompt. If you agree, the session sends your screen and microphone audio to OpenAI. Remote control is for eligible external windows. Use local Hable commands inside Lighting's players.
+5. **Stop** from the notification or Joyride. Muting the microphone leaves sharing and control active. To disconnect the account, use **Sign out** after stopping. Disable **Lighting · Joyride Controls** separately in Android Accessibility settings.
+
+Upstream describes eligibility as ChatGPT Pro with Skydive access in supported regions. That policy can change. The Android client reports its actual platform, including in the protocol handshake. The service might reject an Android offer. It never retries as a different platform. If access is denied, check the selected workspace and its eligibility. A platform error is distinct from an account denial or quota limit.
+
+## Integration boundaries
+
+* The module builds with both `-Plighting` and `-PembeddedOtt`. The release also uses `-PembeddedAether`. The Lighting host keeps its Android 10 minimum. Joyride components are disabled below API 33. The host entry checks the architecture and packaged class. No Hable transcript or session token is passed in the intent.
+* The module keeps upstream Java, Kotlin and local protocol files. Resource names, notification IDs and preference files are scoped separately. It links the existing My OTT QuickJS types and matching native library so the process has one JNI implementation. The WebRTC Android dependency is pinned in [app/build.gradle](app/build.gradle).
+* Browser authentication uses a short-lived IPv4 loopback listener, a one-time state and PKCE. The return URL only closes the browser tab. The callback checks the issuer if supplied, rejects unmatched, malformed, ambiguous or truncated parameters, and never forwards the code in a redirect. An account revision check prevents older refreshes from restoring a signed-out account.
+* Android Keystore protects the app-private session using AES-GCM. The host excludes both Joyride preference files from backup and device transfer. HTTP redirects are disabled on the token and signaling requests. The surrounding media app still permits cleartext HTTP for some media sources. No bearer should ever be sent to a media endpoint.
+* Only Android's system permission holders can bind Joyride's accessibility and Quick Settings services. Private activation and sharing components reject casual external entry. An active session claims the existing wake detector's device-local microphone lock. Screen lock, loss of controls and blocked session notifications end sharing. An explicit stop is available in the app and notification. The session does not resume at boot.
+
+## Rebuild and verify
+
+Prepare the embedded My OTT and AETHER dependencies using their build instructions, then run from the repository root with Android SDK 37 and JDK 21.
+
+```sh
+./gradlew -Plighting -PembeddedOtt -PembeddedAether :joyride:testReleaseUnitTest :mobile:packageStmobileRelease
+node --test cinema/joyride/tests/*.test.mjs cinema/tools/joyride-check/bridge.test.mjs
+python3 cinema/tools/joyride-check/verify.py
+python3 cinema/tools/joyride-check/verify.py --apk /path/to/signed.apk
+```
+
+See [offline protocol and bridge benchmarks](../tools/joyride-check/README.md), the [Lighting verification report](../docs/hable/universe/README.md) and [privacy disclosure](../../PRIVACY.md). Refresh upstream source deliberately. Recheck the Android identity, permission gates, renamed resources, shared JS engine, protected account storage and consent flows before accepting an update.

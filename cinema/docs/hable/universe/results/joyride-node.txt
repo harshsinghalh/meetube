@@ -1,0 +1,187 @@
+✔ fresh offer has a pre-negotiated channel and carries no instruction, account or history (48.72213ms)
+✔ live mic starts only on the matching session, without a synthetic text turn (2.648783ms)
+✔ a startup error reports only known categories and cannot activate a session (5.756752ms)
+✔ only a startup access refusal triggers the account screen (6.928313ms)
+✔ only structured usage limits are named before and during a voice session (3.257334ms)
+✔ errors after submission cannot imply that an instruction was never delivered (3.173668ms)
+✔ a mismatched session or premature event cannot release the instruction or begin capture (29.901161ms)
+✔ input must be acknowledged by the inference transport for this exact event (3.217507ms)
+✔ acknowledgement starts capture once and command results have independent event IDs (2.816741ms)
+✔ undeclared calls get a fixed failure without dispatching or interrupting typed steering (30.85056ms)
+✔ malformed tool calls cannot dispatch or cause a reply (0.590238ms)
+✔ result receipts neither start capture nor satisfy a typed follow-up (11.148509ms)
+✔ a result ID with wrong delivery or a submission cannot acknowledge an instruction (8.199943ms)
+✔ a terminal update gets its own result before one close, then no more input (0.423465ms)
+✔ a close during input cannot publish a late result or start another gesture (0.290265ms)
+✔ malformed or unsupported messages stop the session without reflecting payloads (5.105001ms)
+✔ startup expires while waiting for a receipt, never after acknowledgement (3.041042ms)
+✔ local Stop sends one close and drops late messages even before a receipt (0.65463ms)
+✔ steering reuses the session and correlates a fresh receipt without restarting capture (6.767804ms)
+✔ a brief ICE disconnect pauses once and recovers without replay or a lingering timer (0.521185ms)
+✔ an outage has a fixed deadline, failed links and Stop are immediate and final (11.572729ms)
+✔ steering skips in-flight commands and a full batch can acknowledge all results (1.416659ms)
+✔ a stale receipt, disconnect, Stop or timeout ends a pending instruction once (44.433736ms)
+Skydive rejected command: other
+Skydive rejected command: other
+Skydive rejected command: other
+Skydive rejected command: other
+Skydive rejected command: other
+Skydive rejected command: other
+Skydive rejected command: other
+Skydive rejected command: other
+Skydive rejected command: computer.move
+Skydive rejected command: computer.move
+Skydive rejected command: computer.move
+Skydive rejected command: computer.move
+Skydive rejected command: computer.move
+Skydive rejected command: computer.move
+Skydive rejected command: computer.click
+Skydive rejected command: computer.click
+Skydive rejected command: computer.press
+Skydive rejected command: computer.scroll fields
+Skydive rejected command: computer.scroll fields
+Skydive rejected command: computer.scroll fields
+Skydive rejected command: computer.scroll fields
+Skydive rejected command: computer.text
+Skydive rejected command: computer.text
+Skydive rejected command: computer.text
+Skydive rejected command: computer.text
+Skydive rejected command: computer.click
+Skydive rejected command: computer.inspect
+Skydive rejected command: computer.click
+Skydive rejected command: computer.click
+Skydive rejected command: computer.click
+Skydive rejected command: computer.click
+Skydive rejected command: computer.click
+Skydive rejected command: computer.press
+Skydive rejected command: computer.press
+Skydive rejected command: computer.hold
+Skydive rejected command: computer.hotkey paste
+Skydive rejected command: computer.press
+Skydive rejected command: computer.hold
+Skydive rejected command: computer.release
+Skydive rejected command: computer.press
+Skydive rejected command: computer.press
+Skydive rejected command: computer.text
+Skydive rejected command: computer.press
+Skydive rejected command: computer.sleep
+Skydive rejected command: computer.sleep
+Skydive rejected command: computer.sleep
+Skydive rejected command: computer.sleep
+Skydive rejected command: computer.sleep
+Skydive rejected command: computer.press
+✔ a static JPEG refresh can change focus without changing the display frame (15.1763ms)
+✔ input belongs to the current picture, package and lease (63.020459ms)
+✔ a pending frame does not serialize input and stop drops its result (1.059561ms)
+✔ input failure never replays the command or falls back to the foreground (5.463335ms)
+✔ geometry change and regressing ids end the stream (2.059974ms)
+✔ the local JPEG viewer can supply validated click coordinates (0.377131ms)
+✔ live rotation retires portrait input and accepts landscape taps then portrait again (16.230103ms)
+✔ live resize without a fresh input window still fails closed (0.710411ms)
+✔ Live Voice keeps the same channel across two stops, then hangup closes it once (15.274764ms)
+✔ a live stop retires an in-flight picture and cancels any uncommitted preview (0.662432ms)
+✔ stopping during a gesture suppresses the rest of its batch without replay (0.482894ms)
+✔ pens and captions pass color names and hex values through to the renderer (11.326617ms)
+✔ uncolored captions use white while explicit colors, sizes and pen defaults survive (0.290264ms)
+✔ typed foreground drawing requires an offer and keeps marks and clear in order (30.671959ms)
+✔ status updates only display on an eligible live picture (19.272162ms)
+✔ only ready ink draws, clearing it leaves the app untouched and the next voice turn live (0.588983ms)
+✔ overlapping Live Voice marks and clears stay ordered without queuing a gesture (11.962555ms)
+✔ preview deltas see a begin even when it follows a queued mark in the previous batch (0.634421ms)
+✔ abandoned previews keep their receipts without dropping new marks or clears (0.404697ms)
+✔ a live stop interrupts queued ink immediately (0.225284ms)
+✔ a rejected Home overlay never acknowledges a mark as shown or retries it (0.240667ms)
+✔ ink is bounded to its picture and unavailable to background calls (13.620275ms)
+✔ only a final background label yields, stopping before later input and retaining the display (17.538105ms)
+✔ foreground labels go to the current window without typing or yielding (0.691525ms)
+✔ a recovered link requires a freshly published frame, including across an outstanding read (0.583954ms)
+✔ a preview crossing an outage is skipped once even when its completion names a fresh picture (33.356339ms)
+✔ an animated picture stays usable until its window changes or input consumes it (0.624317ms)
+✔ individual movement axes can be absolute or relative to the current window cursor (12.265462ms)
+✔ the desktop decoder rejects unprefixed commands and ambiguous or unanchored input (14.275588ms)
+✔ offscreen scroll sends both axes once at the pointer when Android advertises wheel input (5.905085ms)
+✔ desktop scroll uses the pointer, ignores zero motion and fits large deltas to a single wheel event (3.528546ms)
+✔ full-height desktop scroll becomes one in-bounds swipe without a prior pointer (0.316207ms)
+✔ computer.scroll reads both wheel deltas and computer.press accepts a character (3.148366ms)
+✔ structured text preserves newlines and Unicode in one literal insertion (4.915543ms)
+✔ a typing preview cannot become input without a matching ready command (0.481856ms)
+✔ a change of Android input window invalidates earlier video timestamps (0.224044ms)
+✔ typing previews do not commit until ready and a cancellation cannot be replayed (2.268794ms)
+✔ a safety hold blocks actions, and a denied outcome ends the lease (0.458176ms)
+✔ missing batch and duplicate delivery cannot repeat a gesture (0.567265ms)
+✔ cold activation gets one bounded read retry, permission failures get none (0.577306ms)
+✔ steering discards typing previews and invalidates the old pointer (1.98276ms)
+✔ an in-flight gesture cannot restore a discarded cursor or continue the old batch (12.432005ms)
+✔ cursor feedback moves the overlay without consuming a click or overriding a takeover (4.709234ms)
+✔ an unsupported desktop action does not hang up the phone or allow its dependent tap (3.61525ms)
+✔ foreground Back drops late input and keeps voice and the next window usable (26.402232ms)
+✔ only a pointer drag can ask for Android edge navigation (0.594945ms)
+✔ overlapping batches cannot replay input or release an in-flight gesture (2.55517ms)
+✔ a skipped move invalidates the pointer even when an earlier move is still in flight (0.417075ms)
+✔ an overlapping command reports stale context after the in-flight action (2.379602ms)
+✔ a fresh voice turn can right-click the visible pointer in the same window (4.641275ms)
+✔ a live stop while moving cannot reuse either cursor location (5.373077ms)
+✔ a button goes down immediately and stays down until release (foreground=true) (1.42989ms)
+✔ a button goes down immediately and stays down until release (foreground=false) (0.36957ms)
+✔ a refreshed JPEG rejects delayed input while preserving the device frame counter (3.877289ms)
+✔ the device decides whether an in-flight release beat the gesture deadline (2.93539ms)
+✔ a window change caused by a delivered release cannot retract that release (3.246811ms)
+✔ offscreen Select All, release and replacement can share one picture (5.129055ms)
+✔ desktop navigation and editing translate to identical Android chords on both displays (2.172728ms)
+✔ Alt+Left still navigates Back while Option+Left moves within the editor (2.097793ms)
+✔ a fresh pointer gesture after editing queues motion and release during DOWN (0.567849ms)
+✔ modifier presses can straddle batches, releases and an outstanding Android receipt (2.196767ms)
+✔ select then cut validates the selection and a paste needs a new observation (0.292546ms)
+✔ unsupported chords and mismatched releases never become system shortcuts (6.655711ms)
+✔ cancelled key previews and window changes clear held modifiers (3.73592ms)
+✔ a cancelled preview in the same batch also discards an undispatched hold (0.275505ms)
+✔ cancelling a key preview invalidates a hold queued behind sleep (0.859852ms)
+✔ an incomplete chord expires from the first hold and retires the old observation (1.400742ms)
+✔ only bounded relative sleeps are accepted (3.250663ms)
+✔ a standalone sleep delays the next batch and can be interrupted with input queued (1.911704ms)
+✔ standalone relative sleep is cancellable and never authorizes stale input (1.328934ms)
+✔ a split desktop Select All waits for selection before replacing a draft (1.683589ms)
+✔ Select All guards deletion and replacement on both displays even when an editor ignores the chord (4.318718ms)
+✔ only Paste can use the cleared editor exception after Select All and Delete (3.965782ms)
+✔ a cleared draft accepts replacement after redundant deletes across batches (2.861512ms)
+✔ repeated editing keys can share a picture without authorizing another click (0.472664ms)
+Skydive rejected command: computer.release
+Skydive rejected command: computer.sleep
+Skydive rejected command: computer.hotkey
+✔ the Pixel can receive sleep and release before Android acknowledges DOWN (173.070207ms)
+✔ only the dependent pointer action waits for a pending cursor, and stop still wins (2.885874ms)
+✔ a hold retains its original picture across video churn until release (2.570268ms)
+✔ the whole gesture shares one deadline across sleeps and fresh pictures (2.525989ms)
+✔ interruption cancels a held button without a click or release (7.109484ms)
+✔ moves follow a held pointer in order, even when returning to its origin (0.762819ms)
+✔ a scroll burst interrupts the spent deltas and accepts a new observation (3.841285ms)
+✔ only a normal terminal command can keep the task display for native CUA (0.347135ms)
+✔ computer.stop revokes the stream before any further updates or new input (0.375202ms)
+✔ computer.hangup revokes the stream before any further updates or new input (0.138015ms)
+✔ a later failure cannot hide or duplicate the result of an executed action (0.257116ms)
+✔ an unsupported desktop instruction never runs dependent input and a fresh frame can continue (0.996373ms)
+✔ a read spanning a completed gesture cannot supply the next tap (0.573282ms)
+✔ a new Android window cannot finish typing previewed for the previous window (0.240279ms)
+✔ interrupted ready commands in a batch cannot be replayed against a new frame (1.221817ms)
+✔ stream authority stays on its original task and thread through Stop (0.348488ms)
+✔ abort racing the opening reply closes only the newly granted stream (0.245174ms)
+✔ a fresh sample of a static screen allows new input without reviving the old observation (1.771841ms)
+✔ left click pairs use one picture and acknowledge both taps, with or without a pause (43.751259ms)
+Skydive rejected command: computer.click
+✔ double tap stops on redirection, a window change, a late timer or a safety hold (11.610405ms)
+✔ a spent tap cannot authorize another batch, a new target or a different button (1.439755ms)
+✔ long or repeated sleeps separate clicks even when their picture is the same (5.700465ms)
+✔ the packaged auth boundary exposes only denial categories (49.068281ms)
+✔ typed startup waits for the matching receipt and never retries on stale responses (4.658743ms)
+✔ an interrupt or withheld Android permission while aiming cancels the pending tap (15.891526ms)
+✔ an unresolved or declined safety decision never emits a device action (7.635352ms)
+✔ offline JS bridge measures 12,000 rotation cycles and denies stale input (39551.448034ms)
+ℹ Node v24.22.3 host CPU, synthetic metadata, no codecs or device. {"cycles":12000,"elapsedMs":32332.996,"p50Ms":0.2438,"p95Ms":13.8687,"p99Ms":34.7915,"p100Ms":1218.4016}
+ℹ tests 125
+ℹ suites 0
+ℹ pass 125
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 41588.356579

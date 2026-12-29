@@ -42,6 +42,40 @@ started commands, enabling **Allow system speech fallback** permits the
 device's speech provider to process audio under its own policy, potentially
 online. Spoken searches use the same services as typed searches.
 
+The Universe orb renders locally. During a command, the animation uses the
+sound levels reported by speech recognition. The expanded scene preview and
+the resting orb do not request the microphone. If wake detection is enabled,
+it continues to use the listening session described above.
+
+The Android backup and device transfer rules exclude My OTT's embedded
+browser profile and settings store because that store can contain service
+keys and login credentials. Some preferences need to be set again on a new
+device. Installing an update over the same signed package keeps local data.
+
+### Optional Joyride sessions in Lighting
+
+**Open Joyride** takes you to setup. It never sends a typed Hable command, voice
+recording or transcript to Joyride. Sign-in opens your browser and uses a
+one-time PKCE callback bound to this device at 127.0.0.1. The app stores the
+session in a separate encrypted preferences file protected by Android Keystore.
+Sign out from Joyride’s menu to clear the local session. Signing out does not
+sign out your browser or disable Android accessibility access.
+
+During a session, Joyride shares your screen and, for voice interaction, microphone
+audio with OpenAI. It uses an accessibility service to read the focused window
+and act on instructions, including taps, swipes and text editing. This can expose
+private information visible on screen. Close sensitive apps and hide notification
+previews before you share. Android’s access grant persists across sessions until
+you revoke it under **Accessibility → Lighting · Joyride Controls**. A session
+requires a separate **Start** and Android screen-sharing consent. Stop from
+Joyride or its notification. Locking the phone ends the session. Muting the mic
+alone leaves sharing and control active.
+
+Local Hable wake recording pauses for Joyride. The local assistant and the
+optional online session use separate command paths. The service decides
+account, platform and regional eligibility. Review [OpenAI’s privacy
+policy](https://openai.com/policies/privacy-policy/) before using this option.
+
 ## 3. YouTube / Google
 
 - **Sign-in is optional.** You can use MeeTube fully signed out. If you choose to

@@ -3,6 +3,9 @@ package com.newtube.mobile.ui.hable;
 import android.app.*;
 import android.graphics.*;
 import android.view.*;
+import android.view.inputmethod.EditorInfo;
+import com.newtube.mobile.ui.search.GlowEditText;
+import com.newtube.mobile.ui.designsystem.CommandGlass;
 import android.widget.*;
 import com.newtube.mobile.cinema.Cinema;
 import java.io.*;
@@ -44,23 +47,30 @@ public class HableUiTest {
     @Test public void activePanelUsesSensorAndLandscapePlacement() throws Exception {
         try(var controller=Robolectric.buildActivity(Activity.class).setup()){
             Profile p=new Profile();
-            p.motion=false;
-            HablePanel panel=new HablePanel(controller.get(),p);
-            panel.show();
-            View root=panel.findViewById(android.R.id.content);
-            HableOrb lens=ReflectionHelpers.getField(panel,"orb");
-            LinearLayout field=ReflectionHelpers.getField(panel,"field");
+            p.design=HableOrb.HALO;p.motion=false;
             for(int width:new int[]{380,816}){
+                HablePanel panel=new HablePanel(controller.get(),p);
+                panel.show();
+                View root=panel.findViewById(android.R.id.content);
+                HableOrb lens=ReflectionHelpers.getField(panel,"orb");
+                CommandGlass field=ReflectionHelpers.getField(panel,"field");
+                assertEquals(View.GONE,field.getVisibility());
+                assertTrue(lens.isFocusable());
                 render(root,width,"hable-"+(width==380?"portrait":"landscape"));
                 assertEquals(width*.5,lens.getX()+lens.getWidth()*.5,.51);
                 assertEquals(width==380?760*.83:380*.80,lens.getY()+lens.getHeight()*.5,.51);
+                assertEquals(HableOrb.State.STILL,ReflectionHelpers.getField(lens,"mode"));
+                assertTrue(lens.performClick());
+                render(root,width,"hable-editor-"+(width==380?"portrait":"landscape"));
+                assertEquals(View.VISIBLE,field.getVisibility());
+                assertEquals(1,field.getScaleX(),0);
                 assertTrue(field.getX()>=14);
                 assertTrue(field.getWidth()<=358);
                 assertEquals(width/2f,field.getX()+field.getWidth()*.5f,.6f);
                 assertTrue(field.getY()+field.getHeight()<=lens.getY());
-                assertEquals(HableOrb.State.THINKING,ReflectionHelpers.getField(lens,"mode"));
+                assertEquals(HableOrb.State.STILL,ReflectionHelpers.getField(lens,"mode"));
+                panel.dismiss();
             }
-            panel.dismiss();
         }
     }
 
@@ -69,36 +79,44 @@ public class HableUiTest {
             Activity a=controller.get();
             Cinema.prefs(a).edit().putBoolean("edges",false).commit();
             Profile profile=new Profile();
+            profile.motion=false;
             assertFalse(profile.wake);assertFalse(profile.voice);assertFalse(profile.system);
             HablePanel dialog=new HablePanel(a,profile);
             dialog.show();
             EditText input=ReflectionHelpers.getField(dialog,"input");
             TextView send=ReflectionHelpers.getField(dialog,"send");
             TextView status=ReflectionHelpers.getField(dialog,"status");
+            HableOrb orb=ReflectionHelpers.getField(dialog,"orb");
+            assertTrue(orb.performClick());
+            assertFalse(send.isEnabled());
+            assertEquals(View.INVISIBLE,send.getVisibility());
             render(dialog.findViewById(android.R.id.content),358,"hable-input");
             input.setText("turn on lighting");
             send.performClick();
             assertEquals("Confirm",send.getText().toString());
             assertFalse(Cinema.prefs(a).getBoolean("edges",false));
             input.setText("turn off lighting");
-            assertEquals("Go",send.getText().toString());
+            assertEquals("Send command",send.getContentDescription());
             send.performClick();
             dialog.onWindowFocusChanged(false);
-            assertEquals("Go",send.getText().toString());
+            assertEquals("Send command",send.getContentDescription());
             input.setText("turn on lighting");
             send.performClick();
             ReflectionHelpers.setField(dialog,"expires",-1L);
             send.performClick();
             assertTrue(status.getText().toString().contains("expired"));
             assertFalse(Cinema.prefs(a).getBoolean("edges",false));
+            assertTrue(orb.performClick());
             ReflectionHelpers.setField(dialog,"target","other player");
             send.performClick();
             assertTrue(status.getText().toString().contains("changed"));
+            assertTrue(orb.performClick());
             assertFalse(Cinema.prefs(a).getBoolean("edges",false));
             input.setText("turn on lighting");
             send.performClick();
             send.performClick();
             assertTrue(Cinema.prefs(a).getBoolean("edges",false));
+            assertTrue(orb.performClick());
             input.setText("turn off lighting");
             send.performClick();
             dialog.dismiss();
@@ -120,10 +138,89 @@ public class HableUiTest {
             assertNull(ReflectionHelpers.getField(dialog,"recognition"));
             render(dialog.findViewById(android.R.id.content),298,"hable-compact");
             EditText input=ReflectionHelpers.getField(dialog,"input");
+            HableOrb orb=ReflectionHelpers.getField(dialog,"orb");
+            assertTrue(orb.performClick());
             input.setText("cancel");
             TextView send=ReflectionHelpers.getField(dialog,"send");
             send.performClick();
             assertFalse(dialog.isShowing());
+        }
+    }
+
+    @Test public void orbTogglesAnAccessibleSearchEditorWithoutAccidentalSubmission() throws Exception {
+        try(var controller=Robolectric.buildActivity(Activity.class).setup()){
+            Activity a=controller.get();
+            Cinema.prefs(a).edit().putBoolean("edges",false).commit();
+            for(int surface=0;surface<3;surface++){
+                Profile p=new Profile();
+                p.surface=surface;p.reduceTransparency=surface==2;p.motion=false;
+                HablePanel dialog=new HablePanel(a,p);
+                dialog.show();
+                try{
+                    View root=dialog.findViewById(android.R.id.content);
+                    HableOrb orb=ReflectionHelpers.getField(dialog,"orb");
+                    GlowEditText query=ReflectionHelpers.getField(dialog,"input");
+                    CommandGlass field=ReflectionHelpers.getField(dialog,"field");
+                    TextView send=ReflectionHelpers.getField(dialog,"send");
+                    TextView status=ReflectionHelpers.getField(dialog,"status");
+                    assertEquals(View.GONE,field.getVisibility());
+                    assertEquals(View.GONE,status.getVisibility());
+                    render(root,360,"hable-orb-first-"+surface);
+                    assertTrue(orb.performClick());
+                    org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+                    render(root,360,"hable-empty-"+surface);
+                    assertTrue(query.hasFocus());
+                    assertFalse(query.isSaveEnabled());
+                    assertTrue((query.getImeOptions() & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)!=0);
+                    assertFalse(send.isEnabled());
+                    assertTrue(send.getFilterTouchesWhenObscured());
+                    query.setText("turn on lighting"+" ".repeat(145));
+                    assertEquals(0,query.length());
+                    assertFalse(send.isEnabled());
+                    assertTrue(query.isAttachedToWindow());
+                    query.append("turn on lighting");
+                    assertNotNull("Typing glow should color the command",query.getPaint().getShader());
+                    assertTrue(send.isEnabled());
+                    assertEquals(View.VISIBLE,send.getVisibility());
+                    assertEquals(HableOrb.State.THINKING,ReflectionHelpers.getField(orb,"mode"));
+                    render(root,360,"hable-typing-"+surface);
+                    assertTrue(send.getWidth()>=48 && send.getHeight()>=48);
+                    query.onEditorAction(EditorInfo.IME_ACTION_GO);
+                    query.onEditorAction(EditorInfo.IME_ACTION_GO);
+                    assertEquals("Confirm",send.getText().toString());
+                    assertFalse(Cinema.prefs(a).getBoolean("edges",false));
+                    query.setText("");
+                    assertFalse(send.isEnabled());
+                    assertNull(query.getPaint().getShader());
+                    assertNull(ReflectionHelpers.getField(dialog,"awaiting"));
+                    assertEquals(HableOrb.State.STILL,ReflectionHelpers.getField(orb,"mode"));
+                    assertEquals(View.GONE,status.getVisibility());
+                    View stage=ReflectionHelpers.getField(dialog,"stage");
+                    stage.performClick();assertFalse(dialog.isShowing());
+                } finally {
+                    dialog.dismiss();
+                }
+            }
+        }
+    }
+
+    @Test public void compactKeyboardLeavesTheCommandAccessible() throws Exception {
+        try(var controller=Robolectric.buildActivity(Activity.class).setup()){
+            Profile p=new Profile();
+            p.motion=false;
+            HablePanel dialog=new HablePanel(controller.get(),p);
+            dialog.show();
+            View root=dialog.findViewById(android.R.id.content);
+            HableOrb orb=ReflectionHelpers.getField(dialog,"orb");
+            CommandGlass field=ReflectionHelpers.getField(dialog,"field");
+            orb.performClick();
+            for(int height:new int[]{96,240,112,480}){
+                root.measure(View.MeasureSpec.EXACTLY|580,View.MeasureSpec.EXACTLY|height);
+                root.layout(0,0,580,height);
+                assertTrue(field.getY()>=0 && field.getY()+field.getHeight()<=height);
+                assertEquals(height<132 ? View.INVISIBLE:View.VISIBLE,orb.getVisibility());
+            }
+            dialog.dismiss();
         }
     }
 

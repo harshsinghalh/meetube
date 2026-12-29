@@ -36,7 +36,7 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
             generation++;
             if(lease!=null){lease.close();lease=null;}
             if(dock!=null){
-                dock.stop();
+                dock.stop();dock.unpark();
                 if(dock.profile!=null){
                     dock.profile.wake=false;
                     dock.profile.background=false;
@@ -98,6 +98,10 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
         if(lease!=null){lease.close();lease=null;}
         resumed=a;
         int ticket=++generation;
+        if(JoyrideAccess.ACTIVITY.equals(a.getClass().getName())){
+            HableService.stop(a);
+            return;
+        }
         if(a instanceof HableSettings)return;
         Profile.load(a,p->{
             if(ticket==generation && resumed==a && !a.isFinishing() && !a.isDestroyed() && p.background)
@@ -143,6 +147,8 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
     }
     static String run(Activity a, Command cmd,String expected){
         if(blocked(a) || !Objects.equals(session(a),expected)) return "Screen changed. Try again.";
+        if(cmd.kind==Command.Kind.JOYRIDE)
+            return JoyrideAccess.open(a) ? "Opening Joyride" : "Unavailable. Joyride needs Android 13 or later on ARM.";
         if(a instanceof OttPlayer player)return player.hableCommand(cmd);
         if(ott!=null){
             String reply=ott.command(a,cmd.kind.name(),cmd.amount,cmd.text);
@@ -191,6 +197,7 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
         final Window.Callback original, touch;
         Profile profile;
         HablePanel panel;
+        HableOrb resting;
         WakeRecorder mic;
         boolean closed,pending;
         int failures;
@@ -234,6 +241,7 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
             if(closed || profile==null || !profile.show) return;
             boolean blocked=blocked(a);
             if(blocked && panel!=null) panel.dismiss();
+            if(resting!=null && (blocked || videoScreen()))unpark();
             boolean visible=!blocked && panel==null && a.hasWindowFocus();
             if(visible && pending){
                 pending=false;
@@ -243,7 +251,7 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
             if(visible && profile.wake && SystemClock.elapsedRealtime()>=retryAfter) {
                 if(mic==null){root.removeCallbacks(arm);root.postDelayed(arm,400);}
             } else stop();
-            if((ott!=null && panel!=null) || profile.wake) root.postDelayed(check,850);
+            if((ott!=null && (panel!=null || resting!=null)) || profile.wake) root.postDelayed(check,850);
         }
         void stop(){
             root.removeCallbacks(arm);
@@ -253,6 +261,7 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
             if(closed || panel!=null || !profile.wake || blocked(a) || !a.hasWindowFocus() || mic!=null ||
                a.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) return;
             if(Profile.muted(a)){profile.wake=false;return;}
+            if(JoyrideAccess.sharing(a)){retryAfter=SystemClock.elapsedRealtime()+4000;return;}
             mic=new WakeRecorder(a,profile.samples,profile.hey,new WakeRecorder.Result(){
                 public void level(float value){}
                 public void finished(float[][] sample,String error){
@@ -264,18 +273,56 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
                         update();return;
                     }
                     if(Profile.muted(a)){profile.wake=false;return;}
+            if(JoyrideAccess.sharing(a)){retryAfter=SystemClock.elapsedRealtime()+4000;return;}
                     failures=0;
                     open(true);
                 }
             });
         }
+        private boolean videoScreen(){
+            return a instanceof MobilePlaybackActivity || a instanceof OttPlayer ||
+                (ott!=null && ott.command(a,"SESSION",0,"")!=null);
+        }
+
+        // No dialog, focus lease or global overlay while resting. Only this small
+        // in-app target handles gestures. Leave playback and other apps clear.
+        void park(){
+            if(closed || blocked(a) || videoScreen() || resting!=null || panel!=null ||
+                    profile==null || !profile.show || profile.design!=HableOrb.UNIVERSE || !profile.keepOrb)return;
+            HableViews ui=new HableViews(a);
+            resting=new HableOrb(a);
+            resting.style(profile.palette,profile.motion,profile.design);
+            resting.universe(profile);
+            resting.setContentDescription("Ask Hable. Hold to dismiss");
+            resting.setFocusable(true);
+            resting.setOnClickListener(v->open(false));
+            resting.setOnLongClickListener(v->{unpark();return true;});
+            int side=ui.dp(52+profile.size*6);
+            FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(side,side,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+            resting.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+                if(resting==v)placeResting();
+            });
+            root.addView(resting,lp);
+            placeResting();
+        }
+        void placeResting(){
+            if(resting==null)return;
+            int side=resting.getLayoutParams().height;
+            resting.setTranslationY(HablePanel.center(root.getWidth(),root.getHeight(),side,profile.vertical)-side/2f);
+        }
+        void unpark(){
+            if(resting!=null){root.removeView(resting);resting=null;}
+        }
         void open(boolean auto){
             if(closed || panel!=null || profile==null || !a.hasWindowFocus() || blocked(a)) return;
             stop();
+            unpark();
             panel=new HablePanel(a,profile);
             panel.setOnDismissListener(d->{
+                boolean park=panel.parkAfterDismissal();
                 panel=null;
                 if(a instanceof HableEntry){a.finish();return;}
+                if(park)park();
                 update();
             });
             panel.show();
@@ -284,7 +331,7 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
         }
         @Override public void onWindowFocusChanged(boolean focus){update();}
         void close(){
-            closed=true;stop();
+            closed=true;stop();unpark();
             if(a.getWindow().getCallback()==touch)a.getWindow().setCallback(original);
             root.removeCallbacks(check);
             if(root.getViewTreeObserver().isAlive())root.getViewTreeObserver().removeOnWindowFocusChangeListener(this);

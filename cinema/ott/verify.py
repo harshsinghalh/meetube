@@ -16,13 +16,35 @@ def require(test, message):
         raise SystemExit(message)
 
 
+def verify_backup_rules():
+    rules = root / "mobile/src/main/res/xml"
+    legacy = ElementTree.parse(rules / "backup_rules.xml").getroot()
+    modern = ElementTree.parse(rules / "data_extraction_rules.xml")
+    for section in (legacy, modern.find("cloud-backup"), modern.find("device-transfer")):
+        require(section is not None, "Missing backup policy")
+        excluded = {(e.get("domain"), e.get("path")) for e in section.findall("exclude")}
+        required = {("root", "app_webview/"), ("root", "app_webview_myott/"),
+                    ("file", "global_prefs/"), ("file", "datastore/euthopiar_settings.preferences_pb")}
+        required.update(("sharedpref", name+".xml") for name in ("joyride_account", "joyride_setup", "aether_account", "AuthTokenCache",
+            "trakt_auth_prefs", "simkl_auth_prefs", "euthopiar_session", "euthopiar_settings",
+            "youtube_web_signin", "meetune_lock_code"))
+        require(required <= excluded, f"Review {section.tag} privacy exclusions: {required - excluded}")
+
+
 def verify_manifest():
     data = ElementTree.parse(manifest)
     ns = "{http://schemas.android.com/apk/res/android}"
     require(data.getroot().get("package") == "io.github.harshsinghalh.meetube.lighting", "Wrong host package")
     app = data.find("application")
     require(app.get(ns + "name") == "com.newtube.mobile.MobileMainApplication", "Wrong Application")
+    require(app.get(ns+"dataExtractionRules") == "@xml/data_extraction_rules"
+            and app.get(ns+"fullBackupContent") == "@xml/backup_rules", "Unexpected backup policy")
+    verify_backup_rules()
     wake = "com.newtube.mobile.ui.hable."
+    require(app.get(ns+"debuggable", "false") == "false" and app.get(ns+"testOnly", "false") == "false",
+            "Debug or test-only manifest in release")
+    require(sum(p.get(ns+"name") == "android.permission.ACCESS_LOCAL_NETWORK"
+                for p in data.findall("uses-permission")) == 1, "Review local network permission declarations")
     listener = app.find(f"service[@{ns}name='{wake}HableService']")
     require(listener is not None and listener.get(ns+"exported") == "false"
             and listener.get(ns+"foregroundServiceType") == "microphone"
@@ -91,6 +113,9 @@ def verify_apk(path, expected_abi=None):
                     "com/newtube/mobile/ui/hable/HableService", "com/newtube/mobile/ui/hable/HomeLens",
                     "com/newtube/mobile/ui/hable/HableEntry", "com/newtube/mobile/ui/hable/VoiceLight",
                     "com/newtube/mobile/ui/hable/HableCosmos", "com/newtube/mobile/ui/hable/HableLiquid",
+                    "com/newtube/mobile/ui/hable/UniverseRenderer", "com/newtube/mobile/ui/hable/UniverseSurface",
+                    "com/newtube/mobile/ui/hable/UniverseMotion", "com/newtube/mobile/ui/hable/UniverseParticles",
+                    "com/newtube/mobile/ui/hable/UniverseExplorer", "com/newtube/mobile/ui/hable/UniverseCanvas",
                     "com/euthopiar/StudioKt", "com/euthopiar/StudioCatalog", "com/newtube/mobile/ott/OttStyleProvider",
                     "com/newtube/mobile/ui/meetune/OnDeviceMatte", "com/newtube/mobile/ui/meetune/JoiPortrait",
                     "com/newtube/mobile/ui/meetune/JoiSubject", "com/euthopiar/MainActivity", "com/euthopiar/data/local/AppDatabase_Impl",

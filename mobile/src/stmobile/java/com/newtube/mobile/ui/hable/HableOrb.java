@@ -4,11 +4,12 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.*;
 import android.os.SystemClock;
-import android.view.View;
+import android.view.*;
+import android.widget.FrameLayout;
 
 /** One display clock and one audio envelope for every Hable appearance. */
-public final class HableOrb extends View {
-    public static final int HALO=0, COSMOS=1, LIQUID=2;
+public final class HableOrb extends FrameLayout {
+    public static final int HALO=0, COSMOS=1, LIQUID=2, UNIVERSE=3;
     enum State { STILL, LISTENING, THINKING, SPEAKING, DONE, ERROR }
 
     // Shaders use lens coordinates and stay immutable. Rotate the canvas to move
@@ -54,6 +55,12 @@ public final class HableOrb extends View {
     private final Runnable tick=this::invalidate;
     private HableCosmos cosmos;
     private HableLiquid liquid;
+    private UniverseMotion universe;
+    private UniverseSurface surface;
+    private UniverseCanvas canvas;
+    private boolean dragged;
+    private float downX,downY,lastX,lastY,pinch;
+    private int slop;
     private double phase=.26;
     private float level, target;
     private long lastFrame, started;
@@ -64,8 +71,19 @@ public final class HableOrb extends View {
 
     public HableOrb(Context c) {
         super(c);
+        setWillNotDraw(false);
         paint.setStrokeJoin(Paint.Join.ROUND);
         paint.setStrokeCap(Paint.Cap.ROUND);
+    }
+
+    static float refresh(Context context){
+        android.os.PowerManager power=context.getSystemService(android.os.PowerManager.class);
+        if(power==null || power.isPowerSaveMode() || !ValueAnimator.areAnimatorsEnabled())return 0;
+        return Math.min(120,com.newtube.mobile.ui.common.HighRefresh.topRate(context));
+    }
+    static float rms(float db){
+        if(!Float.isFinite(db))return 0;
+        return Math.max(0,Math.min(1,(db+3)/14));
     }
 
     public static int widthFor(int height,int design) {
@@ -75,7 +93,19 @@ public final class HableOrb extends View {
     void style(int palette,boolean animate){style(palette,animate,design);}
     void style(int palette,boolean animate,int form) {
         tone=TONES[Math.max(0,Math.min(2,palette))];
-        design=(form==COSMOS || form==LIQUID) ? form : HALO;
+        design=form>=HALO && form<=UNIVERSE ? form : HALO;
+        if(design==UNIVERSE){
+            if(universe==null){
+                universe=new UniverseMotion();
+                canvas=new UniverseCanvas();
+                slop=ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                updateRole();
+            }
+            attachSurface();
+        } else if(surface!=null){
+            removeView(surface);
+            surface=null;
+        }
         if(design==COSMOS && cosmos==null) cosmos=new HableCosmos();
         if(design==LIQUID && liquid==null) liquid=new HableLiquid();
         if(cosmos!=null) cosmos.style(tone);
@@ -85,10 +115,67 @@ public final class HableOrb extends View {
         invalidate();
     }
 
+    private void attachSurface(){
+        if(design==UNIVERSE && surface==null && isAttachedToWindow() && isHardwareAccelerated()){
+            surface=new UniverseSurface(this);
+            addView(surface,new LayoutParams(-1,-1));
+        }
+    }
+    @Override protected void onAttachedToWindow(){
+        super.onAttachedToWindow();
+        attachSurface();
+    }
+    void universe(Profile profile){
+        if(universe!=null){universe.configure(profile);invalidate();}
+    }
+    void previewScene(int scene){
+        if(universe!=null){universe.preview(scene);invalidate();}
+    }
+    private void updateRole(){
+        if(universe!=null)universe.role(mode==State.LISTENING ? 0 :
+            mode==State.THINKING || mode==State.SPEAKING ? 1 : 2,SystemClock.elapsedRealtime());
+    }
+
+    @Override public boolean onTouchEvent(MotionEvent event){
+        if(design!=UNIVERSE || !isEnabled() || !isClickable())return super.onTouchEvent(event);
+        int action=event.getActionMasked();
+        float x=event.getX(),y=event.getY();
+        if(action==MotionEvent.ACTION_DOWN){
+            downX=lastX=x;downY=lastY=y;pinch=0;dragged=false;
+            if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);
+        }
+        if(action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_MOVE){
+            universe.touch(x/Math.max(1,getWidth()),y/Math.max(1,getHeight()),SystemClock.elapsedRealtime());
+            invalidate();
+        }
+        if(action==MotionEvent.ACTION_MOVE || action==MotionEvent.ACTION_POINTER_DOWN){
+            if(!dragged && (event.getPointerCount()>1 || Math.hypot(x-downX,y-downY)>slop)){
+                dragged=true;
+                cancelLongPress();
+                setPressed(false);
+            }
+            if(event.getPointerCount()>=2){
+                float distance=(float)Math.hypot(event.getX(1)-x,event.getY(1)-y);
+                if(pinch>0)universe.pinch(distance/pinch);
+                pinch=distance;
+            } else if(dragged)universe.drag(x-lastX,y-lastY,Math.max(1,getWidth()));
+            lastX=x;lastY=y;
+        }
+        if(action==MotionEvent.ACTION_POINTER_UP){
+            int remaining=event.getActionIndex()==0?1:0;
+            lastX=event.getX(remaining);lastY=event.getY(remaining);pinch=0;
+        }
+        if(action==MotionEvent.ACTION_CANCEL || action==MotionEvent.ACTION_UP){
+            universe.release();invalidate();
+            if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);
+        }
+        return dragged || super.onTouchEvent(event);
+    }
+
     void state(State state) {
         if(mode==state)return;
         if(state==State.LISTENING) started=SystemClock.elapsedRealtime();
-        mode=state;target=0;lastFrame=0;
+        mode=state;target=0;lastFrame=0;updateRole();
         cancelTimer();
         invalidate();
     }
@@ -125,7 +212,7 @@ public final class HableOrb extends View {
         super.onDraw(c);
         boolean active=mode==State.LISTENING || mode==State.THINKING || mode==State.SPEAKING;
         boolean visible=frames && isAttachedToWindow() && getWindowVisibility()==VISIBLE && (overlay || hasWindowFocus());
-        boolean live=visible && active && motion && (android.os.Build.VERSION.SDK_INT<26 || ValueAnimator.areAnimatorsEnabled());
+        boolean live=visible && (active || design==UNIVERSE) && motion && (android.os.Build.VERSION.SDK_INT<26 || ValueAnimator.areAnimatorsEnabled());
         long time=getDrawingTime();
         float dt=lastFrame==0?.016f:Math.max(0,Math.min(.05f,(time-lastFrame)*.001f));
         lastFrame=time;
@@ -135,6 +222,23 @@ public final class HableOrb extends View {
         } else level=0;
         float radius=Math.min(getWidth()/(design==LIQUID ? 2.8f : 1),getHeight())*.5f;
         if(radius<=0)return;
+
+        if(design==UNIVERSE){
+            long now=SystemClock.elapsedRealtime();
+            universe.step(now,dt,live);
+            if(surface==null || !surface.frame(universe,level)){
+                int saved=c.save();
+                c.translate(getWidth()*.5f,getHeight()*.5f);
+                c.scale(radius,radius);
+                canvas.draw(c,paint,universe,level);
+                c.restoreToCount(saved);
+            }
+            cancelTimer();
+            if(live)postInvalidateOnAnimation();
+            else if(visible && universe.nextChange(now)>0)
+                timerScheduled=postDelayed(tick,universe.nextChange(now));
+            return;
+        }
 
         long elapsed=mode==State.LISTENING ? Math.max(0,SystemClock.elapsedRealtime()-started) : 0;
         boolean response=mode==State.DONE || mode==State.ERROR;
@@ -200,6 +304,27 @@ public final class HableOrb extends View {
             cancelTimer();
             timerScheduled=postDelayed(tick,1000-elapsed%1000);
         }
+    }
+
+    // Draw the activity cursor above both the GL layer and the software lens.
+    @Override protected void dispatchDraw(Canvas c){
+        super.dispatchDraw(c);
+        if(design!=UNIVERSE)return;
+        float radius=Math.min(getWidth(),getHeight())*.5f;
+        int saved=c.save();
+        c.translate(getWidth()*.5f,getHeight()*.5f);c.scale(radius,radius);
+        paint.setShader(null);
+        if(mode==State.ERROR)result(c);
+        else if(mode==State.THINKING || mode==State.LISTENING || mode==State.SPEAKING){
+            double angle=phase*1.64;
+            c.translate(.875f*(float)Math.cos(angle),.875f*(float)Math.sin(angle));
+            float size=.115f+.04f*level;
+            c.scale(size,size);
+            paint.setStyle(Paint.Style.FILL);paint.setColor(Color.WHITE);
+            paint.setShader(tone.cursor);c.drawCircle(0,0,1,paint);
+            paint.setShader(null);c.drawCircle(0,0,.26f,paint);
+        }
+        c.restoreToCount(saved);
     }
 
     private void halo(Canvas c,boolean response){

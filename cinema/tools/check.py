@@ -17,9 +17,12 @@ def guard(base):
     # before replacing animation, artwork or touch-handling integration code.
     screen = 'mobile/src/stmobile/java/com/newtube/mobile/ui/'
     for directory in ('cinema/', '.github/workflows/', screen+'hable/', screen+'playback/MiniPlayerBridge.java',
-                      screen+'vision/', screen+'common/Prism.java',
+                      screen+'vision/', screen+'common/Prism.java', screen+'designsystem/',
+                      screen+'common/GlassView.java', screen+'search/GlowEditText.java',
                       'mobile/src/stmobile/java/com/newtube/mobile/player/HomePreviewPlayer.java',
                       'mobile/src/stmobile/java/com/newtube/mobile/player/ShortsPeekPlayer.java',
+                      'mobile/src/main/res/xml/backup_rules.xml', 'mobile/src/main/res/xml/data_extraction_rules.xml',
+                      'meetube-windows/src/components/layout/Universe*.tsx', 'meetube-windows/src/components/layout/universe*.ts',
                       'meetube-windows/src/components/layout/Hable.tsx', 'meetube-windows/src/components/layout/hable.css',
                       screen+'meetune/Joi*.java', screen+'meetune/Aether*.java', screen+'meetune/MeeTuneActivity.java', screen+'meetune/MeeTuneMiniPill.java',
                       screen+'meetune/MeeTune.java', screen+'meetune/MeeTuneSettings.java',
@@ -141,6 +144,10 @@ contains(ui/'ui/hable/HomeLens.java','SpeechRecognizer.createOnDeviceSpeechRecog
          'FLAG_NOT_TOUCHABLE', 'Settings.canDrawOverlays')
 contains(ott/'OttPlayer.java', 'Hable.shortcut(this)', 'hableSession()')
 contains('cinema/ott/host/com/newtube/mobile/ott/EmbeddedOtt.java', 'Hable::shortcut')
+contains('cinema/cinema.gradle', "stmobileImplementation project(':joyride')")
+contains(ui/'ui/hable/Hable.java', 'JoyrideAccess.open(a)', 'JoyrideAccess.sharing(a)')
+contains(ui/'ui/hable/JoyrideAccess.java', 'sdk<33', 'inc.fun.joyride.MainActivity')
+contains('settings.gradle', "include ':joyride'")
 print('Hable command, player and privacy integration checked.')
 require(activities['com.newtube.mobile.ui.vision.VisionStudio'].get(android+'exported')=='false','MeeVision must stay private')
 contains(ui/'ui/hable/Hable.java','TwoFingerTap','Prism.touch')

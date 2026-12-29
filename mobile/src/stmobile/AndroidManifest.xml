@@ -23,6 +23,8 @@
           xmlns:tools="http://schemas.android.com/tools"
           tools:ignore="UnsupportedTvHardware">
 
+    <!-- Joyride components are API-gated in their library manifest. -->
+    <uses-sdk tools:overrideLibrary="inc.fun.joyride" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <uses-feature
@@ -51,8 +53,6 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- MeeTune's Phone music (issue #383): the songs already on the phone. -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-    <!-- MEETUBE(tv install): finding and reaching the TV on the Wi-Fi (asked for on Android 17+). -->
-    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <!-- The in-app updater hands its APK straight to Android's installer (AppUpdates.systemInstaller):
          from Android 11 these queries make the installers visible, so apps that also open APK files
@@ -78,7 +78,7 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- Android 16+ Local Network Protection: runtime permission gating LAN multicast/unicast
-         (SSDP/DIAL discovery). Unknown on older releases; requested before the cast picker. -->
+         for TV installation and SSDP/DIAL discovery. Requested before the cast picker. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Background audio with the screen off: OEM battery managers kill optimized apps (BackgroundPlay). -->

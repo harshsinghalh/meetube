@@ -1,0 +1,42 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+    <queries>
+        <intent><action android:name="android.support.customtabs.action.CustomTabsService"/></intent>
+        <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent>
+        <intent><action android:name="android.intent.action.ALL_APPS"/></intent>
+    </queries>
+    <application>
+        <activity android:enabled="@bool/joyride_supported" android:name=".MainActivity" android:exported="false" android:launchMode="singleTop"
+            android:label="@string/jr_app_name" android:theme="@style/jr_App" android:enableOnBackInvokedCallback="true" />
+        <activity-alias android:enabled="@bool/joyride_supported" android:name="${applicationId}.WidgetStart"
+            android:targetActivity=".MainActivity" android:exported="false"/>
+        <receiver android:enabled="@bool/joyride_supported" android:name=".StartWidget" android:exported="false" android:label="@string/jr_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/jr_start_widget"/>
+        </receiver>
+        <service android:enabled="@bool/joyride_supported" android:name=".StartTile" android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:label="@string/jr_app_name" android:icon="@drawable/jr_notification_cursor">
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true"/>
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+        </service>
+        <service android:enabled="@bool/joyride_supported" android:name=".SignInService" android:exported="false"
+            android:foregroundServiceType="shortService"/>
+        <service android:enabled="@bool/joyride_supported" android:name=".skydive.SkydiveForeground" android:exported="false"
+            android:foregroundServiceType="mediaProjection|microphone"/>
+        <service android:enabled="@bool/joyride_supported" android:name=".skydive.SkydiveWindows" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true" android:label="@string/jr_controls_name">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/jr_accessibility"/>
+        </service>
+    </application>
+</manifest>

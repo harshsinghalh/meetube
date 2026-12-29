@@ -9,7 +9,7 @@ public final class Command {
     public enum Kind {
         PAUSE, PLAY, NEXT, PREVIOUS, SEEK, ABSOLUTE, SPEED, CAPTIONS, QUALITY, CHAPTERS,
         LYRICS, QUEUE, HOME, LIBRARY, SEARCH, FIND, TUNES, AETHER, EDITOR, JOI, OTT,
-        STUDIO, AUDIO, SOURCES, PIN_AUDIO, PIN_CAPTION, PIN_SERVER, SETTINGS, LIGHTS, SPARKS, CANCEL, STOP, HELP, UNKNOWN
+        STUDIO, AUDIO, SOURCES, PIN_AUDIO, PIN_CAPTION, PIN_SERVER, SETTINGS, LIGHTS, SPARKS, CANCEL, STOP, HELP, JOYRIDE, UNKNOWN
     }
     private static final Pattern JUMP = Pattern.compile(
         "(?:(?:go|skip|jump|move) )?(rewind|back|backwards|forward|fast forward|ahead|seek to|go to) " +
@@ -74,6 +74,8 @@ public final class Command {
             case "joi settings": case "joy settings": case "open joi settings": return of(Kind.JOI);
             case "my ott": case "open my ott": case "open my o t t": return of(Kind.OTT);
             case "customize my ott": case "customise my ott": case "my ott settings": case "open my ott settings": return of(Kind.STUDIO);
+            case "open joyride": case "open joy ride": case "open skydive": case "open sky dive":
+            case "joyride": case "skydive": return of(Kind.JOYRIDE);
             case "open settings": case "settings": return of(Kind.SETTINGS);
             case "cancel": case "never mind": return of(Kind.CANCEL);
             case "stop listening": case "disable wake word": return of(Kind.STOP);

@@ -48,6 +48,7 @@ final class HomeLens implements RecognitionListener {
         orb=new HableOrb(owner);
         orb.setOverlay(true);
         orb.style(p.palette,p.motion,p.design);
+        orb.universe(p);
         orb.state(HableOrb.State.THINKING);
         int size=ui.dp(58+p.size*10);
         body.addView(orb,new LinearLayout.LayoutParams(HableOrb.widthFor(size,p.design),size));
@@ -66,6 +67,8 @@ final class HomeLens implements RecognitionListener {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL |
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED | extra,PixelFormat.TRANSLUCENT);
+        if(width>0 && profile.design==HableOrb.UNIVERSE && profile.motion)
+            p.preferredRefreshRate=HableOrb.refresh(service);
         p.gravity=Gravity.CENTER_HORIZONTAL|Gravity.TOP;
         return p;
     }
@@ -124,7 +127,7 @@ final class HomeLens implements RecognitionListener {
     @Override public void onBeginningOfSpeech(){}
     @Override public void onRmsChanged(float rms){
         if(closed || finished)return;
-        orb.signal((rms+3)/14);light.signal((rms+3)/14);
+        float level=HableOrb.rms(rms);orb.signal(level);light.signal(level);
     }
     @Override public void onBufferReceived(byte[] data){}
     @Override public void onPartialResults(Bundle data){}

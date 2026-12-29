@@ -7,6 +7,12 @@
 
 ---
 
+### Lighting 1.0.20 · Hable and Joyride preview
+
+[Download for most Android 10+ phones (ARM64)](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.20-1/MeeTube-Lighting-1.0.20.apk) · [Other APKs and checksums](https://github.com/harshsinghalh/meetube/releases/tag/lighting-preview-1.0.20-1) · [Screenshots and measured performance](cinema/docs/hable/universe/README.md) · [Joyride setup](cinema/joyride/README.md)
+
+Double-tap with two fingers and tap the orb to type. Open **Settings → Hable → Universe** for the four interactive scenes. The optional Joyride client requires an ARM phone running Android 13 or later and an eligible Skydive account. Review its screen, audio and device control permissions before starting. Physical 120 Hz playback and live Skydive sessions remain unverified.
+
 ### Lighting 1.0.16 · MeeVision and Hable preview
 
 [Download for most Android 10+ phones (ARM64)](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.16-1/MeeTube-Lighting-1.0.16.apk) · [32-bit ARM](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.16-1/MeeTube-Lighting-1.0.16-armeabi-v7a.apk) · [x86_64](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.16-1/MeeTube-Lighting-1.0.16-x86_64.apk) · [Guide and test results](cinema/docs/lighting-1.0.16/README.md)

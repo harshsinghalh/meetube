@@ -1,0 +1,19 @@
+OpenGL ES 2.0 Mesa 25.0.7-2+deb13u1 · llvmpipe (LLVM 19.1.7, 256 bits)
+spiral 480px  opaque=139116  bright=14962
+sagittarius 480px  opaque=139116  bright=13041
+collision 480px  opaque=139116  bright=11226
+supernova 480px  opaque=139116  bright=18219
+spiral 320px  opaque=61588  bright=6696
+sagittarius 320px  opaque=61588  bright=6107
+collision 320px  opaque=61588  bright=5074
+supernova 320px  opaque=61588  bright=8100
+spiral 180px  opaque=19292  bright=2111
+sagittarius 180px  opaque=19292  bright=1949
+collision 180px  opaque=19292  bright=1578
+supernova 180px  opaque=19292  bright=2537
+PASS 4 scenes at 3 sizes, separate voice and touch responses
+PASS 12 directed transitions, 240 distinct frames, no GL errors
+Full density
+Host software rendering + readback, 180px, 1200 samples, p50 16.400 ms, p95 36.694 ms, p99 47.901 ms, 1177 above 8.33 ms
+Sustained frame replacement, density 0.48
+Host software rendering + readback, 180px, 1200 samples, p50 13.883 ms, p95 30.054 ms, p99 43.378 ms, 1088 above 8.33 ms

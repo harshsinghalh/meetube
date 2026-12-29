@@ -38,7 +38,7 @@ def check(mode):
                 'mobile/build.gradle','mobile/src/stmobile/AndroidManifest.xml','cinema/src/main/res/values/cinema.xml',
                 *['mobile/src/stmobile/java/com/newtube/mobile/'+p+'.java' for p in [
                     'ui/playback/MobilePlaybackActivity','ui/playback/MeeTunePlayerSkin',
-                    'ui/hable/HablePanel','ui/hable/Hable','ui/hable/HableService','ui/hable/HomeLens','ui/vision/Vision',
+                    'ui/hable/HablePanel','ui/hable/JoyrideAccess','ui/hable/Hable','ui/hable/HableService','ui/hable/HomeLens','ui/hable/UniverseRenderer','ui/hable/UniverseMotion','ui/vision/Vision',
                     'player/HomePreviewPlayer','player/ShortsPeekPlayer','ui/browse/MobileBrowseActivity',
                     'ui/meetune/JoiArtwork','ui/meetune/JoiStripLoop', 'ui/meetune/MeeTuneActivity', 'ui/meetune/JoiDock','ui/meetune/JoiPortrait','ui/browse/GreetingOverlay','ui/common/Haptics','ui/settings/SettingsPages','update/AppUpdates']]]:
             (fork/name).parent.mkdir(parents=True,exist_ok=True)
@@ -69,6 +69,16 @@ def check(mode):
                 path = upstream/('mobile/src/stmobile/java/com/newtube/mobile/ui/'+name+'.java')
                 path.parent.mkdir(parents=True)
                 path.write_text('unexpected')
+            if mode in ('universe','backup'):
+                path = upstream / ('meetube-windows/src/components/layout/universeGL.ts' if mode=='universe'
+                                   else 'mobile/src/main/res/xml/data_extraction_rules.xml')
+                path.parent.mkdir(parents=True)
+                path.write_text('unreviewed')
+            if mode in ('glass','joyride'):
+                path = upstream/('mobile/src/stmobile/java/com/newtube/mobile/ui/designsystem/GlassTheme.java'
+                                 if mode=='glass' else 'cinema/joyride/app/src/main/AndroidManifest.xml')
+                path.parent.mkdir(parents=True,exist_ok=True)
+                path.write_text('unreviewed')
             if mode == 'hable':
                 path = upstream/'mobile/src/stmobile/java/com/newtube/mobile/ui/hable/Remote.java'
                 path.parent.mkdir(parents=True)
@@ -93,5 +103,5 @@ def check(mode):
             assert git(fork,'rev-parse','HEAD^2') == git(upstream,'rev-parse','HEAD')
         print('sync:',mode,'passed')
 (root/'cinema/build').mkdir(exist_ok=True)
-for case in ('unchanged','merge','conflict','protected','ott','embedded','joi','aether','hable','vision','prism'):
+for case in ('unchanged','merge','conflict','protected','ott','embedded','joi','aether','hable','vision','prism','universe','backup','glass','joyride'):
     check(case)

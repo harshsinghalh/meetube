@@ -212,6 +212,7 @@ public class HableOrbDesignTest {
                 View field=ReflectionHelpers.getField(panel,"field");
                 HableOrb orb=ReflectionHelpers.getField(panel,"orb");
                 View root=panel.findViewById(android.R.id.content);
+                assertTrue(orb.performClick());
                 input.setText("turn on lighting");
                 assertTrue(send.performClick());
                 assertEquals("Confirm",send.getText().toString());
