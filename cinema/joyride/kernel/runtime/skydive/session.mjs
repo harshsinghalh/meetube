@@ -157,14 +157,19 @@ export function typedSession({instruction, voice = false, send, ready, close, co
       try { event = JSON.parse(data); } catch { throw Error('Invalid Skydive JSON'); }
       if (event?.type === 'error') throw serviceError(event, !active && !receipt);
       if (event?.type === 'closed') {
-        if (!active || event.reason !== 'server_closed') throw Error('Unexpected Skydive closure');
+        if (!active) throw Object.assign(Error('Unexpected Skydive closure'), {code:'SKYDIVE_CLOSED'});
+        if (event.reason !== 'server_closed') throw Error('Unexpected Skydive closure');
         stop();
         close();
         return;
       }
       if (!id) throw Error('Skydive answer required');
+      // Optional telemetry conveys no authority. It can precede the first
+      // matching creation event, but cannot advance or extend the handshake.
+      if (event?.type === 'telemetry.frame') return;
       if (event?.type === 'session.created') {
-        if (active || receipt || event.session?.id !== id) throw Error('Skydive session mismatch');
+        if (active || receipt || event.session?.id !== id)
+          throw Object.assign(Error('Skydive session mismatch'), {code:'SKYDIVE_MISMATCH'});
         if (voice) {
           clearTimeout(timeout);
           active = true;
@@ -201,7 +206,6 @@ export function typedSession({instruction, voice = false, send, ready, close, co
       }
       if (!active)
         throw Error('Skydive instruction not accepted');
-      if (event?.type === 'telemetry.frame') return;
       if (event?.type === 'computer.label.updated') {
         const label = event.label?.text ?? event.label ?? event.text;
         if (!receipt && !disconnected && typeof label === 'string' && label.trim() && label.length <= 8192)

@@ -11,7 +11,7 @@ import android.widget.LinearLayout;
 /** Keep normal tap, keyboard and long-click behaviour. A horizontal drag commits only on release. */
 final class JoiRail extends LinearLayout {
     private final Paint highlight = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final int slop;
+    private final int slop, edge, maxStretch;
     private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final android.view.animation.Interpolator curve =
             new android.view.animation.PathInterpolator(.19f,.95f,.24f,1f);
@@ -57,6 +57,8 @@ final class JoiRail extends LinearLayout {
     JoiRail(Context context) {
         super(context);
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
+        edge = Math.max(1, Joi.dp(context, 2));
+        maxStretch = Joi.dp(context, 6);
         highlight.setColor(0x55ffffff);
     }
 
@@ -86,6 +88,10 @@ final class JoiRail extends LinearLayout {
                 return true;
             case MotionEvent.ACTION_MOVE:
                 float dx = Math.abs(e.getX()-x), dy = Math.abs(e.getY()-y);
+                if (dy > slop && dy > dx && (e.getY() < 0 || e.getY() >= getHeight())) {
+                    cancelled = true;
+                    return true;
+                }
                 if (!cancelled && dx > slop && dx > dy) {
                     if (settle != null) settle.cancel();
                     resting = Float.NaN;
@@ -126,15 +132,19 @@ final class JoiRail extends LinearLayout {
                 cancelled = true;
                 break;
             case MotionEvent.ACTION_CANCEL:
+                boolean wasDragging = dragging;
                 clear();
-                glide(center);
+                if (wasDragging) glide(center);
                 return true;
             case MotionEvent.ACTION_UP:
                 track(e);
                 View selected = candidate;
-                clear();
+                // The synchronous destination callback updates active. Keep the
+                // drag alive until then so it cannot start a second animation.
+                boolean released = dragging;
                 if (selected != null && isAttachedToWindow()) selected.performClick();
-                if (isAttachedToWindow()) glide(center);
+                clear();
+                if (released && isAttachedToWindow()) glide(center);
                 return true;
         }
         track(e);
@@ -157,8 +167,9 @@ final class JoiRail extends LinearLayout {
     @Override protected void dispatchDraw(Canvas canvas) {
         View lens = candidate != null ? candidate : active;
         if (lens != null && lens.getWidth() > 0) {
-            float inset = Math.max(1, getPaddingTop());
-            float half = lens.getWidth()*(candidate != null ? .53f : .5f);
+            float inset = Math.max(edge, getPaddingTop());
+            float half = lens.getWidth()*.5f;
+            if (candidate != null) half += Math.min(maxStretch, lens.getWidth()*.05f);
             float x = candidate != null ? center : position();
             float l = Math.max(inset,x-half), r = Math.min(getWidth()-inset,x+half);
             float h = getHeight()-inset;

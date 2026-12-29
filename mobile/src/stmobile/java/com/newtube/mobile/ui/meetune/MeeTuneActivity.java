@@ -152,7 +152,12 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         View source = findViewById(R.id.meetune_blur);
         mTopFrost = findViewById(R.id.meetune_top_frost);
         mTopChips = findViewById(R.id.meetune_top_chips);
-        mChipBar = new com.newtube.mobile.ui.browse.ChipBar(mTopChips, findViewById(R.id.meetune_chip_expand));
+        View expand = findViewById(R.id.meetune_chip_expand);
+        mChipBar = new com.newtube.mobile.ui.browse.ChipBar(mTopChips, expand);
+        expand.setOnClickListener(v -> {
+            Haptics.click(v);
+            mChipBar.onScrolled(0, true);
+        });
         mYouTubeBar = com.newtube.mobile.ui.common.YouTubeMode.isOn(this);
         if (mYouTubeBar) setUpYouTubeTopBar(); // before the glass gets its source
         // The top pills sit on the top frost (glassOnGlass, as Search's): each live blur re-renders the page
@@ -169,6 +174,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         mList.setLayoutManager(new LinearLayoutManager(this));
         mList.setAdapter(mAdapter);
         mList.addItemDecoration(mAdapter.dividers(this));
+        mList.addItemDecoration(MeeTuneHome.dockFade(this, () -> mAlbum == null ? mJoiDock : null));
         // Home's pull to refresh: a new Home from YouTube Music, spinner under the search bar.
         mSwipe = findViewById(R.id.meetune_swipe);
         blendIntoStatusBar(topFrost);
@@ -308,18 +314,13 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
 
                     @Override
                     public void onReselected(int itemId) {
-                        if (!mStack.isEmpty()) {
-                            mStack.clear();
-                            show(current(), false);
-                        } else {
-                            mList.smoothScrollToPosition(0);
-                        }
+                        reselectTab();
                     }
                 });
 
         mMiniPlayer = new MobileMiniPlayerController(this);
         mPill = new MeeTuneMiniPill(this, findViewById(R.id.meetune_nav_glass), mNav, mList,
-                () -> mNav.setSelectedItemId(SEARCH));
+                () -> navigate(SEARCH));
         // The card floats over the bar, not under it.
         View nav = findViewById(R.id.meetune_nav_glass);
         nav.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> placeMiniCard());
@@ -509,8 +510,32 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         return mStack.isEmpty() ? mTabs[mTab] : mStack.peek();
     }
 
+    // The standard bar defers page delivery until its own optical lens settles. With
+    // Joi on screen, mirror the menu state silently and commit the visible rail now.
+    private void navigate(int tab) {
+        if (mJoiDock == null) {
+            mNav.setSelectedItemId(tab);
+            return;
+        }
+        mNavBar.select(tab);
+        if (tab != mTab) switchTab(tab);
+        else reselectTab();
+    }
+
+    private void reselectTab() {
+        if (!mStack.isEmpty()) {
+            mStack.clear();
+            show(current(), false);
+        } else if (mTab == SEARCH && mJoiDock != null) {
+            typeSearch();
+        } else {
+            mList.smoothScrollToPosition(0);
+        }
+    }
+
     private void switchTab(int tab) {
         saveScroll();
+        mList.stopScroll();
         mStack.clear();
         boolean opening = tab == SEARCH && mTab != SEARCH;
         if (opening) {
@@ -522,13 +547,17 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         if (opening) typeSearch(); // straight to typing: the keyboard and the suggestions come up
     }
 
-    /** The search field focused with the keyboard up; its focus brings up the suggestions. */
+    private final Runnable mOpenSearchKeyboard = () -> {
+        if (isFinishing() || isDestroyed() || current() != mTabs[SEARCH]
+                || !mSearchField.hasFocus() || !mSearchField.isShown()) return;
+        InputMethodManager input = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (input != null) input.showSoftInput(mSearchField, InputMethodManager.SHOW_IMPLICIT);
+    };
+
     private void typeSearch() {
         mSearchField.requestFocus();
-        mSearchField.post(() -> { // once the field shows (it was gone off Search)
-            InputMethodManager input = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-            if (input != null) input.showSoftInput(mSearchField, InputMethodManager.SHOW_IMPLICIT);
-        });
+        mSearchField.removeCallbacks(mOpenSearchKeyboard);
+        mSearchField.post(mOpenSearchKeyboard);
     }
 
     private com.newtube.mobile.ui.common.HapticSwipeRefreshLayout mSwipe;
@@ -562,6 +591,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
 
     /** The suggestions and the keyboard away: a search ran, Back, or another page. */
     private void closeSuggestions() {
+        mSearchField.removeCallbacks(mOpenSearchKeyboard);
         mSearchField.removeCallbacks(mSuggestReload);
         mSuggestGeneration++; // an answer on its way is moot now
         mSuggestions.setVisibility(View.GONE);
@@ -693,6 +723,8 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
     private final Runnable mSyncPull = this::syncPull;
 
     private void show(Page page, boolean reload) {
+        if (page != mTabs[HOME] && mReturnHint != null && !MeeTune.meeTubeHint(this))
+            mReturnHint.setVisibility(View.GONE);
         if (page != mTabs[SEARCH]) com.newtube.mobile.ui.search.SiriGlow.end(this); // left Search
         mGeneration++; // a load still out for the page before lands nowhere (Home's rows came in under Settings)
         if (!reload && activeSelection() != null) activeSelection().stop(); // another page: not the picked rows
@@ -709,11 +741,12 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         if (!reload) mSwipe.setRefreshing(false);
         boolean search = !pushed && page.tab == SEARCH;
         mBack.setVisibility(pushed ? View.VISIBLE : View.GONE);
+        if (!search && (mSearchGlass.getVisibility() == View.VISIBLE || mSearchField.hasFocus()
+                || mSuggestions.getVisibility() == View.VISIBLE)) closeSuggestions();
         mSearchGlass.setVisibility(search ? View.VISIBLE : View.GONE);
         boolean brand = !pushed && page.tab == HOME;
         findViewById(R.id.meetune_brand).setVisibility(brand ? View.VISIBLE : View.GONE);
         if (brand) showBrand();
-        syncMeeTubeHint(brand);
         mTitle.setVisibility(search || brand ? View.GONE : View.VISIBLE);
         boolean library = !pushed && page.tab == LIBRARY;
         View librarySearch = librarySearch();
@@ -733,7 +766,6 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         syncHomeEffect(!pushed, home);
         mSettings.setVisibility(home || search ? View.VISIBLE : View.GONE); // the avatar beside the search bar too
         mSort.setVisibility(View.GONE); // until a list that sorts has loaded
-        if (!search) closeSuggestions();
         showBackdrop(pushed ? page.art : null); // up while the page loads too
         syncTopChips();
         if (browse) {
@@ -1168,6 +1200,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         if (index == mHomeChip || index > MeeTune.sHomeChips.size()) return;
         Haptics.click(mHomeChips);
         mHomeChip = index;
+        if (mReturnHint != null) mReturnHint.setVisibility(View.GONE);
         Page page = mTabs[HOME];
         int generation = ++mGeneration;
         page.generation = generation;
@@ -1332,9 +1365,9 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
     private void showBrowseDock() {
         if (mJoiDock != null || !Joi.enabled(this, Joi.Option.DOCK) || !Joi.Option.BROWSE.on(this)) return;
         mJoiDock = new JoiDock(this, findViewById(R.id.meetune_blur),
-                () -> mNav.setSelectedItemId(EXPLORE), v -> { if (current().settings != MeeTuneSettings.JOI) push(settingsPage(MeeTuneSettings.JOI)); },
-                () -> mNav.setSelectedItemId(HOME), () -> mNav.setSelectedItemId(LIBRARY),
-                () -> mNav.setSelectedItemId(SEARCH), () -> mNav.setSelectedItemId(EXPLORE));
+                () -> navigate(EXPLORE), v -> { if (current().settings != MeeTuneSettings.JOI) push(settingsPage(MeeTuneSettings.JOI)); },
+                () -> navigate(HOME), () -> navigate(LIBRARY),
+                () -> navigate(SEARCH), () -> navigate(EXPLORE));
         mJoiDock.browse(mTab);
         attachDock();
         mPill.album(null, mJoiDock);
@@ -1365,8 +1398,8 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         if (Joi.Option.DOCK.on(this)) {
             mJoiDock = new JoiDock(this, findViewById(R.id.meetune_blur), this::back,
                     v -> pageMenu(v, header.item, header.siblings),
-                    () -> mNav.setSelectedItemId(HOME), () -> mNav.setSelectedItemId(LIBRARY),
-                    () -> mNav.setSelectedItemId(SEARCH), () -> mNav.setSelectedItemId(EXPLORE));
+                    () -> navigate(HOME), () -> navigate(LIBRARY),
+                    () -> navigate(SEARCH), () -> navigate(EXPLORE));
             attachDock();
         }
         mAlbum = new JoiAlbum(this, this, header, id, new JoiAlbum.Actions() {
@@ -1386,7 +1419,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
                     ((LinearLayoutManager)mList.getLayoutManager()).scrollToPositionWithOffset(1, mListBase + mStatusTop);
                 }
             }
-            @Override public void library() { mNav.setSelectedItemId(LIBRARY); }
+            @Override public void library() { navigate(LIBRARY); }
             @Override public void artwork() { chooseArtwork(id); }
             @Override public void more(View v) { pageMenu(v, header.item, header.siblings); }
         });
@@ -1743,6 +1776,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
      */
     private List<MeeTuneAdapter.Row> display(Page page) {
         List<MeeTuneAdapter.Row> rows = shown(page);
+        if (page == mTabs[HOME]) return homeWithHint(rows);
         if (mAlbum != null && page == current() && head(rows) != null) {
             rows = new ArrayList<>(rows);
             rows.set(0, MeeTuneAdapter.viewRow(mAlbum));
@@ -2418,6 +2452,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
     }
 
     private void hideKeyboard() {
+        mSearchField.removeCallbacks(mOpenSearchKeyboard);
         InputMethodManager input = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
         if (input != null) input.hideSoftInputFromWindow(mSearchField.getWindowToken(), 0);
     }
@@ -2518,15 +2553,21 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         else push(settingsPage(which));
     };
 
-    /** "Tap the icon to switch to MeeTube" under Home's brand pill, until its X or the first switch back. */
-    private void syncMeeTubeHint(boolean home) {
-        View hint = findViewById(R.id.meetune_meetube_hint);
-        if (!home || !MeeTune.meeTubeHint(this)) {
-            hint.setVisibility(View.GONE);
-            return;
+    // A coachmark belongs to the feed, never in front of the filter buttons.
+    // Keep the row stable across a Home refresh and consume it once it is seen.
+    private View mReturnHint;
+
+    private List<MeeTuneAdapter.Row> homeWithHint(List<MeeTuneAdapter.Row> rows) {
+        if (rows.isEmpty() || mHomeChip != 0) return rows;
+        if (mReturnHint == null && MeeTune.meeTubeHint(this)) {
+            mReturnHint = MeeTuneHome.hint(this, findViewById(R.id.meetune_meetube_hint),
+                    () -> MeeTune.leave(this), () -> MeeTune.closeMeeTubeHint(this));
         }
-        MeeTune.showSwitchHint(this, hint, findViewById(R.id.meetune_brand), findViewById(R.id.meetune_blur),
-                R.id.meetune_meetube_hint_close, () -> MeeTune.leave(this), () -> MeeTune.closeMeeTubeHint(this));
+        // Retain an empty slot after dismissal so stored RecyclerView positions stay aligned.
+        if (mReturnHint == null) return rows;
+        List<MeeTuneAdapter.Row> result = new ArrayList<>(rows);
+        result.add(mTopChips.getVisibility() == View.GONE ? 0 : 1, MeeTuneAdapter.viewRow(mReturnHint));
+        return result;
     }
 
     private boolean mOffline;
@@ -2989,10 +3030,10 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         String browse = MeeTune.takeOpenOnReturn(); // the music player's Open album or Open artist
         if (MeeTune.EQUALIZER.equals(browse)) push(settingsPage(MeeTuneSettings.EQUALIZER)); // its Equalizer
         else if (JoiStage.CUSTOMIZE.equals(browse)) push(settingsPage(MeeTuneSettings.JOI));
-        else if (JoiStage.HOME.equals(browse)) mNav.setSelectedItemId(HOME);
-        else if (JoiStage.EXPLORE.equals(browse)) mNav.setSelectedItemId(EXPLORE);
-        else if (JoiStage.LIBRARY.equals(browse)) mNav.setSelectedItemId(LIBRARY);
-        else if (JoiStage.SEARCH.equals(browse)) mNav.setSelectedItemId(SEARCH);
+        else if (JoiStage.HOME.equals(browse)) navigate(HOME);
+        else if (JoiStage.EXPLORE.equals(browse)) navigate(EXPLORE);
+        else if (JoiStage.LIBRARY.equals(browse)) navigate(LIBRARY);
+        else if (JoiStage.SEARCH.equals(browse)) navigate(SEARCH);
         else if (browse != null) openBrowse(browse);
         dropGoneSongs(); // back from a file manager
     }
@@ -3109,14 +3150,14 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
             case JOI: push(settingsPage(MeeTuneSettings.JOI)); return "Joi settings";
             case SETTINGS: push(settingsPage(MeeTuneSettings.SETTINGS)); return "Music settings";
             case SEARCH: case FIND:
-                mNav.setSelectedItemId(SEARCH);
+                navigate(SEARCH);
                 if (!action.text.isEmpty()) {
                     mSearchField.setText(action.text);
                     search(action.text);
                 }
                 return "Music search";
-            case LIBRARY: mNav.setSelectedItemId(LIBRARY); return "Library";
-            default: mNav.setSelectedItemId(HOME); return "Music home";
+            case LIBRARY: navigate(LIBRARY); return "Library";
+            default: navigate(HOME); return "Music home";
         }
     }
 }

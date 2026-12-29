@@ -107,6 +107,11 @@ final class JoiEditor extends Dialog {
         preview=new FrameLayout(a) {
             private final Path mask=new Path();
             @Override protected void onSizeChanged(int w,int h,int oldW,int oldH) {
+                // The tool strip changes independently of the scaled album.
+                // Let Android reuse its painted layer on small software surfaces.
+                // Edits, scrolls and artwork updates still invalidate this view.
+                boolean cache = !isHardwareAccelerated() && w>0 && h>0 && (long)w*h<=1024*1024;
+                setLayerType(cache ? LAYER_TYPE_SOFTWARE : LAYER_TYPE_NONE, null);
                 mask.reset();
                 mask.addRoundRect(0,0,w,h,dp(38),dp(38),Path.Direction.CW);
             }

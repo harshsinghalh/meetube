@@ -34,3 +34,21 @@ All 125 Node checks passed in the first run. All five bridge checks passed again
 The Android module's `LoginCallbackTest` checks the real callback parser offline, including 10,000 interleaved pairs of matching and mismatched synthetic states. The parser accepts only a matching state and unambiguous authorization response. A login uses a system browser with PKCE. The local test never receives OAuth credentials. The upstream prototype advertised macOS as its platform. Lighting sends Android in the signaling offer and reports platform refusal without changing identity or replaying a session. The provider decides access and Android compatibility separately from login.
 
 Test real sessions only on a controlled Android 13+ ARM phone using a supported account. Check microphone and notification denial, projection cancellation, service disablement, lock, stop and sign-out. Verify no active capture or remote input survives teardown. Before consenting, close private material and use a disposable test surface. Accessibility authorization and screen sharing grant access beyond the player. Hable handles local player commands. The Joyride target filter excludes its own package, system permission and install dialogs, password fields and locked screens. The remote video path is capped at 30 FPS. The in-app animation target is separate.
+
+### Local WebRTC fixture
+
+This optional check uses two loopback-only aiortc peers, with no STUN server, credentials or Android permissions. One sends text and binary messages on negotiated data channel 0. The test replays the delivered bytes through the release Kotlin packet decoder on the JVM and the embedded protocol assets on desktop QuickJS and Node. The two matching replies must activate once each. A rejection, a different session ID and invalid UTF-8 must never activate. No scenario may execute a device action.
+
+Build the embedded `:joyride:compileReleaseKotlin` task first. With JDK 21, Node 24 and the matching Kotlin standard library JAR in `KOTLIN_STDLIB`, run from the repository root.
+
+```sh
+out=$(mktemp -d)
+python3 -m venv "$out/venv"
+"$out/venv/bin/pip" install aiortc==1.14.0 aioice==0.10.2 pyopenssl==25.3.0 pyee==13.0.1 quickjs==1.19.4
+classes=cinema/joyride/app/build/intermediates/built_in_kotlinc/release/compileReleaseKotlin/classes
+export PROBE_CP="$classes:${KOTLIN_STDLIB:?Set KOTLIN_STDLIB to the stdlib JAR}:$out"
+javac -proc:none -cp "$PROBE_CP" -d "$out" cinema/tools/joyride-check/ChannelProbe.java
+"$out/venv/bin/python" cinema/tools/joyride-check/transport.py
+```
+
+These dependencies are for the separate host test only. The check does not sign into Skydive, call its API, run Android's WebRTC implementation or test screen capture. A timeout waiting for the local peer to open occurs before protocol checks.

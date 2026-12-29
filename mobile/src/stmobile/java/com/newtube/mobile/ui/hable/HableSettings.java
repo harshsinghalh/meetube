@@ -141,21 +141,7 @@ public final class HableSettings extends Activity {
     }
     private void header(){
         if(bar!=null)root.removeView(bar);
-        bar=new GlassView(this);
-        bar.setShape(ui.dp(31),!theme.solid);
-        bar.setDownscale(3);
-        bar.setBlur(8);
-        bar.setClickable(true);
-        bar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        if(theme.solid || Build.VERSION.SDK_INT<31){
-            bar.setGlassShown(false);
-            bar.setBackground(ui.pane(31,false));
-            source.setSampling(false);
-        }else{
-            bar.setTint(theme.light?0xbaf5f7fb:theme.amoled?0xcf0a0a0a:0xc012132b);
-            source.setSampling(true);
-            bar.setSource(source);
-        }
+        bar=ui.floatingBar(source);
         LinearLayout heading=ui.box(false);
         heading.setPaddingRelative(ui.dp(21),ui.dp(6),ui.dp(6),ui.dp(6));
         TextView name=ui.text(speechPage?"Speech":"Hable",23,theme.ink);
@@ -193,45 +179,8 @@ public final class HableSettings extends Activity {
         label.setLineSpacing(ui.dp(3),1);
         ui.add(section,label,8);
     }
-    private Drawable track(int color,boolean thumb){
-        // Preserve Switch's real track bounds. InsetDrawable reports optical
-        // insets which cause the platform to shorten the track at both ends.
-        GradientDrawable pill=thumb?new GradientDrawable(){
-            @Override public void draw(Canvas canvas){
-                Rect r=getBounds();
-                int save=canvas.save();
-                canvas.scale(.8f,.8f,r.exactCenterX(),r.exactCenterY());
-                super.draw(canvas);
-                canvas.restoreToCount(save);
-            }
-        }:new GradientDrawable();
-        pill.setSize(ui.dp(thumb?26:52),ui.dp(26));
-        pill.setColor(color);
-        pill.setCornerRadius(ui.dp(15));
-        if(!thumb)pill.setStroke(Math.max(1,ui.dp(1)),theme.rim);
-        return pill;
-    }
-    private StateListDrawable states(int on,int off,boolean thumb){
-        StateListDrawable states=new StateListDrawable();
-        states.addState(new int[]{android.R.attr.state_checked},track(on,thumb));
-        states.addState(new int[]{},track(off,thumb));
-        return states;
-    }
-    private Switch switchControl(String label, boolean checked,Consumer<Boolean> change){
-        Switch sw=new Switch(this);
-        sw.setText(label);sw.setTextColor(theme.ink);sw.setTextSize(15);sw.setMinHeight(ui.dp(52));
-        sw.setTypeface(ui.body);
-        sw.setPadding(0,ui.dp(8),0,ui.dp(8));
-        sw.setSwitchPadding(ui.dp(12));
-        sw.setShowText(false);
-        sw.setSplitTrack(false);
-        sw.setSwitchMinWidth(ui.dp(52));
-        sw.setTrackTintList(null);sw.setThumbTintList(null);
-        sw.setTrackDrawable(states(theme.accent,theme.light?0xff767e96:theme.amoled?0xff353537:0xff494d71,false));
-        sw.setThumbDrawable(states(theme.accentInk,Color.WHITE,true));
-        sw.setChecked(checked);
-        sw.setOnCheckedChangeListener((v,on)->{cancel();change.accept(on);});
-        return sw;
+    private Switch switchControl(String label,boolean checked,Consumer<Boolean> change){
+        return ui.switchControl(label,checked,on->{cancel();change.accept(on);});
     }
     private void option(String label,boolean checked,Consumer<Boolean> change){
         // A preference with no dependent rows can keep its live switch,
@@ -254,25 +203,7 @@ public final class HableSettings extends Activity {
         return checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED;
     }
     private HableViews.Choices choices(String[] names,Consumer<Integer> change){
-        HableViews.Choices row=ui.new Choices();
-        for(int i=0;i<names.length;i++){
-            final int index=i;
-            TextView item=ui.button(names[i],()->{
-                if(row.getChildAt(index).isSelected())return;
-                cancel();
-                row.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                row.select(index);
-                change.accept(index);
-            });
-            item.setPadding(ui.dp(3),ui.dp(5),ui.dp(3),ui.dp(5));
-            item.setTextColor(theme.ink);
-            item.setTextSize(13);
-            GradientDrawable mask=new GradientDrawable();
-            mask.setCornerRadius(ui.dp(23));mask.setColor(Color.WHITE);
-            item.setBackground(new RippleDrawable(ColorStateList.valueOf(theme.light?0x22111322:0x24ffffff),null,mask));
-            row.addView(item);
-        }
-        return row;
+        return ui.choices(names,this::cancel,change);
     }
     private void choice(String title,String[] names,int current,Consumer<Integer> change){
         ui.add(section,ui.text(title,14,theme.ink),16);

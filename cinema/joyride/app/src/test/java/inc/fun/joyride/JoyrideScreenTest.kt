@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
 import inc.`fun`.joyride.art.SessionDetails
+import inc.`fun`.joyride.art.HomeView
 import inc.`fun`.joyride.skydive.Failure
 import inc.`fun`.joyride.skydive.SessionAttempts
 import inc.`fun`.joyride.skydive.Stage
@@ -113,5 +114,41 @@ class JoyrideScreenTest {
                 image.recycle()
             }
         }
+    }
+
+    @Test fun dismissingTheReminderNeverStartsOrRemembersScreenCapture() {
+        val app = RuntimeEnvironment.getApplication()
+        val prefs = app.getSharedPreferences("joyride_setup", Context.MODE_PRIVATE)
+        prefs.edit().remove(HomeView.HIDE_SHARE_TIP).commit()
+        var starts = 0
+        fun home() = HomeView(app, { starts++ }, {}, {}).apply { show(false,false,"") }
+        fun labels(view: View) = mutableListOf<View>().apply { collect(view,this) }.filterIsInstance<TextView>()
+        for (w in listOf(280, 360, 411)) {
+            val root = home()
+            root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(760, View.MeasureSpec.EXACTLY))
+            root.layout(0,0,w,root.measuredHeight)
+            val btn = labels(root).single { it.text.contains("Don’t show this tip") }
+            assertTrue(btn.filterTouchesWhenObscured && btn.height>=48 && btn.width<=w)
+            System.getenv("JOI_CAPTURES")?.let { dir ->
+                val image=Bitmap.createBitmap(w,root.height,Bitmap.Config.ARGB_8888)
+                image.eraseColor(android.graphics.Color.BLACK)
+                root.draw(Canvas(image))
+                File(dir,"joyride-sharing-$w.png").outputStream().use {
+                    image.compress(Bitmap.CompressFormat.PNG,100,it)
+                }
+                image.recycle()
+            }
+            root.show(false,true,"")
+            assertFalse(labels(root).any { it.text.contains("Don’t show this tip") })
+        }
+        val root=home()
+        labels(root).single { it.text.contains("Don’t show this tip") }.performClick()
+        assertEquals(0, starts)
+        assertTrue(prefs.getBoolean(HomeView.HIDE_SHARE_TIP,false))
+        assertFalse(labels(home()).any { it.text.contains("Don’t show this tip") })
+        labels(home()).single { it.text=="Start" }.performClick()
+        assertEquals(1, starts)
+        prefs.edit().remove(HomeView.HIDE_SHARE_TIP).commit()
     }
 }

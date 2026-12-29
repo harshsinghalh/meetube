@@ -845,6 +845,7 @@ final class MeeTuneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
                 int layout = mRow.style == BIG || mRow.style == WIDE ? R.layout.meetune_card_big
                         : mRow.style == MOODS ? R.layout.meetune_mood : R.layout.meetune_tile;
                 view = inflater.inflate(layout, parent, false);
+                if (mRow.style == BIG || mRow.style == WIDE) MeeTuneHome.protectCaption(view);
                 if (mRow.style == WIDE) { // the row's width at 16:9, the shape these cards come in
                     int width = parent.getResources().getDisplayMetrics().widthPixels - dp(parent.getContext(), 40);
                     RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(width, width * 9 / 16);

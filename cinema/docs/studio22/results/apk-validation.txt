@@ -1,0 +1,39 @@
+package: name='io.github.harshsinghalh.meetube.lighting' versionCode='10022' versionName='1.0.22 Lighting' platformBuildVersionName='17' pla
+sdkVersion:'29'
+native-code: 'arm64-v8a'
+Signer #1 certificate SHA-256 digest: 32fdbc9099baba6726b2e3d133d611d3539445df5e9d6eb71f86b6384d425055
+Verified using v3 scheme (APK Signature Scheme v3): true
+arm64-v8a verified 17 native libraries (load segments after ELF header) and 3260 byte-identical non-native entries, including all DEX, media and resources.
+MeeTube-Lighting-1.0.22.apk 104050401 bytes e6557e2286ac4d5a8b5bb70e36bfcc166c0edba4470cbfb0a99c3a367ba06f69
+Joyride packaged manifest, API gate, backup exclusions, runtime, ABI and DEX checks passed.
+zipalign OK arm64-v8a
+package: name='io.github.harshsinghalh.meetube.lighting' versionCode='10022' versionName='1.0.22 Lighting' platformBuildVersionName='17' pla
+sdkVersion:'29'
+native-code: 'armeabi-v7a'
+Signer #1 certificate SHA-256 digest: 32fdbc9099baba6726b2e3d133d611d3539445df5e9d6eb71f86b6384d425055
+Verified using v3 scheme (APK Signature Scheme v3): true
+armeabi-v7a verified 17 native libraries (load segments after ELF header) and 3260 byte-identical non-native entries, including all DEX, media and resources.
+MeeTube-Lighting-1.0.22-armeabi-v7a.apk 98705155 bytes 36647a2d92475afd6d557b38815985a5950defddcb9397d6625f0766d495d855
+Joyride packaged manifest, API gate, backup exclusions, runtime, ABI and DEX checks passed.
+zipalign OK armeabi-v7a
+package: name='io.github.harshsinghalh.meetube.lighting' versionCode='10022' versionName='1.0.22 Lighting' platformBuildVersionName='17' pla
+sdkVersion:'29'
+native-code: 'x86_64'
+Signer #1 certificate SHA-256 digest: 32fdbc9099baba6726b2e3d133d611d3539445df5e9d6eb71f86b6384d425055
+Verified using v3 scheme (APK Signature Scheme v3): true
+x86_64 verified 15 native libraries (load segments after ELF header) and 3260 byte-identical non-native entries, including all DEX, media and resources.
+MeeTube-Lighting-1.0.22-x86_64.apk 95944140 bytes 079e20353593aee9c89f7ac44f60fdef0c00e361de50f4f920feb1be76450564
+Joyride packaged manifest, API gate, backup exclusions, runtime, ABI and DEX checks passed.
+zipalign OK x86_64
+arm64-v8a verified 17 native libraries at 16384 byte page size and 3260 byte-identical non-native entries
+MeeTube-Lighting-1.0.22.apk 104050401 bytes e6557e2286ac4d5a8b5bb70e36bfcc166c0edba4470cbfb0a99c3a367ba06f69
+    70: 00000000000379d4   180 FUNC    GLOBAL DEFAULT   14 JNI_OnLoad
+arm64-v8a native and payload checks passed
+armeabi-v7a verified 17 native libraries at 4096 byte page size and 3260 byte-identical non-native entries
+MeeTube-Lighting-1.0.22-armeabi-v7a.apk 98705155 bytes 36647a2d92475afd6d557b38815985a5950defddcb9397d6625f0766d495d855
+    64: 0001e9f4   248 FUNC    GLOBAL DEFAULT   13 JNI_OnLoad
+armeabi-v7a native and payload checks passed
+x86_64 verified 15 native libraries at 4096 byte page size and 3260 byte-identical non-native entries
+MeeTube-Lighting-1.0.22-x86_64.apk 95944140 bytes 079e20353593aee9c89f7ac44f60fdef0c00e361de50f4f920feb1be76450564
+    69: 000000000003ae10   146 FUNC    GLOBAL DEFAULT   14 JNI_OnLoad
+x86_64 native and payload checks passed

@@ -454,6 +454,28 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
     private var access: SkydiveAccessView? = null
     private val footer = LinearLayout(context)
     private var openDetails: (() -> Unit)? = null
+    private val tip = context.getSharedPreferences("joyride_setup", Context.MODE_PRIVATE)
+    private val reminder = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        visibility = GONE
+        background = SessionDetails.run { context.rim(0xff101013.toInt(), 22) }
+        setPadding(context.dp(14), context.dp(14), context.dp(14), context.dp(8))
+        addView(context.label("Screen sharing", 16, ink, 600).apply { isAccessibilityHeading = true })
+        addView(context.label("Android asks before each session. Hide private notifications before sharing your screen and microphone.", 14).apply {
+            setPadding(0, context.dp(6), 0, context.dp(8))
+        })
+        addView(SessionDetails.action(context, "Don’t show this tip again", false) {
+            tip.edit().putBoolean(HIDE_SHARE_TIP, true).apply()
+            visibility = GONE
+            announceForAccessibility("Tip hidden. Android will still ask for permission.")
+        }.apply { textSize = 14f }, WRAP_CONTENT, WRAP_CONTENT)
+    }
+
+    companion object {
+        const val HIDE_SHARE_TIP = "hide_share_tip"
+    }
+
     private val details = SessionDetails.action(context, "Session details", false) { openDetails?.invoke() }
         .apply { visibility = GONE }
 
@@ -515,6 +537,7 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPagePadding()
+            addView(reminder, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = context.dp(8) })
             addView(details, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = context.dp(8) })
             addView(context.label("Join our Discord", color = ink, weight = 600).apply {
                 setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.jr_external, 0)
@@ -555,6 +578,7 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
     }
 
     fun showAccount(signing: Boolean, finishing: Boolean, canResume: Boolean, error: String?, switch: () -> Unit) {
+        reminder.visibility = GONE
         control.visibility = GONE
         status.visibility = GONE
         menu.visibility = if (signing) INVISIBLE else VISIBLE
@@ -574,6 +598,8 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
         (art.getChildAt(0) as? SkyView)?.setLive(live)
         button.text = if (live) "Stop" else "Start"
         button.contentDescription = context.getString(if (live) R.string.jr_stop_session else R.string.jr_start_voice)
+        reminder.visibility = if (!live && !pending && message.isEmpty() && details.visibility != VISIBLE &&
+            !tip.getBoolean(HIDE_SHARE_TIP, false)) VISIBLE else GONE
         button.isEnabled = live || !pending
         button.isLongClickable = !live && !pending
         menu.visibility = if (pending) INVISIBLE else VISIBLE

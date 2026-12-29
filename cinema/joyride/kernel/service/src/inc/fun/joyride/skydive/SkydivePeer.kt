@@ -62,8 +62,16 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
     @Volatile private var exchange: SkydiveSignaling? = null
     @Volatile private var closed = false
     @Volatile private var live = false
-    private val calls = SkydiveCalls(owner, ::send, ::activate, { outcome ->
+    private val startup = ChannelStartup(
+        { ms, task -> main.postDelayed(task, ms) }, { main.removeCallbacks(it) },
+        ::activate, { reason -> finish(reason, Stage.CHANNEL) }
+    )
+    private val calls = SkydiveCalls(owner, ::send, {
+        if (!closed && trace.mark(Stage.CREATED)) startup.accepted()
+    }, { outcome ->
         when (outcome) {
+            SkydiveCalls.Outcome.PEER_CLOSED -> finish(Failure.PEER_CLOSED, Stage.CHANNEL)
+            SkydiveCalls.Outcome.MISMATCH -> finish(Failure.MISMATCH, Stage.CHANNEL)
             SkydiveCalls.Outcome.FINISHED -> finish(null)
             SkydiveCalls.Outcome.FAILED -> finish(if (live) Failure.INTERRUPTED else Failure.UNKNOWN)
             SkydiveCalls.Outcome.ACCESS_DENIED -> finish(Failure.ACCESS)
@@ -86,7 +94,7 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
         if (closed) return
         scope.launch {
             if (!closed && channel?.send(DataChannel.Buffer(ByteBuffer.wrap(text.toByteArray()), false)) != true)
-                finish(if (live) Failure.INTERRUPTED else Failure.CHANNEL)
+                finish(if (live) Failure.INTERRUPTED else Failure.SEND, Stage.CHANNEL)
         }
     }
 
@@ -107,8 +115,15 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
 
     private val events = object : PeerEvents() {
         override fun onConnectionChange(state: PeerConnectionState) {
-            if (state == PeerConnectionState.FAILED || state == PeerConnectionState.DISCONNECTED ||
-                state == PeerConnectionState.CLOSED) finish(if (live) Failure.INTERRUPTED else Failure.CHANNEL)
+            main.post {
+                if (closed) return@post
+                when (state) {
+                    PeerConnectionState.CONNECTED -> { trace.link(true); startup.connected() }
+                    PeerConnectionState.DISCONNECTED -> { trace.link(false); startup.disconnected() }
+                    PeerConnectionState.FAILED, PeerConnectionState.CLOSED -> startup.terminal(Failure.PEER_FAILED)
+                    else -> Unit
+                }
+            }
         }
     }
     private val listener = object : DataChannel.Observer {
@@ -119,16 +134,23 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
                 if (closed) return@launch
                 when (channel?.state()) {
                     DataChannel.State.OPEN -> trace.mark(Stage.CHANNEL)
-                    DataChannel.State.CLOSED -> finish(if (live) Failure.INTERRUPTED else Failure.CHANNEL)
+                    DataChannel.State.CLOSED -> main.post {
+                        if (!closed) startup.terminal(Failure.CHANNEL)
+                    }
                     else -> Unit
                 }
             }
         }
         override fun onMessage(buffer: DataChannel.Buffer) {
             if (closed) return
-            if (buffer.binary || buffer.data.remaining() > 65536) return finish(Failure.CHANNEL)
             trace.mark(Stage.CHANNEL)
-            val data = Charsets.UTF_8.decode(buffer.data).toString()
+            trace.received(buffer.binary)
+            val data = ChannelPacket.text(buffer.data)
+            if (data == null) {
+                val reason = if (buffer.data.remaining() > ChannelPacket.MAX_BYTES) Failure.PACKET_SIZE else Failure.BAD_PACKET
+                main.post { if (!closed) startup.terminal(reason) }
+                return
+            }
             calls.post("event", data)
         }
     }
@@ -284,8 +306,7 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
     }
 
     private fun activate() {
-        if (closed || !trace.mark(Stage.CREATED)) return
-        trace.mark(Stage.CAPTURE)
+        if (closed || !trace.active || !trace.reached(Stage.CREATED) || !trace.mark(Stage.CAPTURE)) return
         // SkydiveCalls activates on main. Queue any resize before starting capture.
         owner.observe()
         scope.launch {
@@ -327,6 +348,7 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
     fun close(released: (Boolean) -> Unit) {
         if (closed) return
         closed = true
+        startup.stop()
         live = false
         exchange?.close()
         calls.close()

@@ -34,6 +34,9 @@ class StudioTest {
         val options = StudioCatalog.all
         assertEquals(StudioCatalog.sections.values.sumOf { it.size }, options.size)
         assertTrue(options.size >= 75)
+        for (section in StudioCatalog.sections.values) {
+            assertEquals(section,studioGroups(section).values.flatten())
+        }
         val data = Bundle().apply {
             putString("account", "unrelated")
             putInt("weather",99)
@@ -215,6 +218,13 @@ class StudioCompactTest {
             val ui = Screen(activity)
             activity.setContent { StudioPanel("Player") {} }
             ui.pump()
+            val tabs = ui.nodes().filter { it.config.getOrNull(SemanticsProperties.Role) == Role.Tab }
+            assertEquals(studioSections.size,tabs.size)
+            val minHeight = 48f * activity.resources.displayMetrics.density
+            for (tab in tabs) {
+                val bounds = tab.boundsInRoot
+                assertTrue("Unusable tab $bounds",bounds.width >= minHeight-1f && bounds.height >= minHeight-1f)
+            }
             ui.capture("studio-compact")
             ui.press("Pinned caption language")
             ui.press("Off")
@@ -266,6 +276,12 @@ class StudioSaveTest {
                 fun open() {
                     activity.setContent { StudioPanel("Appearance") { closes++ } }
                     pump()
+                    ui.capture("studio-appearance")
+                    press("Midnight")
+                    ui.capture("studio-midnight")
+                    press("Sky")
+                    ui.capture("studio-sky")
+                    press("AMOLED")
                     press("Effects")
                     press("Home animation")
                     press("Sakura")

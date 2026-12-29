@@ -68,6 +68,7 @@ public class MeeVisionStorageTest {
         fail("No response from editor");
     }
     private static void capture(View root,String file)throws Exception{
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(500,TimeUnit.MILLISECONDS);
         int width=411,height=840;
         root.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));

@@ -1,0 +1,6 @@
+ 21.312 Drawn("io.github.harshsinghalh.meetube.lighting/com.newtube.mobile.ui.settings.MobileSetupActivity")
+ 21.749 I Choreographer: Skipped 51 frames!  The application may be doing too much work on its main thread.
+167.653 jank startup: 75 pictures, ms of work for each: mean 559.54, half 107.33, 95% 1884.68, worst 16029.39; drawing 81.38; late 73; together 41965 ms; from a touch to the next picture: mean 0.0 ms, worst 0.0; seen 12.9 a second, 100% uneven, 25.5 ms off; for helpers 0 ms; overdue 27, over 50 ms 15, longest 95.5 ms
+172.667 rate: 0.8 changes of the screen a second (time between: half under 960 ms, 95% under 2091 ms, longest 2091 ms), 0.0 video pictures a second, longest step 100 ms, cpu 22%, memory at most 16796 KiB, given back 1 times in 27 ms
+172.672 jank sample: 4 pictures, ms of work for each: mean 38.35, half 29.05, 95% 88.84, worst 88.84; drawing 32.40; late 3; together 153 ms; from a touch to the next picture: mean 0.0 ms, worst 0.0; seen 0.0 a second, 0% uneven, 0.0 ms off; for helpers 0 ms; overdue 2, over 50 ms 0, longest 33.0 ms
+TINY-RESULT 0

@@ -37,7 +37,7 @@ function finish(error) {
   alarms.clear();
   pending.clear();
   const code = error?.code;
-  if (['SKYDIVE_AUTH','SKYDIVE_THROTTLE','SKYDIVE_TRANSPORT','SKYDIVE_SCHEMA'].includes(code)) {
+  if (['SKYDIVE_CLOSED','SKYDIVE_MISMATCH','SKYDIVE_AUTH','SKYDIVE_THROTTLE','SKYDIVE_TRANSPORT','SKYDIVE_SCHEMA'].includes(code)) {
     endCall(true, false, false, false, code);
     return;
   }

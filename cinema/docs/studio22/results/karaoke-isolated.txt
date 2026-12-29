@@ -1,0 +1,10 @@
+Run 01   300 ms   1 tests   0 failures
+Run 02   135 ms   1 tests   0 failures
+Run 03   114 ms   1 tests   0 failures
+Run 04   141 ms   1 tests   0 failures
+Run 05   103 ms   1 tests   0 failures
+Run 06   96 ms   1 tests   0 failures
+Run 07   98 ms   1 tests   0 failures
+Run 08   93 ms   1 tests   0 failures
+Run 09   102 ms   1 tests   0 failures
+Run 10   61 ms   1 tests   0 failures

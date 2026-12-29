@@ -7,6 +7,12 @@
 
 ---
 
+### Lighting 1.0.22 · Editor and playback settings preview
+
+[Download for Android 10+ ARM64](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.22-1/MeeTube-Lighting-1.0.22.apk) · [Other APKs and checksums](https://github.com/harshsinghalh/meetube/releases/tag/lighting-preview-1.0.22-1) · [Screens and verification](cinema/docs/studio22/README.md)
+
+MeeVision and My OTT now share Hable’s visual style with separate appearance controls. MeeTune Home routes taps through the visible Joi dock. Joyride can recover from a brief network interruption during setup. The optional screen sharing tip can be hidden. Android still asks for consent each session. Live Skydive access on an eligible ARM Android 13+ phone is unverified.
+
 ### Lighting 1.0.21 · Offline speech and Joyride diagnostics preview
 
 [Android 10+ ARM64 preview](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.21-1/MeeTube-Lighting-1.0.21.apk) · [Other architectures and checksums](https://github.com/harshsinghalh/meetube/releases/tag/lighting-preview-1.0.21-1) · [Evidence and known issues](cinema/docs/hable/tinyasr/README.md)

@@ -20,7 +20,7 @@ import android.widget.TextView
 /** A quiet solid pane on Joyride's black setup surface. No backdrop capture,
  * telemetry, selectable credentials or automatic clipboard writes. */
 internal object SessionDetails {
-    private fun Context.rim(fill: Int, radius: Int): LayerDrawable {
+    fun Context.rim(fill: Int, radius: Int): LayerDrawable {
         fun round() = dp(radius).toFloat()
         val edge = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(0xff434347.toInt(), 0xff1c1c1f.toInt())).apply { cornerRadius = round() }

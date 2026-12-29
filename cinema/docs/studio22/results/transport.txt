@@ -1,0 +1,10 @@
+PASS QuickJS text activations=1 actions=0
+PASS text parsed=101 activations=1 actions=0
+PASS QuickJS binary activations=1 actions=0
+PASS binary parsed=101 activations=1 actions=0
+PASS QuickJS rejected activations=0 actions=0
+PASS rejected parsed=101 activations=0 actions=0
+PASS QuickJS mismatch activations=0 actions=0
+PASS mismatch parsed=101 activations=0 actions=0
+PASS QuickJS invalid activations=0 actions=0
+PASS invalid parsed=100 activations=0 actions=0

@@ -15,6 +15,7 @@ final class JoiDock extends LinearLayout {
     private final GlassView back, more, tabs;
     private final JoiButton left, menu, home, library, search;
     private JoiButton active;
+    private Joi.Palette palette;
     private final JoiRail inside;
 
     JoiDock(Context c, View source, Runnable close, View.OnClickListener options, Runnable goHome,
@@ -39,8 +40,7 @@ final class JoiDock extends LinearLayout {
         addView(tabs, new LayoutParams(Math.min(Joi.dp(c, 180),
                 Math.round(getResources().getDisplayMetrics().widthPixels * .51f)), edge));
         inside = new JoiRail(c);
-        int pad = Joi.dp(c, 2);
-        inside.setPadding(pad, pad, pad, pad);
+        // Inset the lens when drawing, leaving the full dock height tappable.
         tabs.addView(inside, new FrameLayout.LayoutParams(-1,-1));
         home = new JoiButton(c, Icon.HOME, 23, goHome);
         if (Joi.Option.HOLD.value(c) == 1) {
@@ -72,9 +72,13 @@ final class JoiDock extends LinearLayout {
     }
 
     void select(int tab, boolean browsing) {
-        if(isAttachedToWindow())com.newtube.mobile.ui.common.Prism.pulseAll();
-        active = tab == MeeTuneActivity.SEARCH ? search : tab == MeeTuneActivity.HOME ? home
+        JoiButton next = tab == MeeTuneActivity.SEARCH ? search : tab == MeeTuneActivity.HOME ? home
                 : tab == MeeTuneActivity.EXPLORE ? (browsing ? left : null) : library;
+        if (active == next) return;
+        active = next;
+        if (palette != null) updateSelection();
+        if (isAttachedToWindow() && Joi.animate(getContext()))
+            com.newtube.mobile.ui.common.Prism.pulseAll();
     }
 
     @Override protected void onMeasure(int ws, int hs) {
@@ -89,9 +93,17 @@ final class JoiDock extends LinearLayout {
     }
 
     void colour(Joi.Palette palette) {
+        if (this.palette != null && this.palette.base == palette.base && this.palette.glass == palette.glass
+                && this.palette.ink == palette.ink && this.palette.selected == palette.selected
+                && this.palette.line == palette.line) return;
+        this.palette = palette;
         int tint = androidx.core.graphics.ColorUtils.compositeColors(palette.glass, Joi.alpha(palette.base, 150));
         for (GlassView glass : new GlassView[]{back, more, tabs}) glass.setTint(tint);
         for (JoiButton b : new JoiButton[]{left, menu, home, library, search}) b.tint(palette.ink);
+        updateSelection();
+    }
+
+    private void updateSelection() {
         inside.select(active == left ? null : active, palette.selected);
         for (JoiButton b : new JoiButton[]{left,home,library,search}) {
             b.setSelected(b == active);

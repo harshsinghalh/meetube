@@ -30,7 +30,14 @@ internal enum class Failure(val message: String) {
     TLS("A secure connection could not be established."),
     TIMEOUT("The session timed out. Check your connection and try again."),
     ANSWER("The service returned an invalid connection response."),
-    CHANNEL("The session channel closed before it was ready."),
+    CHANNEL("The data channel closed before session confirmation. Check your connection and tap Start to retry."),
+    PEER_FAILED("The WebRTC connection ended before confirmation. Check your network and try again."),
+    LINK_LOST("The network connection did not recover. Reconnect, then tap Start."),
+    PEER_CLOSED("Skydive ended the request before confirming a session. Try again later."),
+    MISMATCH("The reply did not match this session. Sharing was stopped."),
+    BAD_PACKET("The session sent an unreadable message. Sharing was stopped."),
+    PACKET_SIZE("The session sent a message over the size limit. Sharing was stopped."),
+    SEND("An instruction could not be sent. Check your connection and try again."),
     CAPTURE("Screen sharing failed. Start again to grant new permission."),
     CODEC("The video encoder could not start on this device."),
     INTERRUPTED("Skydive disconnected. Start again to reconnect."),
@@ -45,6 +52,22 @@ internal class SessionTrace(val number: Long, val revision: Long, private val cl
     private val started = clock()
     private val stages = linkedMapOf(Stage.START to 0L)
     private var status = 0
+    private var frames = 0
+    private var binaryFrames = 0
+    private var losses = 0
+    private var restores = 0
+
+    @Synchronized fun received(binary: Boolean) {
+        if (!active) return
+        if (frames < 10000) frames++
+        if (binary && binaryFrames < 10000) binaryFrames++
+    }
+    @Synchronized fun link(restored: Boolean) {
+        if (!active) return
+        if (restored && restores < losses) restores++
+        if (!restored && losses < 1000) losses++
+    }
+
     private var elapsedMs = 0L
     private var failedAt: Stage? = null
     @Volatile var failure: Failure? = null
@@ -97,6 +120,8 @@ internal class SessionTrace(val number: Long, val revision: Long, private val cl
             "answer=${seen(Stage.ANSWER)} channel=${seen(Stage.CHANNEL)}",
             "session_created=${seen(Stage.CREATED)} active=${seen(Stage.LIVE)}",
             "cleanup=$cleanup",
+            "messages=$frames binary=$binaryFrames",
+            "link_loss=$losses recovered=$restores",
             stages.entries.joinToString("\n") { "${it.key.name.lowercase()} +${it.value}ms" }
         ).joinToString("\n")
     }

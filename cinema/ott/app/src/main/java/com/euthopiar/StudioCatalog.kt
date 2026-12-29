@@ -22,6 +22,8 @@ internal object StudioCatalog {
 
     val sections = linkedMapOf(
         "Appearance" to listOf(
+            pick("studioTheme","Editor theme",0,"AMOLED","Midnight","Sky"),
+            toggle("studioSystemFont","Use system font in editor",false),
             pick("palette","Color theme",0,"Euthopiar","Graphite","Midnight","Plum","Forest","Espresso"),
             toggle("black","Pure black background",false),
             pick("accent","Accent color",0,"Coral","Sky","Mint","Orchid","Amber","Rose","Ice"),

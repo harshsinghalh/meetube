@@ -27,18 +27,18 @@ private val sky = Color(0xff69bbff)
 private val lilac = Color(0xffc3aaff)
 private val spectral = listOf(sky,lilac,coral,gold,sky)
 private val chip = RoundedCornerShape(11.dp)
-private val surface = Color(0xff19191c)
+private val previewShape = RoundedCornerShape(16.dp)
 
 // The draft drives the illustration. Gradients and geometry are rebuilt only on
 // a style or bounds change. Nothing here needs a decoder, blur layer or clock.
 @Composable
 internal fun SectionArt(group: String, fx: Effects, modifier: Modifier) {
-    Spacer(modifier.clip(chip).drawWithCache {
+    Spacer(modifier.clip(previewShape).drawWithCache {
         val w = size.width
         val h = size.height
         val ink = fx.tint()
         val unit = minOf(h,w)
-        val scene = Brush.verticalGradient(listOf(Color(0xff241775),Color(0xffae628b),Color(0xffff9573)),0f,h*.8f)
+        val scene = Brush.verticalGradient(listOf(Color(0xff191849),Color(0xff6853a8),Color(0xffea788b),Color(0xffffbf79)),0f,h*.72f)
         val violet = Color(0xff4b3692)
         val dawn = Color(0xffffae79)
         val light = group=="Lighting"
@@ -73,8 +73,11 @@ internal fun SectionArt(group: String, fx: Effects, modifier: Modifier) {
         val track = fx.track()
         val head = Offset(w*.62f,h*.79f)
         val glow = Brush.radialGradient(listOf(track,Color.Transparent),head,unit*.24f)
-        val sun = Offset(w*.69f,h*.39f)
-        val sunset = Brush.radialGradient(listOf(dawn,Color.Transparent),sun,unit*.36f)
+        val sun = Offset(w*.69f,h*.4f)
+        val sunset = Brush.radialGradient(listOf(Color(0xffffeda7),dawn.copy(.65f),Color.Transparent),sun,unit*.57f)
+        val mountain = Brush.verticalGradient(listOf(Color(0xffa85a82),Color(0xff332151)),h*.46f,h*.78f)
+        val horizon = Brush.verticalGradient(listOf(Color(0xff392348),plate),h*.54f,h*.86f)
+        val stars = List(19) { i -> Offset(inset+(w-2*inset)*((i*37+9)%97)/98f,h*((i*29+19)%53)/130f) }
         val posters = listOf(violet,coral,sky).map { Brush.verticalGradient(listOf(it,plate),0f,h*.85f) }
         val petal = Path().apply {
             moveTo(0f,0f)
@@ -110,10 +113,11 @@ internal fun SectionArt(group: String, fx: Effects, modifier: Modifier) {
                 if (ambient && fx.on("right")) drawRect(right)
             }
             drawRect(scene,Offset(inset,0f),Size(w-2*inset,h))
-            drawCircle(sunset,unit*.36f,sun)
+            for (i in stars.indices) drawCircle(Color.White.copy(.36f+i%3*.12f),unit*(.004f+i%3*.002f),stars[i])
+            drawCircle(sunset,unit*.57f,sun)
             drawCircle(Color(0xfffff0bd),unit*.106f,sun)
-            drawPath(hills,Color(0xff542e69))
-            drawPath(ridge,plate)
+            drawPath(hills,mountain)
+            drawPath(ridge,horizon)
             if (group=="Effects" && fx.on("motion")) {
                 for (i in 0 until (9+fx.choice("density",1)*6)) {
                     val x = w*((i*71+14)%97)/99f
@@ -183,6 +187,8 @@ internal fun SettingArt(id: String, tint: Color, enabled: Boolean) {
     val symbol = when (id) {
         "glass","progress","search","typing","watched","timeIcon" -> null
         "palette","accent","trackInk","colour" -> Icons.Rounded.Palette
+        "MeeVision" -> Icons.Rounded.Tune
+        "studioSystemFont" -> Icons.Rounded.TextFields
         "black" -> Icons.Rounded.DarkMode
         "material","navStyle" -> Icons.Rounded.Layers
         "blur","spread","falloff" -> Icons.Rounded.BlurOn
@@ -216,9 +222,11 @@ internal fun SettingArt(id: String, tint: Color, enabled: Boolean) {
         "refresh","performance","adaptive" -> Icons.Rounded.Bolt
         else -> Icons.Rounded.Animation
     }
-    Box(Modifier.size(59.dp,41.dp).clip(chip).background(surface)
-        .border(1.dp,Color.White.copy(.08f),chip),contentAlignment=Alignment.Center) {
-        val ink=if (enabled) tint else mutedInk
+    val graphic = if (symbol == null) Modifier.size(46.dp,34.dp).clip(chip)
+        .background(Color(0xff19191c)).border(1.dp,Color.White.copy(.08f),chip)
+        else Modifier.size(26.dp,32.dp)
+    Box(graphic,contentAlignment=Alignment.Center) {
+        val ink = if (symbol != null) tint else if (enabled) Color.White else mutedInk
         if (symbol != null) Icon(symbol,null,Modifier.size(23.dp),tint=ink)
         else Spacer(Modifier.fillMaxSize().drawWithCache {
             val w=size.width

@@ -12,6 +12,14 @@ This Android library embeds [fundotinc/joyride 0.1.29](https://github.com/fundot
 
 Upstream describes eligibility as ChatGPT Pro with Skydive access in supported regions. That policy can change. The Android client reports its actual platform, including in the protocol handshake. The service might reject an Android offer. It never retries as a different platform. If access is denied, check the selected workspace and its eligibility. A platform error is distinct from an account denial or quota limit.
 
+## When Start returns to setup
+
+Open **Session details** after the attempt finishes. The HTTP result describes the signaling request. A 201 response and an open channel can still precede a failed connection. The client waits for a matching session confirmation before screen capture. If the service returns a specific error, review that message first. The diagnostic contains counts and stage names, without messages, tokens or screen contents. Copying is optional.
+
+* A brief disconnection during setup gets up to two seconds to recover within the original timeout. A closed or failed link cannot start sharing. A disconnect after activation ends the session.
+* Both text and binary frames can carry UTF-8 JSON. The same 64 KiB limit, strict decoding, protocol validation and session ID check apply to both. A telemetry event cannot authorize a session.
+* **Don’t show this tip again** hides the reminder beside Start. Restore it with **⋯ → Show screen sharing tip** when idle. Android controls [screen capture consent](https://developer.android.com/media/grow/media-projection#user-consent) and requires permission for each new session. No reusable screen capture grant is saved.
+
 ## Integration boundaries
 
 * The module builds with both `-Plighting` and `-PembeddedOtt`. The release also uses `-PembeddedAether`. The Lighting host keeps its Android 10 minimum. Joyride components are disabled below API 33. The host entry checks the architecture and packaged class. No Hable transcript or session token is passed in the intent.

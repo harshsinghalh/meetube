@@ -459,6 +459,12 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (history.current?.cleaned == false) return
+        val hidden = setup.getBoolean(HomeView.HIDE_SHARE_TIP, false)
+        options.menu.add(if (hidden) "Show screen sharing tip" else "Hide screen sharing tip").setOnMenuItemClickListener {
+            setup.edit().putBoolean(HomeView.HIDE_SHARE_TIP, !hidden).apply()
+            refresh()
+            true
+        }
         options.menu.add(R.string.jr_session_limit).setOnMenuItemClickListener {
             chooseSessionLimit()
             true

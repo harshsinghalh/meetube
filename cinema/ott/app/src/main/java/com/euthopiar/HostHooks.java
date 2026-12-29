@@ -14,6 +14,7 @@ import java.util.function.Supplier;
 public final class HostHooks {
     private HostHooks() {}
     public static final String OPTIONS = "myott_player_options";
+    public static int studioFont;
     public interface Timeline {
         void draw(Canvas canvas, float width, float height, float density, float x,
                   float radius, boolean active, boolean glow, boolean motion);
