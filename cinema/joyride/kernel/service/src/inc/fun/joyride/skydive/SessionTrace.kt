@@ -1,0 +1,133 @@
+package inc.`fun`.joyride.skydive
+
+import android.os.SystemClock
+
+/** Closed sets only. No provider text, credential, device ID or screen/audio data can enter the report. */
+internal enum class Stage {
+    START, CONTROLS, PERMISSIONS, CONSENT, GRANTED, SERVICE, LEASE, WEBRTC, CODEC, OFFER, ICE,
+    CREDENTIAL, SIGNALING, REFRESH, ANSWER, REMOTE_DESCRIPTION, CHANNEL, CREATED, CAPTURE, LIVE,
+    MIC, VIDEO, ACTION
+}
+
+internal enum class Failure(val message: String) {
+    CANCELLED("Sharing cancelled. No session started."),
+    CONTROLS("Connect Lighting · Joyride Controls in Accessibility, then try again."),
+    MICROPHONE("Allow microphone access to start voice sharing."),
+    BUSY("The microphone is busy. Stop local voice input and try again."),
+    NOTIFICATIONS("Allow Joyride session notifications so you can stop sharing."),
+    LOCKED("Unlock the phone before starting a session."),
+    SERVICE("Sharing could not start. Return to Joyride and try again."),
+    ACCOUNT("Your account changed. Review it before starting again."),
+    AUTH("Your sign-in needs attention. Open more options to sign in again."),
+    ACCESS("The service denied access. Check the selected account or workspace."),
+    PLATFORM("The service declined this Android client. You can still use Habble locally."),
+    LIMIT("Skydive usage limit reached. Check your allowance before retrying."),
+    THROTTLED("Too many requests. Wait before starting another session."),
+    TRANSPORT("The service rejected the connection details. Review session details."),
+    SCHEMA("The service rejected a session field. Review session details."),
+    PROVIDER("The service is temporarily unavailable. Try again later."),
+    DNS("Skydive could not be reached. Check the network and try again."),
+    TLS("A secure connection could not be established."),
+    TIMEOUT("The session timed out. Check your connection and try again."),
+    ANSWER("The service returned an invalid connection response."),
+    CHANNEL("The session channel closed before it was ready."),
+    CAPTURE("Screen sharing failed. Start again to grant new permission."),
+    CODEC("The video encoder could not start on this device."),
+    INTERRUPTED("Skydive disconnected. Start again to reconnect."),
+    UNKNOWN("Skydive couldn't start. You can still use Habble on this device."),
+    STOPPED("")
+}
+
+/** One in-memory attempt at a time, including the interval before the service starts
+ * and the interval while WebRTC releases its native objects. Synchronized since
+ * callbacks arrive independently from the service, transport and JS worker. */
+internal class SessionTrace(val number: Long, val revision: Long, private val clock: () -> Long) {
+    private val started = clock()
+    private val stages = linkedMapOf(Stage.START to 0L)
+    private var status = 0
+    private var elapsedMs = 0L
+    private var failedAt: Stage? = null
+    @Volatile var failure: Failure? = null
+        private set
+    @Volatile var cleaned = false
+        private set
+    @Volatile var cleanupError = false
+        private set
+    val active get() = failure == null
+    val hasError get() = failure != null && failure != Failure.STOPPED
+
+    @Synchronized fun mark(stage: Stage): Boolean {
+        if (!active || stage in stages) return false
+        if (stage == Stage.LIVE && (Stage.CREATED !in stages || Stage.ANSWER !in stages)) return false
+        stages[stage] = clock() - started
+        return true
+    }
+
+    @Synchronized fun reached(stage: Stage) = stage in stages
+
+    @Synchronized fun http(value: Int) {
+        if (active && value in 100..599) status = value
+    }
+
+    @Synchronized fun finish(why: Failure, at: Stage? = null): Boolean {
+        if (!active) return false
+        failedAt = at ?: stages.keys.last()
+        elapsedMs = clock() - started
+        failure = why
+        return true
+    }
+
+    @Synchronized fun released(success: Boolean = true) {
+        if (active || cleaned) return
+        cleanupError = !success
+        cleaned = true
+    }
+
+    @Synchronized fun snapshot(): String {
+        fun seen(stage: Stage) = if (stage in stages) "yes" else "no"
+        val cleanup = when {
+            !cleaned -> "pending"
+            cleanupError -> "unconfirmed"
+            else -> "done"
+        }
+        return listOf(
+            "attempt=$number stage=${(failedAt ?: stages.keys.last()).name.lowercase()}",
+            "elapsed_ms=${if (active) clock() - started else elapsedMs} cause=${failure?.name?.lowercase() ?: "none"}",
+            "http=${status.takeIf { it > 0 } ?: "none"} refreshed=${seen(Stage.REFRESH)}",
+            "answer=${seen(Stage.ANSWER)} channel=${seen(Stage.CHANNEL)}",
+            "session_created=${seen(Stage.CREATED)} active=${seen(Stage.LIVE)}",
+            "cleanup=$cleanup",
+            stages.entries.joinToString("\n") { "${it.key.name.lowercase()} +${it.value}ms" }
+        ).joinToString("\n")
+    }
+}
+
+internal class SessionAttempts(private val clock: () -> Long) {
+    private var serial = 0L
+    @Volatile var current: SessionTrace? = null
+        private set
+
+    @Synchronized fun clear() {
+        if (current?.cleaned == true) current = null
+    }
+
+    @Synchronized fun begin(revision: Long): SessionTrace? {
+        if (current?.cleaned == false) return null
+        return SessionTrace(++serial, revision, clock).also { current = it }
+    }
+
+    @Synchronized fun claim(id: Long, revision: Long): Boolean {
+        val trace = current ?: return false
+        if (trace.number != id || !trace.active || !trace.reached(Stage.GRANTED) || trace.reached(Stage.SERVICE)) return false
+        if (trace.revision != revision) {
+            trace.finish(Failure.ACCOUNT)
+            trace.released()
+            return false
+        }
+        return trace.mark(Stage.SERVICE)
+    }
+
+    companion object {
+        val local = SessionAttempts(SystemClock::elapsedRealtime)
+    }
+}

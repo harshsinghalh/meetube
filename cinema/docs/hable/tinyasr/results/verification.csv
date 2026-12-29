@@ -1,0 +1,52 @@
+case,status,evidence_or_limit
+V01,partial,Parent b299a385 verified against the public branch. User phone revision unavailable.
+V02,blocked,Sign-in and rejection require a private eligible account and phone.
+V03,partial,SessionAttempts rejects duplicate claims. Consent rotation on device pending.
+V04,partial,Permission and cancellation cases covered by local checks only.
+V05,partial,One conditional 401 refresh in the Android peer. Live endpoint recovery unverified.
+V06,pass,AccountRevisionTest and SessionTraceTest reject stale ownership in fixtures.
+V07,pass,SignalingStatusTest and Node echo fixture distinguish transport from platform.
+V08,pass,"Explicit unsupported-platform fixture, unchanged Android identity."
+V09,pass,"SignalingStatusTest distinguishes access, quota, throttle and unknown in fixtures."
+V10,pass,Malformed and oversized response tests produce safe local categories.
+V11,partial,ProtocolTest covers answer validation. Media resource leaks on bad offers unmeasured.
+V12,pass,Node mismatched and premature creation events fail to release the instruction.
+V13,partial,Host interruption callbacks covered. Live resource teardown unverified.
+V14,pass,"1000 seeded state-machine lifecycles, duplicate finish and replacement checks."
+V15,pass,10 shuffled events per lifecycle with prior-generation rejection. State model only.
+V16,blocked,No authorized live provider attempt.
+V17,blocked,No foreground remote capture on a phone.
+V18,blocked,No live screen lock and permission revocation trace.
+V19,blocked,Live denial followed by local microphone handoff unverified.
+V20,pass,All four pinned candidate digests checked. Models advertise en and hi. Optional LID excluded.
+V21,partial,"Interrupted download, retry, hash, length, gzip, same-length corruption, activation and rollback passed. Device storage exhaustion unrun."
+V22,blocked,All libraries built. Android 32-bit runtime blocked before inference. Android JNI loading on hardware unverified.
+V23,partial,"Recorded synthetic event replay, final consumption and Unicode tests. No phone action count."
+V24,partial,"Host malformed input, clipping and cancellation checks. Bluetooth route changes untested."
+V25,blocked,No held-out English recordings. Synthetic figures reported separately.
+V26,blocked,No held-out Hindi recordings. Synthetic figures reported separately.
+V27,blocked,No held-out mixed recordings. Synthetic figures reported separately.
+V28,partial,"102 of 102 scorable text cases passed, 18 context-only. Synthetic audio below target."
+V29,blocked,No microphone-on-player trial of immediate wake and first words.
+V30,partial,"Synthetic wake exercise, two misses. No continuous false wakes per hour."
+V31,blocked,No launcher and foreground-service hardware validation.
+V32,partial,Lifecycle and permission gates inspected. Real lock and process death untested.
+V33,blocked,No cross-process microphone trace during remote recovery.
+V34,blocked,"No Bluetooth, focus, playback or real dialogue test."
+V35,pass,"Four scenes, three sizes, twelve directed transitions and 240 frames on host GLES. Host motion tests."
+V36,partial,"200 open and dismiss cycles, four input states and 100 portrait to landscape resizes on the host. OS rotations unverified."
+V37,partial,"Host controls, three themes and narrow layout. No physical TalkBack session."
+V38,partial,"Host widths and landscape measured. Full OS, IME and cutout combinations unrun."
+V39,partial,"Local timing, placement and rendering tests. Real video edges pending."
+V40,blocked,No online account playback with verified advancing position on a phone.
+V41,partial,"Joi rendering, player and settings regressions. Live AETHER playback unverified."
+V42,partial,My OTT regression tests. Live stream and pin continuity unverified.
+V43,unrun,No new cross-player LUT and navigation continuity test.
+V44,blocked,Software rendering missed the target. No hardware presentation trace.
+V45,blocked,"Host inference data only. Phone thermal, energy and audio latency pending."
+V46,unrun,No packet-level observation on an offline phone.
+V47,partial,"Allowlisted snapshots, redaction, copy UI and packaged policy checks. Live clipboard audit pending."
+V48,partial,Host stale-input and protected-target checks only.
+V49,blocked,Android 10 guest package service failed on the baseline before upgrade. No migration was observed.
+V50,pass,"Final APK checks include signer, component gates, ABI and ARM64 alignment."
+V51,pass,Public tag downloads compared with signed files by byte and SHA-256.

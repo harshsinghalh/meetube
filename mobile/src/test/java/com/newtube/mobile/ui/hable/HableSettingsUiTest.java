@@ -38,6 +38,47 @@ public class HableSettingsUiTest {
         assertNotNull(find(root,"Ember"));
         return root;
     }
+    @Test public void offlineChoiceSurvivesRecreationWithoutEnablingRecording() throws Exception {
+        try(var controller=Robolectric.buildActivity(HableSettings.class).setup()){
+            HableSettings screen=controller.get();
+            View root=loaded(screen);
+            assertTrue(find(root,"Offline speech  ·  TinyASR").performClick());
+            assertTrue(find(root,"Hinglish").performClick());
+            assertTrue(find(root,"Hinglish").isSelected());
+            controller.recreate();
+            screen=controller.get();
+            root=screen.findViewById(android.R.id.content);
+            for(int i=0;i<500 && find(root,"Hinglish")==null;i++){
+                Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(32,TimeUnit.MILLISECONDS);
+                Thread.sleep(10);
+            }
+            assertTrue(find(root,"Hinglish").isSelected());
+            Profile p=ReflectionHelpers.getField(screen,"p");
+            assertEquals(3,p.engine);
+            assertFalse(p.wake || p.voice || p.background || p.system);
+            for(int width:new int[]{280,320,360,411,720}){
+                int height=width==720?360:840;
+                root.measure(View.MeasureSpec.EXACTLY|width,View.MeasureSpec.EXACTLY|height);
+                root.layout(0,0,width,height);
+                for(String name:new String[]{"Android","English","हिन्दी","Hinglish","Back"}){
+                    View button=find(root,name);
+                    assertTrue(name,button.getHeight()>=48 && button.getWidth()>=48);
+                }
+                String dest=System.getenv("JOI_CAPTURES");
+                if(dest==null)continue;
+                Bitmap b=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
+                root.draw(new Canvas(b));
+                try(var out=new FileOutputStream(new File(dest,"hable-offline-"+width+".png"))){
+                    assertTrue(b.compress(Bitmap.CompressFormat.PNG,100,out));
+                }
+                b.recycle();
+            }
+            assertTrue(find(root,"Back").performClick());
+            assertTrue(find(root,"TinyASR  ·  Hinglish")!=null);
+            assertNull(find(root,"Hinglish"));
+        }
+    }
+
     @Test public void assignAllActivitiesAndPinWithoutChangingTheirSavedChoices() throws Exception {
         try(var controller=Robolectric.buildActivity(HableSettings.class).setup()){
             HableSettings screen=controller.get();

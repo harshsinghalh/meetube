@@ -1,0 +1,12 @@
+arm64-v8a verified 17 native libraries at 16384 byte page size and 3260 byte-identical non-native entries
+MeeTube-Lighting-1.0.21.apk 104021729 bytes 800daf601862521370214efce3ab78359a3f361a9f727ebfee3bc61e0e382f4b
+    70: 00000000000379d4   180 FUNC    GLOBAL DEFAULT   14 JNI_OnLoad
+arm64-v8a native and payload checks passed
+armeabi-v7a verified 17 native libraries at 4096 byte page size and 3260 byte-identical non-native entries
+MeeTube-Lighting-1.0.21-armeabi-v7a.apk 98676483 bytes 70e4380de66153836b57ca0a26220e394bac3d18e068826a837b99818d15ba45
+    64: 0001e9f4   248 FUNC    GLOBAL DEFAULT   13 JNI_OnLoad
+armeabi-v7a native and payload checks passed
+x86_64 verified 15 native libraries at 4096 byte page size and 3260 byte-identical non-native entries
+MeeTube-Lighting-1.0.21-x86_64.apk 95915468 bytes d7af73ff5db0025e2a68a769d5b128aff46f5160e5c8b6c8f06ea14916f61c68
+    69: 000000000003ae10   146 FUNC    GLOBAL DEFAULT   14 JNI_OnLoad
+x86_64 native and payload checks passed

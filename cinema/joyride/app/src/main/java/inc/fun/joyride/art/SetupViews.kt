@@ -453,6 +453,15 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
     private val control = FrameLayout(context)
     private var access: SkydiveAccessView? = null
     private val footer = LinearLayout(context)
+    private var openDetails: (() -> Unit)? = null
+    private val details = SessionDetails.action(context, "Session details", false) { openDetails?.invoke() }
+        .apply { visibility = GONE }
+
+    fun details(show: (() -> Unit)?) {
+        openDetails = show
+        details.visibility = if (show != null) VISIBLE else GONE
+    }
+
     private val status = context.label("").apply { accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE }
     private val menu = ImageButton(context).apply {
         setImageResource(R.drawable.jr_more)
@@ -506,6 +515,7 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPagePadding()
+            addView(details, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = context.dp(8) })
             addView(context.label("Join our Discord", color = ink, weight = 600).apply {
                 setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.jr_external, 0)
                 compoundDrawablePadding = context.dp(4)
@@ -526,7 +536,7 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         super.onMeasure(widthSpec, heightSpec)
         val required = (access?.measuredHeight ?: control.measuredHeight) +
-            (if (access == null) status.measuredHeight else 0) + footer.measuredHeight + context.dp(96)
+            (if (access == null && status.visibility == VISIBLE) status.measuredHeight else 0) + footer.measuredHeight + context.dp(96)
         if (measuredHeight < required) super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(required, MeasureSpec.EXACTLY))
     }
 
@@ -539,7 +549,7 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
             it.offsetTopAndBottom(top - it.top)
             return
         }
-        val room = footer.top - status.measuredHeight - context.dp(32)
+        val room = footer.top - (if (status.visibility == VISIBLE) status.measuredHeight else 0) - context.dp(32)
         control.offsetTopAndBottom(minOf(0, room - control.bottom))
         status.offsetTopAndBottom(control.bottom + context.dp(16) - status.top)
     }

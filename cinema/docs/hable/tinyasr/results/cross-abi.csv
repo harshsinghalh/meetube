@@ -1,0 +1,11 @@
+synthetic_case,decoder,cpu,audio_ms,host_wall_ms,partial_events,commit_events,committed_words,same_words_as_x86
+EN-01,en,x86_64,1975,5949,5,1,2,true
+EN-01,en,arm64-tcg,1975,146483,3,1,2,true
+EN-02,en,x86_64,2149,13611,5,1,2,true
+EN-02,en,arm64-tcg,2149,136259,3,1,2,true
+HI-01,hi,x86_64,2431,6686,5,1,5,true
+HI-01,hi,arm64-tcg,2431,140859,3,1,5,true
+MIX-01,en,x86_64,2544,2319,5,1,3,true
+MIX-01,en,arm64-tcg,2544,105395,3,1,3,true
+MIX-01,hi,x86_64,2544,5103,5,1,3,true
+MIX-01,hi,arm64-tcg,2544,91751,3,1,3,false

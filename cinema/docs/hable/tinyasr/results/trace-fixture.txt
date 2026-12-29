@@ -1,0 +1,11 @@
+Host fixture only. SessionTraceTest.detailsRetainFirstFailureAndNoRemoteTextOrAccount
+Fixed test clock. No phone, provider request or credentials.
+attempt=1 stage=signaling
+elapsed_ms=0 cause=transport
+http=400 refreshed=yes
+answer=no channel=no
+session_created=no active=no
+cleanup=done
+start +0ms
+signaling +0ms
+refresh +0ms

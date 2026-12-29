@@ -38,7 +38,9 @@ object HableOtt {
         val model = entry.player
         val state = model.uiState.value
         if (name == "SESSION") return listOf(entry.session, state.playerInstanceVersion,
-            state.seasonNumber, state.episodeNumber).joinToString("/")
+            state.seasonNumber, state.episodeNumber,
+            state.selectedServer?.let { PlaybackPins.serverKey(it) }).joinToString("/")
+        if (name == "PIN_TARGET") return state.selectedServer?.let { PlaybackPins.serverKey(it) }
         if (state.isScreenLocked || owner.isInPictureInPictureMode) return "Locked"
         if (name == "LOCK") return null
         if (state.isScrubbing || state.isFastForwarding2x) return "Finish the current gesture first"
@@ -80,8 +82,15 @@ object HableOtt {
                 return "Saving server preference…"
             }
             "PIN_AUDIO", "PIN_CAPTION" -> {
+                if (code == null) return "Choose a language first"
+                if (name == "PIN_AUDIO" && state.availableAudioTracks.none {
+                        !it.isAuto && PlaybackPins.language(it.language, it.label) == code
+                    }) return "Audio track unavailable"
+                if (name == "PIN_CAPTION" && state.availableSubtitles.none {
+                        it.id != "off" && PlaybackPins.language(it.language, it.label) == code
+                    }) return "Caption track unavailable"
                 model.changePin(if (name == "PIN_AUDIO") PinKind.AUDIO else PinKind.CAPTION,
-                    code ?: return "Choose a language first")
+                    code)
                 return "Saving language preference…"
             }
             else -> return null

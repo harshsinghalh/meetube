@@ -4,6 +4,7 @@ import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.newtube.mobile.ui.common.GlassSource;
 import com.newtube.mobile.ui.designsystem.CommandGlass;
 import com.newtube.mobile.ui.search.GlowEditText;
+import android.graphics.*;
 import android.graphics.drawable.Drawable;
 import android.Manifest;
 import android.app.*;
@@ -25,7 +26,7 @@ final class HablePanel extends androidx.activity.ComponentDialog {
     private final HableOrb orb;
     private final VoiceLight light;
     private final TextView status,send,transcript;
-    private final Drawable sendIcon;
+
     private final int[] origin=new int[2];
     private int imeInset;
     private final FrameLayout stage;
@@ -35,6 +36,7 @@ final class HablePanel extends androidx.activity.ComponentDialog {
     private final HableViews ui;
     private View captionGuard;
     private SpeechRecognizer recognition;
+    private TinyVoice offline;
     private TextToSpeech speech;
     private int turn;
     private String target;
@@ -131,9 +133,11 @@ final class HablePanel extends androidx.activity.ComponentDialog {
         send.setMinHeight(ui.dp(48));
         send.setTextColor(ui.theme.accentInk);
         send.setFilterTouchesWhenObscured(true);
-        sendIcon=a.getDrawable(R.drawable.ic_menu_arrow_up).mutate();
-        sendIcon.setTint(ui.theme.accentInk);
-        sendIcon.setBounds(0,0,ui.dp(24),ui.dp(24));
+        // Layer the glyph on the actual 48 dp button. A start compound drawable
+        // can disappear on an empty TextView and does not center under RTL.
+        Drawable surface=send.getBackground();
+        send.setBackground(new android.graphics.drawable.LayerDrawable(
+                new Drawable[]{surface,new SendArrow(send,ui.theme.accentInk,ui.dp(24))}));
         LinearLayout.LayoutParams go=new LinearLayout.LayoutParams(-2,-2);go.setMarginStart(ui.dp(4));
         row.addView(send,go);
         sendAction(false);
@@ -157,8 +161,9 @@ final class HablePanel extends androidx.activity.ComponentDialog {
         input.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int i,int old,int n){}
             public void onTextChanged(CharSequence s,int i,int old,int n){
-                if(awaiting!=null || recognition!=null || speech!=null)cancelTurn();
+                if(awaiting!=null || recognition!=null || offline!=null || speech!=null)cancelTurn();
                 main.removeCallbacks(close);
+                clearComparison();
                 if(!rejectedPaste && status.getVisibility()==View.VISIBLE){status.setVisibility(View.GONE);place();}
                 updateSend();
                 if(field.getVisibility()==View.VISIBLE)
@@ -169,10 +174,39 @@ final class HablePanel extends androidx.activity.ComponentDialog {
         begin();
     }
 
+    private static final class SendArrow extends Drawable {
+        private final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path arrow=new Path();
+        private final TextView button;
+        private final float unit;
+        SendArrow(TextView button,int color,int size){
+            this.button=button;
+            unit=size/24f;
+            pen.setColor(color);
+            pen.setStyle(Paint.Style.STROKE);
+            pen.setStrokeWidth(2.5f);
+            pen.setStrokeJoin(Paint.Join.ROUND);
+            pen.setStrokeCap(Paint.Cap.ROUND);
+            arrow.moveTo(-7,0);arrow.lineTo(0,-7);arrow.lineTo(7,0);
+            arrow.moveTo(0,-7);arrow.lineTo(0,8);
+        }
+        @Override public void draw(Canvas canvas){
+            if(button.length()!=0)return;
+            int restore=canvas.save();
+            canvas.translate(getBounds().exactCenterX(),getBounds().exactCenterY());
+            canvas.scale(unit,unit);
+            canvas.drawPath(arrow,pen);
+            canvas.restoreToCount(restore);
+        }
+        @Override public void setAlpha(int alpha){pen.setAlpha(alpha);invalidateSelf();}
+        @Override public void setColorFilter(ColorFilter filter){pen.setColorFilter(filter);invalidateSelf();}
+        @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+    }
+
     private void sendAction(boolean confirm){
         send.setContentDescription(confirm ? "Confirm preference" : "Send command");
         send.setText(confirm ? "Confirm" : "");
-        send.setCompoundDrawablesRelative(confirm ? null : sendIcon,null,null,null);
+        send.invalidate();
         updateSend();
     }
     private void updateSend(){
@@ -286,8 +320,10 @@ final class HablePanel extends androidx.activity.ComponentDialog {
     private void settings(){dismiss();HableSettings.open(host);}
     private void mute(){p.wake=false;Profile.mute(host);cancelTurn();message("Wake word off");main.postDelayed(close,1200);}
     private void cancelTurn(){
+        clearComparison();
         completed=false;turn++;main.removeCallbacksAndMessages(null);
         awaiting=null;
+        if(offline!=null){offline.close();offline=null;}
         if(recognition!=null){recognition.destroy();recognition=null;}
         if(speech!=null){speech.stop();speech.shutdown();speech=null;}
         orb.state(HableOrb.State.STILL);light.signal(0);
@@ -323,8 +359,14 @@ final class HablePanel extends androidx.activity.ComponentDialog {
         switch(cmd.kind){
             case PIN_CAPTION:case PIN_AUDIO:case PIN_SERVER:case LIGHTS:case SPARKS:
                 if(!confirmed){
+                    String prompt="Save this preference for future playback?";
+                    if(cmd.kind==Command.Kind.PIN_SERVER && Hable.ott!=null){
+                        String name=Hable.ott.command(host,"PIN_TARGET",0,"");
+                        if(name==null || name.isEmpty()){failure("Choose a server first.");return;}
+                        prompt="Always prefer "+name+"?";
+                    }
                     awaiting=cmd;typing(true);sendAction(true);
-                    message("Save this preference for future playback?");
+                    message(prompt);
                     return;
                 }
                 break;
@@ -337,7 +379,8 @@ final class HablePanel extends androidx.activity.ComponentDialog {
         String reply;
         try{
             reply=Hable.run(host,cmd,target);
-            if(cmd.second!=null) reply+=" · "+Hable.run(host,cmd.second,target);
+            if(cmd.second!=null && !unavailable(reply) && !Hable.blocked(host) &&
+                    Objects.equals(target,Hable.session(host)))reply+=" · "+Hable.run(host,cmd.second,target);
         }catch(IllegalStateException|SecurityException|ActivityNotFoundException ex){
             failure("Control unavailable. Try the player.");return;
         }
@@ -346,8 +389,7 @@ final class HablePanel extends androidx.activity.ComponentDialog {
         typing(false);input.setText("");
         caption(said);status.setText(reply);orb.announceForAccessibility(reply);
         begin();
-        boolean unavailable=reply.contains("unavailable") || reply.contains("Unavailable") ||
-                reply.contains("changed") || reply.startsWith("No ") || reply.startsWith("Couldn");
+        boolean unavailable=unavailable(reply);
         if(unavailable){transcript.setText("");message(reply);}
         completed=!unavailable;
         if(!unavailable && p.design==HableOrb.UNIVERSE && p.motion){
@@ -360,6 +402,12 @@ final class HablePanel extends androidx.activity.ComponentDialog {
         } else orb.state(unavailable?HableOrb.State.ERROR:HableOrb.State.DONE);
         main.postDelayed(close,unavailable?3200:1950);
         if(p.spoken)say(reply);
+    }
+    private static boolean unavailable(String reply){
+        return reply==null || reply.contains("unavailable") || reply.contains("Unavailable") ||
+                reply.contains("changed") || reply.startsWith("No ") || reply.startsWith("Couldn") ||
+                reply.startsWith("Finish ") || reply.startsWith("Wait ") || reply.startsWith("Choose ") ||
+                reply.startsWith("Locked") || reply.startsWith("Use the ");
     }
     private Locale locale(){return p.language==1?Locale.ENGLISH:p.language==2?Locale.forLanguageTag("hi-IN"):Locale.getDefault();}
     private void say(String message){
@@ -387,12 +435,88 @@ final class HablePanel extends androidx.activity.ComponentDialog {
             }));
         }catch(RuntimeException e){main.postDelayed(close,1900);}
     }
+    private void clearComparison(){
+        if(!status.isClickable())return;
+        status.setOnClickListener(null);
+        status.setClickable(false);
+        status.setMinHeight(0);
+    }
+
+    // A user can inspect either original script even when the two decoders
+    // disagree. Changing the selection never submits it or refreshes its expiry.
+    private void compare(String primary,String alternate,int index){
+        if(!isShowing() || Hable.blocked(host)){dismiss();return;}
+        clearComparison();
+        input.setText(index<0?"":index==0?primary:alternate);
+        input.setSelection(input.length());
+        typing(true);
+        status.setMinHeight(ui.dp(48));
+        message(index<0?"Two readings · Tap to compare":
+                index==0?"English · Tap for हिन्दी":"हिन्दी · Tap for English");
+        int generation=turn;
+        status.setOnClickListener(v->{
+            if(generation!=turn || !isShowing())return;
+            if(SystemClock.elapsedRealtime()>=expires || !Objects.equals(target,Hable.session(host))){
+                failure("The player or command changed. Try again.");
+                return;
+            }
+            compare(primary,alternate,index==0?1:0);
+        });
+    }
+
+    void reviewOffline(String text,String other){
+        Command cmd=other==null?Command.parse(text):Command.consensus(text,other);
+        if(cmd.kind==Command.Kind.CANCEL){dismiss();return;}
+        String suggestion=cmd.kind!=Command.Kind.UNKNOWN || other==null?text:Command.review(text,other);
+        if(suggestion==null && Command.canCompare(text,other)){
+            compare(text,other,-1);
+            return;
+        }
+        // Endpoint probability describes a pause, not transcription accuracy.
+        // Always require Send even for a syntactically valid offline result.
+        clearComparison();
+        input.setText(suggestion==null?"":suggestion);
+        input.setSelection(input.length());
+        typing(true);
+        message(suggestion==null?"Readings disagree. Type your command.":"Review, then tap Send.");
+    }
+
+    private void listenOffline(int token){
+        message("Preparing offline speech…");
+        orb.state(HableOrb.State.THINKING);
+        offline=new TinyVoice(host,p.engine,new TinyVoice.Listener(){
+            private boolean active(){return isShowing() && token==turn && offline!=null && !Hable.blocked(host);}
+            public void ready(){
+                if(active()){
+                    message("Listening");
+                    orb.state(HableOrb.State.LISTENING);
+                    orb.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                }
+            }
+            public void level(float value){if(active()){orb.signal(value);light.signal(value);}}
+            public void partial(String value){if(active())caption(value);}
+            public void working(){if(active()){message("Checking your words…");orb.state(HableOrb.State.THINKING);}}
+            public void error(String reason){if(active())failure(reason);}
+            public void result(String text,String other){
+                if(!active())return;
+                cancelTurn();
+                if(!Objects.equals(target,Hable.session(host)) || !permitted() || JoyrideAccess.sharing(host)){
+                    failure("The player or microphone changed. Try again.");return;
+                }
+                reviewOffline(text,other);
+            }
+        });
+        main.postDelayed(timeout,14500);
+        offline.start();
+    }
+
     void startVoice(boolean auto){
         light.setVisibility(View.VISIBLE);
         if(JoyrideAccess.sharing(host)){failure("Stop Joyride to use voice. You can still type.");return;}
         if(!isShowing() || !p.voice || !permitted()) {failure("Enable voice in Hable settings");return;}
         cancelTurn();begin();typing(false);transcript.setText("");
         int token=turn;
+        if(p.engine!=0){listenOffline(token);return;}
         try{
             boolean local=Build.VERSION.SDK_INT>=31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(host);
             if(!local && (!p.system || auto)){
@@ -438,7 +562,7 @@ final class HablePanel extends androidx.activity.ComponentDialog {
     }
     @Override public void onWindowFocusChanged(boolean focus){
         super.onWindowFocusChanged(focus);
-        if(!focus && (speech!=null || recognition!=null || awaiting!=null)) {cancelTurn();status.setText("Stopped");main.postDelayed(close,650);}
+        if(!focus && (status.isClickable() || speech!=null || recognition!=null || offline!=null || awaiting!=null)) {cancelTurn();status.setText("Stopped");main.postDelayed(close,650);}
     }
     @Override protected void onStop(){cancelTurn();super.onStop();}
 }

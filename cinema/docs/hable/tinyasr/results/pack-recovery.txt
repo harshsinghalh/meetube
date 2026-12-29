@@ -1,0 +1,2 @@
+PASS en missing VAD, stale staging file, same-length model and VAD corruption, activation, rollback and removal
+PASS hi missing VAD, stale staging file, same-length model and VAD corruption, activation, rollback and removal

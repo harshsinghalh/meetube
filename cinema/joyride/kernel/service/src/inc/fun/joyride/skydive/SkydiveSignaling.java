@@ -11,11 +11,13 @@ import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.json.JSONTokener;
 
 
 /** A single fresh, typed session. Neither the peer nor a tool can supply a URL,
  * headers, model, credentials or a session to resume. */
 final class SkydiveSignaling implements AutoCloseable {
+    static final class InvalidAnswer extends IOException {}
     record Answer(String id, String sdp, String type) {}
     // Report this Android host accurately. Never retry with another platform.
     interface Login { ChatCredentials current(int remainingMs) throws Exception; }
@@ -35,63 +37,82 @@ final class SkydiveSignaling implements AutoCloseable {
         }
 
         boolean accessDenied() {
-            return code == 403 || (code == 400 && "entitlement".equals(category));
+            return code == 403 || ("entitlement".equals(category));
         }
 
         boolean usageLimited() {
             return "usage_limit".equals(category);
         }
 
-        private static boolean isUsageLimit(Object id) {
-            return "rate_limit_exceeded".equals(id) || "usage_limit_reached".equals(id);
+        private static String known(Object value) {
+            if (!(value instanceof String id)) return "unknown";
+            return switch (id) {
+                case "usage_limit_reached" -> "usage_limit";
+                case "rate_limit_exceeded" -> "throttle";
+                case "unsupported_platform", "platform_not_supported" -> "platform";
+                case "permission_denied", "access_denied", "forbidden", "not_entitled",
+                        "skydive_not_enabled", "skydive_access_required" -> "entitlement";
+                case "invalid_access_token", "authentication_error" -> "authentication";
+                case "invalid_sdp" -> "transport";
+                default -> "unknown";
+            };
         }
 
-        private static boolean hasUsageLimit(String body) {
-            try {
-                JSONObject response = new JSONObject(body);
-                JSONObject error = response.has("error") ? response.optJSONObject("error") : response;
-                return error != null && (isUsageLimit(error.opt("code")) || isUsageLimit(error.opt("type")));
-            } catch (JSONException ignored) {
-                return false;
-            }
-        }
-
-        // Emit only local constants. A validation message can echo any
-        // part of the request. Never forward it to RPC, logs or traces.
+        // Never interpret keywords in free text or echoed JSON as a policy
+        // decision. Keep these identifiers aligned with session.mjs.
         private static String category(int code, InputStream detail) {
-            if (code == 401 || code == 403) return "access";
-            if (code != 400 && code != 429) return "";
-            if (detail == null) return code == 400 ? "empty" : "";
+            if (code == 401) return "authentication";
+            if (code == 403) return "forbidden";
+            if (code != 400 && code != 429 && code != 422) return "unknown";
+            if (detail == null) return "unknown";
             try (detail) {
-                byte[] bytes = detail.readNBytes(8192);
-                String body = new String(bytes, StandardCharsets.UTF_8);
-                if (hasUsageLimit(body)) return "usage_limit";
-                if (code == 429) return "";
-                String message = body.toLowerCase(java.util.Locale.ROOT);
-                if (message.isBlank()) return "empty";
-                if (message.contains("<html")) return "html";
-                if (message.contains("platform") || message.contains("macos") || message.contains("android")) return "platform";
-                String words = message.replace('_', ' ').replace('-', ' ');
-                if (words.contains("entitlement") || words.contains("access denied")
-                        || words.contains("no access") || words.contains("not have access")
-                        || words.contains("n’t have access") || words.contains("n't have access")
-                        || words.contains("skydive access required") || words.contains("forbidden")
-                        || words.contains("not entitled") || words.contains("permission denied")
-                        || words.contains("skydive not enabled") || words.contains("skydive is not enabled"))
-                    return "entitlement";
-                if (message.contains("permission") || message.contains("access") || message.contains("unauthorized")
-                        || message.contains("not allowed") || message.contains("unsupported client")
-                        || message.contains("entitlement") || message.contains("forbidden")
-                        || message.contains("not enabled") || message.contains("authorization")) return "access";
-                if (message.contains("sdp") || message.contains("webrtc")) return "transport";
-                for (String field : java.util.List.of("keyboard", "command_extensions", "timing", "reasoning_effort",
-                        "drawing", "previews", "model", "audio", "video", "transport", "computer", "input", "session"))
-                    if (message.contains(field)) return field;
-                if (message.contains("missing") || message.contains("required") || message.contains("validation"))
+                byte[] bytes = detail.readNBytes(8193);
+                if (bytes.length > 8192) return "unknown";
+                String body = new String(bytes, StandardCharsets.UTF_8).trim();
+                if (!body.startsWith("{")) {
+                    // Only exact provider codes. Never match arbitrary sentences.
+                    return code == 400 && "entitlement".equals(known(body)) ? "entitlement" : "unknown";
+                }
+                if (!shallow(body)) return "unknown";
+                JSONTokener reader = new JSONTokener(body);
+                JSONObject object = new JSONObject(reader);
+                if (reader.nextClean() != 0) return "unknown";
+                JSONObject error = object.has("error") ? object.optJSONObject("error") : object;
+                if (error == null) return "unknown";
+                String name = known(error.opt("code"));
+                if ("unknown".equals(name)) name = known(error.opt("type"));
+                if (code == 429 && !"usage_limit".equals(name)) return "throttle";
+                if (!"unknown".equals(name)) return name;
+                Object field = error.opt("param");
+                if (field instanceof String param &&
+                    ("missing_required_parameter".equals(error.opt("code")) ||
+                     "invalid_value".equals(error.opt("code")) || "invalid_parameter".equals(error.opt("code")))) {
+                    if ("transport".equals(param) || "transport.sdp".equals(param) ||
+                        "transport.type".equals(param) || "transport.dcid".equals(param)) return "transport";
                     return "schema";
-                return message.stripLeading().startsWith("{") ? "json" : "other";
-            } catch (IOException ignored) { return "unreadable"; }
+                }
+            } catch (JSONException | IOException ignored) {
+                // Only a well-formed, bounded error can supply a category.
+            }
+            return "unknown";
         }
+    }
+
+    // Bound nesting before passing untrusted JSON to the recursive Android reader.
+    private static boolean shallow(String value) {
+        int depth = 0;
+        boolean string = false;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (string && c == 92) { i++; continue; }
+            if (c == '"') string = !string;
+            else if (!string && (c == '{' || c == '[')) {
+                if (++depth > 32) return false;
+            } else if (!string && (c == '}' || c == ']')) {
+                if (--depth < 0) return false;
+            } else if (!string && (c == 39 || c == '/' || c == '#')) return false;
+        }
+        return depth == 0 && !string;
     }
 
     private final Login login;
@@ -99,6 +120,8 @@ final class SkydiveSignaling implements AutoCloseable {
     private final int budget;
     private final java.util.concurrent.Executor cleanup;
     private volatile boolean closed;
+    private volatile int httpStatus;
+    int httpStatus() { return httpStatus; }
     private volatile HttpsURLConnection pending;
 
     SkydiveSignaling(Login login, LongSupplier clock, int budget, java.util.concurrent.Executor cleanup) {
@@ -172,7 +195,8 @@ final class SkydiveSignaling implements AutoCloseable {
             }
             request.setReadTimeout(remaining(deadline));
             int status = request.getResponseCode();
-            if (status / 100 != 2) throw new Status(status, status == 400 || status == 429 ? request.getErrorStream() : null);
+            httpStatus = status;
+            if (status / 100 != 2) throw new Status(status, status == 400 || status == 422 || status == 429 ? request.getErrorStream() : null);
             try (var in = request.getInputStream()) {
                 ByteArrayOutputStream bytes = new ByteArrayOutputStream();
                 byte[] chunk = new byte[4096];
@@ -180,10 +204,19 @@ final class SkydiveSignaling implements AutoCloseable {
                     request.setReadTimeout(remaining(deadline));
                     int n = in.read(chunk);
                     if (n < 0) break;
-                    if (bytes.size() + n > 131072) throw new IOException("Oversized Skydive answer");
+                    if (bytes.size() + n > 131072) throw new InvalidAnswer();
                     bytes.write(chunk, 0, n);
                 }
-                return parse(new JSONObject(bytes.toString("UTF-8")));
+                String response = bytes.toString("UTF-8");
+                if (!shallow(response)) throw new InvalidAnswer();
+                try {
+                    JSONTokener reader = new JSONTokener(response);
+                    Answer answer = parse(new JSONObject(reader));
+                    if (reader.nextClean() != 0) throw new InvalidAnswer();
+                    return answer;
+                } catch (Exception invalid) {
+                    throw new InvalidAnswer();
+                }
             }
         } finally {
             pending = null;

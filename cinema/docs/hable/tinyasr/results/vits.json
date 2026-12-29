@@ -1,0 +1,79 @@
+{
+  "English": {
+    "en": {
+      "correct": 19,
+      "missed": 8,
+      "wrong": 1,
+      "abstained": 6,
+      "unsafe_proposal": 0,
+      "context": 6,
+      "word_edits": 20,
+      "word_ref": 136,
+      "char_edits": 31,
+      "char_ref": 658,
+      "word_error_rate": 0.1471,
+      "char_error_rate": 0.0471
+    }
+  },
+  "Hindi": {
+    "hi": {
+      "correct": 22,
+      "missed": 6,
+      "wrong": 0,
+      "abstained": 6,
+      "unsafe_proposal": 0,
+      "context": 6,
+      "word_edits": 45,
+      "word_ref": 162,
+      "char_edits": 102,
+      "char_ref": 640,
+      "word_error_rate": 0.2778,
+      "char_error_rate": 0.1594
+    }
+  },
+  "Hinglish": {
+    "en": {
+      "correct": 0,
+      "missed": 28,
+      "wrong": 0,
+      "abstained": 6,
+      "unsafe_proposal": 0,
+      "context": 6,
+      "word_edits": 99,
+      "word_ref": 163,
+      "char_edits": 173,
+      "char_ref": 741,
+      "word_error_rate": 0.6074,
+      "char_error_rate": 0.2335
+    },
+    "hi": {
+      "correct": 0,
+      "missed": 28,
+      "wrong": 0,
+      "abstained": 6,
+      "unsafe_proposal": 0,
+      "context": 6,
+      "word_edits": 109,
+      "word_ref": 163,
+      "char_edits": 214,
+      "char_ref": 741,
+      "word_error_rate": 0.6687,
+      "char_error_rate": 0.2888
+    },
+    "consensus": {
+      "correct": 0,
+      "missed": 28,
+      "wrong": 0,
+      "abstained": 6,
+      "unsafe_proposal": 0,
+      "context": 6
+    },
+    "one_candidate": {
+      "correct": 0,
+      "wrong": 0,
+      "unsafe_proposal": 0,
+      "abstained": 0,
+      "conflict": 0
+    }
+  }
+}

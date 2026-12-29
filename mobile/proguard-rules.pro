@@ -36,3 +36,6 @@
 -dontwarn org.slf4j.**
 
 # End Enable minification
+
+# JNI entry points for the optional offline speech engine.
+-keep class com.newtube.mobile.ui.hable.TinyAsrNative { *; }

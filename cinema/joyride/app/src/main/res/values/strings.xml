@@ -1,7 +1,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="jr_app_name" translatable="false">Joyride</string>
-    <string name="jr_skydive_access_title">Skydive isn\'t available on your account</string>
-    <string name="jr_skydive_access_detail">Skydive is available with ChatGPT Pro in supported regions outside the EU, Switzerland and the UK. <a href="https://openai.com/index/meet-skydive/">Learn&#160;more</a></string>
+    <string name="jr_skydive_access_title">Skydive declined access</string>
+    <string name="jr_skydive_access_detail">Check your selected account or workspace. Signing in alone does not grant access. <a href="https://openai.com/index/meet-skydive/">Learn&#160;more</a></string>
     <string name="jr_switch_account">Switch account or workspace</string>
     <string name="jr_controls_name">Lighting · Joyride Controls</string>
     <string name="jr_controls_wait">Connecting to Joyride Controls…</string>

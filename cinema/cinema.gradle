@@ -24,14 +24,24 @@ android.sourceSets.androidTest.java.srcDir '../cinema/src/androidTest/java'
 // Standalone Lighting installs alongside Cinema and has its own signing key.
 if (project.hasProperty('lighting')) {
     android.productFlavors.stmobile {
-        versionCode 10020
-        versionName '1.0.20 Lighting'
+        versionCode 10021
+        versionName '1.0.21 Lighting'
     }
     android.buildTypes.release {
         applicationIdSuffix '.lighting'
         buildConfigField 'boolean', 'IN_APP_UPDATES', 'false'
     }
     android.sourceSets.release.res.srcDir '../cinema/lighting/res'
+    // Built by the pinned Rust + NDK script. A local debug host may lack a speech engine.
+    android.sourceSets.stmobile.jniLibs.srcDir project.layout.buildDirectory.dir('generated/habbleJni').get().asFile
+    tasks.matching { it.name == 'mergeStmobileReleaseJniLibFolders' }.configureEach {
+        doFirst {
+            ['arm64-v8a', 'armeabi-v7a', 'x86_64'].each { abi ->
+                if (!project.layout.buildDirectory.file("generated/habbleJni/$abi/libhabble_asr.so").get().asFile.isFile())
+                    throw new GradleException("Missing TinyASR for $abi. Build cinema/tinyasr first.")
+            }
+        }
+    }
     android.sourceSets.stmobile.java.srcDir '../cinema/lighting/java'
     dependencies { stmobileImplementation 'com.google.mlkit:segmentation-selfie:16.0.0-beta6' }
     if (project.hasProperty('emulatorAbi')) {

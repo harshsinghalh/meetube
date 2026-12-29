@@ -11,7 +11,7 @@ import java.util.function.Consumer;
 
 /** App-private, no-backup state shared with :myott. Only the settings screen writes profiles. */
 final class Profile {
-    private static final int VERSION=5;
+    private static final int VERSION=6;
     private static final ExecutorService FILES=Executors.newSingleThreadExecutor();
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     boolean show=true, motion=true, left, voice, system, wake, spoken;
@@ -19,7 +19,7 @@ final class Profile {
     boolean edges=true, background, hey;
     float vertical=.83f;
     boolean shimmer;
-    int surface, motionProfile=1;
+    int surface, motionProfile=1, engine;
     boolean reduceTransparency, systemFont;
     float[][][] samples;
 
@@ -77,6 +77,7 @@ final class Profile {
                 v.reduceTransparency=in.readBoolean();
                 v.systemFont=in.readBoolean();
             }
+            if(version>=6){int engine=in.readUnsignedByte();if(engine<=3)v.engine=engine;}
             v.wake &= v.samples!=null && v.show && v.voice && !path(c,"muted").exists();
             v.background &= v.wake;
             return v;
@@ -129,6 +130,7 @@ final class Profile {
             out.writeByte(motionProfile);
             out.writeBoolean(reduceTransparency);
             out.writeBoolean(systemFont);
+            out.writeByte(engine);
             data=bytes.toByteArray();
         } catch(IOException e){failure(app);return;}
         FILES.execute(()->{

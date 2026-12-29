@@ -34,7 +34,7 @@ class LoopbackTest {
     @Test fun startupErrorsCrossTheEmbeddedBridge(): Unit = runBlocking {
         checkStartupError("access_denied", SkydiveCalls.Outcome.ACCESS_DENIED)
         checkStartupError("unsupported_platform", SkydiveCalls.Outcome.PLATFORM)
-        checkStartupError("rate_limit_exceeded", SkydiveCalls.Outcome.LIMITED)
+        checkStartupError("rate_limit_exceeded", SkydiveCalls.Outcome.THROTTLE)
         checkStartupError("input_size_limit_exceeded", SkydiveCalls.Outcome.FAILED)
     }
 

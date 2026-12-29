@@ -36,6 +36,11 @@ function finish(error) {
   for (const id of alarms.keys()) cancelAlarm(id);
   alarms.clear();
   pending.clear();
+  const code = error?.code;
+  if (['SKYDIVE_AUTH','SKYDIVE_THROTTLE','SKYDIVE_TRANSPORT','SKYDIVE_SCHEMA'].includes(code)) {
+    endCall(true, false, false, false, code);
+    return;
+  }
   endCall(Boolean(error), error?.code === 'SKYDIVE_ACCESS', error?.code === 'SKYDIVE_LIMIT',
     error?.code === 'SKYDIVE_PLATFORM');
 }

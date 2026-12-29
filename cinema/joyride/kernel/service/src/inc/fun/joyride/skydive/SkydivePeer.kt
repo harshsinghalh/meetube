@@ -3,7 +3,6 @@ package inc.`fun`.joyride.skydive
 import android.content.*
 import android.media.projection.MediaProjection
 import android.os.*
-import android.util.Log
 import inc.`fun`.joyride.ChatLogin
 import kotlinx.coroutines.*
 import org.webrtc.audio.JavaAudioDeviceModule
@@ -40,7 +39,7 @@ internal class Description : SdpObserver {
 }
 
 internal class SkydivePeer(private val owner: SkydiveForeground, private val task: String,
-    private val permission: Intent, size: Pair<Int, Int>) : AutoCloseable {
+    private val permission: Intent, size: Pair<Int, Int>, private val trace: SessionTrace) {
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "Skydive-WebRTC") }.asCoroutineDispatcher()
     private val scope = CoroutineScope(worker + SupervisorJob())
@@ -66,20 +65,28 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
     private val calls = SkydiveCalls(owner, ::send, ::activate, { outcome ->
         when (outcome) {
             SkydiveCalls.Outcome.FINISHED -> finish(null)
-            SkydiveCalls.Outcome.FAILED -> finish("Session declined or interrupted")
-            SkydiveCalls.Outcome.ACCESS_DENIED -> finish("Skydive access denied", denied = true)
-            SkydiveCalls.Outcome.LIMITED -> finish(USAGE_LIMIT_MESSAGE)
-            SkydiveCalls.Outcome.PLATFORM -> finish(PLATFORM_MESSAGE)
+            SkydiveCalls.Outcome.FAILED -> finish(if (live) Failure.INTERRUPTED else Failure.UNKNOWN)
+            SkydiveCalls.Outcome.ACCESS_DENIED -> finish(Failure.ACCESS)
+            SkydiveCalls.Outcome.LIMITED -> finish(Failure.LIMIT)
+            SkydiveCalls.Outcome.PLATFORM -> finish(Failure.PLATFORM)
+            SkydiveCalls.Outcome.AUTH -> finish(Failure.AUTH)
+            SkydiveCalls.Outcome.THROTTLE -> finish(Failure.THROTTLED)
+            SkydiveCalls.Outcome.TRANSPORT -> finish(Failure.TRANSPORT)
+            SkydiveCalls.Outcome.SCHEMA -> finish(Failure.SCHEMA)
         }
     }, owner::dispatch)
-    private fun finish(reason: String?, denied: Boolean = false) {
-        main.post { if (!closed) owner.end(reason, accessDenied = denied) }
+    private fun finish(cause: Failure?, at: Stage? = null) {
+        main.post {
+            if (!closed) {
+                if (cause == null) owner.end() else owner.fail(cause, at)
+            }
+        }
     }
     private fun send(text: String) {
         if (closed) return
         scope.launch {
             if (!closed && channel?.send(DataChannel.Buffer(ByteBuffer.wrap(text.toByteArray()), false)) != true)
-                finish("Connection lost")
+                finish(if (live) Failure.INTERRUPTED else Failure.CHANNEL)
         }
     }
 
@@ -92,24 +99,35 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
                 if (enabled) pc!!.setAudioRecording(true)
                 check(mic!!.setEnabled(enabled))
                 if (!enabled) pc!!.setAudioRecording(false)
+                if (enabled) trace.mark(Stage.MIC)
                 main.post { if (!closed) applied() }
-            } catch (_: Exception) { finish("Could not update microphone") }
+            } catch (_: Exception) { finish(Failure.MICROPHONE, Stage.MIC) }
         }
     }
 
     private val events = object : PeerEvents() {
         override fun onConnectionChange(state: PeerConnectionState) {
             if (state == PeerConnectionState.FAILED || state == PeerConnectionState.DISCONNECTED ||
-                state == PeerConnectionState.CLOSED) finish("Connection lost")
+                state == PeerConnectionState.CLOSED) finish(if (live) Failure.INTERRUPTED else Failure.CHANNEL)
         }
     }
     private val listener = object : DataChannel.Observer {
         override fun onBufferedAmountChange(previous: Long) {}
         override fun onStateChange() {
-            scope.launch { if (!closed && channel?.state() == DataChannel.State.CLOSED) finish("Channel closed") }
+            if (closed) return
+            scope.launch {
+                if (closed) return@launch
+                when (channel?.state()) {
+                    DataChannel.State.OPEN -> trace.mark(Stage.CHANNEL)
+                    DataChannel.State.CLOSED -> finish(if (live) Failure.INTERRUPTED else Failure.CHANNEL)
+                    else -> Unit
+                }
+            }
         }
         override fun onMessage(buffer: DataChannel.Buffer) {
-            if (buffer.binary || buffer.data.remaining() > 65536) return finish("Invalid message")
+            if (closed) return
+            if (buffer.binary || buffer.data.remaining() > 65536) return finish(Failure.CHANNEL)
+            trace.mark(Stage.CHANNEL)
             val data = Charsets.UTF_8.decode(buffer.data).toString()
             calls.post("event", data)
         }
@@ -120,7 +138,9 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
 
     fun start() {
         scope.launch {
-            var stage = "WebRTC"
+            var stage = Stage.WEBRTC
+            fun step(value: Stage) { stage = value; trace.mark(value) }
+            step(Stage.WEBRTC)
             try {
                 initialize(owner)
                 val context = EglBase.create().also { egl = it }.eglBaseContext
@@ -131,8 +151,8 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
                             .put("input_window", epoch).put("frame_id", stamp).put("input_video_capture_ntp_ms", stamp)
                             .put("width", w).put("height", h))
                     }
-                }, { finish("Video encoding failed") }, epochs)
-                stage = "H.264"
+                }, { finish(Failure.CODEC, Stage.VIDEO) }, epochs)
+                step(Stage.CODEC)
                 check(encoder.supportedCodecs.isNotEmpty())
                 val builder = PeerConnectionFactory.builder().setVideoEncoderFactory(encoder)
                     .setVideoDecoderFactory(HardwareVideoDecoderFactory(context))
@@ -166,44 +186,77 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
                 SkydiveVideo.configure(sender)
                 channel = peer.createDataChannel("", DataChannel.Init().apply { negotiated = true; id = 0 })
                 channel!!.registerObserver(listener)
-                stage = "Offer"
+                step(Stage.OFFER)
                 val offer = Description().also { peer.createOffer(it, MediaConstraints()) }.await()!!
                 Description().also { peer.setLocalDescription(it, offer) }.await()
+                step(Stage.ICE)
                 withTimeout(5000) { events.gathered.await() }
                 val sdp = peer.localDescription.description
                 check(sdp.contains("H264/"))
                 if (closed) return@launch
-                stage = "Sign-in or signaling"
                 val answer = withContext(Dispatchers.IO) {
                     var refresh = false
-                    val signal = SkydiveSignaling({ login.access(refresh) }, SystemClock::elapsedRealtime,
-                        owner.handshake, Dispatchers.IO.asExecutor()).also { exchange = it }
+                    var expected = trace.revision
+                    val signal = SkydiveSignaling({
+                        check(!closed && login.revision == expected)
+                        step(if (refresh) Stage.REFRESH else Stage.CREDENTIAL)
+                        val access = login.access(refresh)
+                        check(!closed)
+                        expected = login.revision
+                        step(Stage.SIGNALING)
+                        access
+                    }, SystemClock::elapsedRealtime, owner.handshake, Dispatchers.IO.asExecutor()).also { exchange = it }
                     if (closed) error("Stopped")
-                    try { signal.answer(sdp, ink) }
-                    catch (e: SkydiveSignaling.Status) {
-                        if (e.code != 401 || closed) throw e
-                        refresh = true
-                        signal.answer(sdp, ink)
+                    try {
+                        try { signal.answer(sdp, ink) }
+                        catch (e: SkydiveSignaling.Status) {
+                            if (e.code != 401 || closed || login.revision != expected) throw e
+                            trace.http(e.code)
+                            refresh = true
+                            signal.answer(sdp, ink)
+                        }
+                    } finally {
+                        trace.http(signal.httpStatus())
+                        signal.close()
                     }
                 }
                 if (closed) return@launch
-                stage = "Answer"
+                step(Stage.ANSWER)
                 calls.post("start", JSONObject().put("id", answer.id()).put("task", task).put("ink", ink))
                 Description().also { peer.setRemoteDescription(it,
                     SessionDescription(SessionDescription.Type.ANSWER, answer.sdp())) }.await()
+                step(Stage.REMOTE_DESCRIPTION)
             } catch (e: SkydiveSignaling.Status) {
-                if (e.usageLimited()) finish(USAGE_LIMIT_MESSAGE)
-                else if (e.category == "platform") finish(PLATFORM_MESSAGE)
-                else finish("Skydive HTTP ${e.code} ${e.category}".trimEnd(), e.accessDenied())
+                val cause = when {
+                    e.usageLimited() -> Failure.LIMIT
+                    e.accessDenied() -> Failure.ACCESS
+                    e.code == 429 || e.category == "throttle" -> Failure.THROTTLED
+                    e.category == "platform" -> Failure.PLATFORM
+                    e.category == "transport" -> Failure.TRANSPORT
+                    e.category == "schema" -> Failure.SCHEMA
+                    e.category == "authentication" -> Failure.AUTH
+                    e.code in 500..599 -> Failure.PROVIDER
+                    else -> Failure.UNKNOWN
+                }
+                finish(cause, Stage.SIGNALING)
             } catch (e: Exception) {
-                Log.w("Joyride", "$stage failed: " + e.javaClass.simpleName)
-                finish("$stage failed")
+                if (closed) return@launch
+                val cause = when {
+                    e is java.net.UnknownHostException -> Failure.DNS
+                    e is javax.net.ssl.SSLException -> Failure.TLS
+                    e is java.net.SocketTimeoutException || e is TimeoutCancellationException -> Failure.TIMEOUT
+                    e is SkydiveSignaling.InvalidAnswer || stage == Stage.ANSWER -> Failure.ANSWER
+                    e is ChatLogin.ExchangeFailed && e.status >= 500 -> Failure.PROVIDER
+                    stage == Stage.CREDENTIAL || stage == Stage.REFRESH -> Failure.AUTH
+                    stage == Stage.CODEC -> Failure.CODEC
+                    stage == Stage.OFFER || stage == Stage.ICE -> Failure.TRANSPORT
+                    else -> Failure.UNKNOWN
+                }
+                finish(cause, stage)
             }
         }
     }
 
-    // Serialize with activation and shutdown. Resize the existing projection
-    // rather than consuming the single-use screen sharing grant again.
     fun resize(next: Pair<Int, Int>) {
         if (closed) return
         val spec = formats.request(next)
@@ -225,13 +278,14 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
             } catch (_: Exception) {
                 // A later queued resize must not resume sharing before main handles failure.
                 live = false
-                finish("Screen resize failed")
+                finish(Failure.CAPTURE)
             }
         }
     }
 
     private fun activate() {
-        if (closed) return
+        if (closed || !trace.mark(Stage.CREATED)) return
+        trace.mark(Stage.CAPTURE)
         // SkydiveCalls activates on main. Queue any resize before starting capture.
         owner.observe()
         scope.launch {
@@ -266,41 +320,49 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
                 live = true
                 capturer.startCapture(size.first, size.second, SkydiveVideo.MAX_FPS)
                 main.post { if (live && !closed) owner.connected(voice) }
-            } catch (_: Exception) { finish("Screen capture failed") }
+            } catch (_: Exception) { finish(Failure.CAPTURE) }
         }
     }
 
-    override fun close() {
+    fun close(released: (Boolean) -> Unit) {
+        if (closed) return
         closed = true
         live = false
         exchange?.close()
         calls.close()
-        scope.launch {
-            mic?.setEnabled(false)
-            pc?.setAudioRecording(false)
-            runCatching { capture?.stopCapture() }
-            gate = null
-            capture?.dispose()
-            video?.setVideoProcessor(null)
-            epochs.clear()
-            channel?.unregisterObserver()
-            channel?.dispose()
-            channel = null
-            pc?.dispose()
-            track?.dispose()
-            mic?.dispose()
-            audio?.dispose()
-            video?.dispose()
-            texture?.dispose()
-            factory?.dispose()
-            egl?.release()
-            worker.close()
+        scope.cancel()
+        CoroutineScope(worker).launch {
+            var ok = true
+            fun cleanup(block: () -> Unit) {
+                try { block() } catch (_: Exception) { ok = false }
+            }
+            try {
+                cleanup { mic?.setEnabled(false) }
+                cleanup { pc?.setAudioRecording(false) }
+                cleanup { capture?.stopCapture() }
+                gate = null
+                cleanup { capture?.dispose() }
+                cleanup { video?.setVideoProcessor(null) }
+                cleanup { epochs.clear() }
+                cleanup { channel?.unregisterObserver() }
+                cleanup { channel?.dispose() }
+                channel = null
+                cleanup { pc?.dispose() }
+                cleanup { track?.dispose() }
+                cleanup { mic?.dispose() }
+                cleanup { audio?.dispose() }
+                cleanup { video?.dispose() }
+                cleanup { texture?.dispose() }
+                cleanup { factory?.dispose() }
+                cleanup { egl?.release() }
+            } finally {
+                main.post { released(ok) }
+                worker.close()
+            }
         }
     }
 
     companion object {
-        private const val PLATFORM_MESSAGE = "Skydive did not accept this Android session"
-        private const val USAGE_LIMIT_MESSAGE = "Skydive usage limit reached"
         private var initialized = false
         @Synchronized private fun initialize(context: Context) {
             if (initialized) return

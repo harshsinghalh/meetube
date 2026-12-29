@@ -7,6 +7,12 @@
 
 ---
 
+### Lighting 1.0.21 · Offline speech and Joyride diagnostics preview
+
+[Android 10+ ARM64 preview](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.21-1/MeeTube-Lighting-1.0.21.apk) · [Other architectures and checksums](https://github.com/harshsinghalh/meetube/releases/tag/lighting-preview-1.0.21-1) · [Evidence and known issues](cinema/docs/hable/tinyasr/README.md)
+
+If **Start** fails, open **Joyride → Session details** to review the local diagnostic. A live Skydive connection is unverified. **Settings → Hable → Offline speech · TinyASR** offers optional English and Hindi downloads. Hinglish is experimental and unreliable. Review each draft before sending. Android speech remains the default.
+
 ### Lighting 1.0.20 · Hable and Joyride preview
 
 [Download for most Android 10+ phones (ARM64)](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.20-1/MeeTube-Lighting-1.0.20.apk) · [Other APKs and checksums](https://github.com/harshsinghalh/meetube/releases/tag/lighting-preview-1.0.20-1) · [Screenshots and measured performance](cinema/docs/hable/universe/README.md) · [Joyride setup](cinema/joyride/README.md)

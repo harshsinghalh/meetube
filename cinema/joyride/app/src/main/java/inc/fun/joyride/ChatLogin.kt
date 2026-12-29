@@ -28,6 +28,7 @@ class ChatLogin(context: Context) {
     private val issuer = "https://auth.openai.com"
     private val callback = "http://127.0.0.1:1455/auth/callback"
     private val alias = "joyride.login"
+    internal val revision get() = changes.current()
     val signedIn get() = store.contains("session")
 
     private fun key(): Key {

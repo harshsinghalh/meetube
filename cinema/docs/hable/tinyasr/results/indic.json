@@ -1,0 +1,47 @@
+{
+  "Hinglish": {
+    "en": {
+      "correct": 1,
+      "missed": 27,
+      "wrong": 0,
+      "abstained": 6,
+      "unsafe_proposal": 0,
+      "context": 6,
+      "word_edits": 141,
+      "word_ref": 163,
+      "char_edits": 270,
+      "char_ref": 741,
+      "word_error_rate": 0.865,
+      "char_error_rate": 0.3644
+    },
+    "hi": {
+      "correct": 3,
+      "missed": 24,
+      "wrong": 1,
+      "abstained": 6,
+      "unsafe_proposal": 0,
+      "context": 6,
+      "word_edits": 151,
+      "word_ref": 163,
+      "char_edits": 591,
+      "char_ref": 741,
+      "word_error_rate": 0.9264,
+      "char_error_rate": 0.7976
+    },
+    "consensus": {
+      "correct": 0,
+      "missed": 28,
+      "wrong": 0,
+      "abstained": 6,
+      "unsafe_proposal": 0,
+      "context": 6
+    },
+    "one_candidate": {
+      "correct": 4,
+      "wrong": 1,
+      "unsafe_proposal": 0,
+      "abstained": 0,
+      "conflict": 0
+    }
+  }
+}

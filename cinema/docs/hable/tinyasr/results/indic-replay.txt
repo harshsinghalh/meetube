@@ -1,0 +1,5 @@
+EN/en passes=40 complete=40 parseable=23 duplicate_finals=0
+HI/hi passes=40 complete=40 parseable=27 duplicate_finals=0
+MIX/en passes=40 complete=40 parseable=1 duplicate_finals=0
+MIX/hi passes=40 complete=40 parseable=4 duplicate_finals=0
+Mixed pairs complete=40 same_intent=0 draft_only=0 manual_compare=34

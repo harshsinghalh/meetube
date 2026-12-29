@@ -1,0 +1,13 @@
+allprojects { project ->
+  pluginManager.withPlugin("com.android.application") {
+    if (project.path == ":mobile") {
+      project.androidComponents.finalizeDsl { dsl ->
+        dsl.splits.abi.reset()
+        dsl.splits.abi.enable = false
+        dsl.splits.abi.universalApk = false
+        dsl.defaultConfig.ndk.abiFilters.clear()
+        dsl.defaultConfig.ndk.abiFilters.add("arm64-v8a")
+      }
+    }
+  }
+}

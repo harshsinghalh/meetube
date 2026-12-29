@@ -125,6 +125,49 @@ public class HableUiTest {
         }
     }
 
+    @Test public void offlineDraftsRequireChoiceAndConfirmation() throws Exception {
+        try(var controller=Robolectric.buildActivity(Activity.class).setup()){
+            Activity a=controller.get();
+            Cinema.prefs(a).edit().putBoolean("edges",false).commit();
+            Profile profile=new Profile();
+            profile.motion=false;
+            HablePanel dialog=new HablePanel(a,profile);
+            dialog.show();
+            EditText input=ReflectionHelpers.getField(dialog,"input");
+            TextView send=ReflectionHelpers.getField(dialog,"send");
+            TextView status=ReflectionHelpers.getField(dialog,"status");
+            dialog.reviewOffline("go forward ten seconds","दस सेकंड पीछे जाओ");
+            assertEquals("",input.getText().toString());
+            assertFalse(send.isEnabled());
+            assertTrue(status.performClick());
+            assertEquals("go forward ten seconds",input.getText().toString());
+            assertTrue(status.performClick());
+            assertEquals("दस सेकंड पीछे जाओ",input.getText().toString());
+            render(dialog.findViewById(android.R.id.content),320,"hable-compare");
+            Bitmap submit=Bitmap.createBitmap(send.getWidth(),send.getHeight(),Bitmap.Config.ARGB_8888);
+            send.draw(new Canvas(submit));
+            int ink=0;
+            int cx=submit.getWidth()/2,cy=submit.getHeight()/2;
+            for(int y=cy-11;y<=cy+11;y++)for(int x=cx-11;x<=cx+11;x++){
+                if(Color.red(submit.getPixel(x,y))<100 && Color.alpha(submit.getPixel(x,y))>180)ink++;
+            }
+            submit.recycle();
+            assertTrue("The centered Send arrow must be visible",ink>18);
+            input.setText("pause");
+            assertFalse(status.isClickable());
+            dialog.reviewOffline("pause","pause मत करो");
+            assertFalse(send.isEnabled());
+            assertFalse(status.isClickable());
+            dialog.reviewOffline("turn on lighting",null);
+            assertTrue(send.isEnabled());
+            assertFalse(Cinema.prefs(a).getBoolean("edges",false));
+            send.performClick();
+            assertEquals("Confirm",send.getText().toString());
+            assertFalse(Cinema.prefs(a).getBoolean("edges",false));
+            dialog.dismiss();
+        }
+    }
+
     @Test public void compactVoiceFallbackAndUnavailableService() throws Exception {
         try(var controller=Robolectric.buildActivity(Activity.class).setup()){
             Activity a=controller.get();

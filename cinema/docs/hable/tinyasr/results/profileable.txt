@@ -1,0 +1,6 @@
+package: name='io.github.harshsinghalh.meetube.debug' versionCode='10021' versionName='1.0.21 Lighting'
+native-code: 'arm64-v8a'
+      E: profileable (line=172)
+        A: android:shell(0x01010594)=(type 0x12)0xffffffff
+lib/arm64-v8a/libhabble_asr.so
+49326eb6fb9f2c381a5b8c9a868ec88029d90f680c7aade83f8e7e81e34e4158  mobile/build/outputs/apk/stmobile/benchmark/mobile-stmobile-benchmark.apk

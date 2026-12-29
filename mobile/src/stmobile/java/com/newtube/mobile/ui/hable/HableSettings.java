@@ -22,6 +22,29 @@ public final class HableSettings extends Activity {
     private static final String[] SCENES={"Galactic Spiral","Sagittarius A*","Tidal Collision","Supernova Shock"};
     private static final String GUIDE="Double-tap with two fingers. Tap the orb to type or hold it for settings.";
     private Profile p;
+    private boolean speechPage;
+    private SpeechPreferences speechPreferences;
+    private int settingsOffset;
+    private void speechPage(boolean open){
+        cancel();
+        if(open)settingsOffset=scroll.getScrollY();
+        speechPage=open;
+        render();
+        scroll.post(()->scroll.scrollTo(0,speechPage?0:settingsOffset));
+    }
+    @Override public void onBackPressed(){
+        if(speechPage)speechPage(false);
+        else super.onBackPressed();
+    }
+    @Override protected void onSaveInstanceState(Bundle out){
+        out.putBoolean("speech",speechPage);
+        out.putInt("offset",settingsOffset);
+        super.onSaveInstanceState(out);
+    }
+    @Override protected void onDestroy(){
+        if(speechPreferences!=null)speechPreferences.close();
+        super.onDestroy();
+    }
     private HableViews ui;
     private LinearLayout page, section, hero;
     private FrameLayout root;
@@ -70,6 +93,7 @@ public final class HableSettings extends Activity {
     public static void open(Activity a){a.startActivity(new Intent(a,HableSettings.class));}
     @Override protected void onCreate(Bundle saved){
         super.onCreate(saved);
+        if(saved!=null){speechPage=saved.getBoolean("speech");settingsOffset=saved.getInt("offset");}
         ui=new HableViews(this);
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(),false);
         getWindow().setStatusBarColor(Color.TRANSPARENT);
@@ -134,12 +158,12 @@ public final class HableSettings extends Activity {
         }
         LinearLayout heading=ui.box(false);
         heading.setPaddingRelative(ui.dp(21),ui.dp(6),ui.dp(6),ui.dp(6));
-        TextView name=ui.text("Hable",23,theme.ink);
+        TextView name=ui.text(speechPage?"Speech":"Hable",23,theme.ink);
         name.setTypeface(ui.strong);
         name.setLetterSpacing(-.035f);
         if(Build.VERSION.SDK_INT>=28)name.setAccessibilityHeading(true);
         ui.weight(heading,name,0);
-        TextView done=ui.button("Done",this::finish);
+        TextView done=ui.button(speechPage?"Back":"Done",()->{if(speechPage)speechPage(false);else finish();});
         done.setPadding(ui.dp(18),ui.dp(8),ui.dp(18),ui.dp(8));
         heading.addView(done);
         bar.addView(heading,new FrameLayout.LayoutParams(-1,-2));
@@ -430,9 +454,11 @@ public final class HableSettings extends Activity {
             source.setBackground(canvas);
             canvas.startTransition(260);
         }else source.setBackground(theme.wallpaper());
+        if(speechPreferences!=null){speechPreferences.close();speechPreferences=null;}
         page.removeAllViews();
         section=page;
         header();
+        if(speechPage){speechPreferences=new SpeechPreferences(this,p,ui,page);return;}
         orb=new HableOrb(this);
         orb.style(p.palette,p.motion,p.design);
         orb.state(HableOrb.State.THINKING);
@@ -481,6 +507,10 @@ public final class HableSettings extends Activity {
         choice("Size",new String[]{"Small","Balanced","Large"},p.size,i->p.size=i);
         choice("Portrait height",new String[]{"Raised","Sensor","Lower"},p.vertical<.8f?0:p.vertical<.865f?1:2,i->p.vertical=new float[]{.74f,.83f,.89f}[i]);
         note("In landscape the orb stays 80% down the screen.");
+        section("Speech");
+        ui.add(section,ui.button("Offline speech  ·  TinyASR",()->speechPage(true)),10);
+        note(p.engine==0?"Using Android speech. Download English or Hindi for on-device commands.":
+                "TinyASR  ·  "+new String[]{"Android","English","हिन्दी","Hinglish"}[p.engine]);
         section("Voice");
         note("Double-tap with two fingers to open Hable. Local commands work offline. Voice is optional. Joyride uses a separate online session.");
         toggle("Voice commands",p.voice && permitted(),on->{
@@ -489,9 +519,11 @@ public final class HableSettings extends Activity {
             if(!p.voice) {p.wake=false;p.system=false;}
         });
         if(p.voice && permitted()){
+            if(p.engine==0){
             option("Allow system speech fallback",p.system,on->p.system=on);
             note("The system service may send command audio online. Leave off for on-device recognition only.");
             choice("Speech language",new String[]{"Device","English","हिन्दी"},p.language,i->p.language=i);
+            }
             option("Speak replies offline",p.spoken,on->p.spoken=on);
             section("Hey Habble");
             note("Say “Hey Habble” in one breath. Wait for the orb to listen before giving a command. Sound nearby can also trigger it.");
@@ -511,7 +543,7 @@ public final class HableSettings extends Activity {
                         boolean draw=android.provider.Settings.canDrawOverlays(this);
                         note(draw?"The orb can appear on Home and over other apps.":"Allow display over other apps to see the orb on Home. Otherwise tap the wake notification.");
                         ui.add(section,ui.button(draw?"Manage display access":"Allow display over other apps",this::displayAccess),8);
-                        if(Build.VERSION.SDK_INT<31 || !android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this))
+                        if(p.engine==0 && (Build.VERSION.SDK_INT<31 || !android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this)))
                             note("Automatic commands need Android’s offline speech service. Tap the notification or orb to continue manually.");
                     }
                 }
@@ -580,6 +612,7 @@ public final class HableSettings extends Activity {
         if(!p.voice) notice.setText("Microphone access is off. Type a command instead.");
     }
     private void cancel(){
+        if(speechPreferences!=null)speechPreferences.stopTrial();
         if(recorder!=null){recorder.stop();recorder=null;learn.setText(trainingLabel());orb.state(HableOrb.State.STILL);preview();}
     }
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(!focus)cancel();}

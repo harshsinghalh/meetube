@@ -100,6 +100,7 @@ public class UniverseSettingsTest {
     @Test public void surfaceAndMotionSettingsSurviveDiskAndVersionFourUpgrades() throws Exception {
         Profile profile=load();
         profile.surface=2;
+        profile.engine=3;
         profile.motionProfile=3;
         profile.reduceTransparency=profile.systemFont=true;
         profile.scene(0,2);
@@ -108,6 +109,20 @@ public class UniverseSettingsTest {
         assertTrue(restored.systemFont && restored.reduceTransparency);
         assertEquals(2,restored.surface);
         assertEquals(3,restored.motionProfile);
+        try(RandomAccessFile bytes=new RandomAccessFile(file,"rw")){
+            assertEquals(3,restored.engine);
+            bytes.seek(bytes.length()-1);
+            bytes.writeByte(99);
+        }
+        assertEquals(0,load().engine);
+        try(RandomAccessFile bytes=new RandomAccessFile(file,"rw")){
+            bytes.writeInt(5);
+            bytes.setLength(bytes.length()-1);
+        }
+        Profile v5=load();
+        assertEquals(0,v5.engine);
+        assertEquals(2,v5.surface);
+        assertTrue(v5.systemFont && v5.reduceTransparency);
         try(RandomAccessFile bytes=new RandomAccessFile(file,"rw")){
             bytes.seek(bytes.length()-4);
             bytes.write(new byte[]{-1,5});

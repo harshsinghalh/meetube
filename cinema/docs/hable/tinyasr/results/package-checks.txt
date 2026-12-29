@@ -1,0 +1,27 @@
+package: name='io.github.harshsinghalh.meetube.lighting' versionCode='10021' versionName='1.0.21 Lighting'
+sdkVersion:'29'
+native-code: 'arm64-v8a'
+Signer #1 certificate SHA-256 digest: 32fdbc9099baba6726b2e3d133d611d3539445df5e9d6eb71f86b6384d425055
+Verified using v3 scheme (APK Signature Scheme v3): true
+arm64-v8a verified 17 native libraries (load segments after ELF header) and 3260 byte-identical non-native entries, including all DEX, media and resources.
+MeeTube-Lighting-1.0.21.apk 104021729 bytes 800daf601862521370214efce3ab78359a3f361a9f727ebfee3bc61e0e382f4b
+Joyride packaged manifest, API gate, backup exclusions, runtime, ABI and DEX checks passed.
+zipalign OK arm64-v8a
+package: name='io.github.harshsinghalh.meetube.lighting' versionCode='10021' versionName='1.0.21 Lighting'
+sdkVersion:'29'
+native-code: 'armeabi-v7a'
+Signer #1 certificate SHA-256 digest: 32fdbc9099baba6726b2e3d133d611d3539445df5e9d6eb71f86b6384d425055
+Verified using v3 scheme (APK Signature Scheme v3): true
+armeabi-v7a verified 17 native libraries (load segments after ELF header) and 3260 byte-identical non-native entries, including all DEX, media and resources.
+MeeTube-Lighting-1.0.21-armeabi-v7a.apk 98676483 bytes 70e4380de66153836b57ca0a26220e394bac3d18e068826a837b99818d15ba45
+Joyride packaged manifest, API gate, backup exclusions, runtime, ABI and DEX checks passed.
+zipalign OK armeabi-v7a
+package: name='io.github.harshsinghalh.meetube.lighting' versionCode='10021' versionName='1.0.21 Lighting'
+sdkVersion:'29'
+native-code: 'x86_64'
+Signer #1 certificate SHA-256 digest: 32fdbc9099baba6726b2e3d133d611d3539445df5e9d6eb71f86b6384d425055
+Verified using v3 scheme (APK Signature Scheme v3): true
+x86_64 verified 15 native libraries (load segments after ELF header) and 3260 byte-identical non-native entries, including all DEX, media and resources.
+MeeTube-Lighting-1.0.21-x86_64.apk 95915468 bytes d7af73ff5db0025e2a68a769d5b128aff46f5160e5c8b6c8f06ea14916f61c68
+Joyride packaged manifest, API gate, backup exclusions, runtime, ABI and DEX checks passed.
+zipalign OK x86_64

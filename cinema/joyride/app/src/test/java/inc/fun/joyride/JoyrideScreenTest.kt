@@ -8,6 +8,10 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
+import inc.`fun`.joyride.art.SessionDetails
+import inc.`fun`.joyride.skydive.Failure
+import inc.`fun`.joyride.skydive.SessionAttempts
+import inc.`fun`.joyride.skydive.Stage
 import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
@@ -63,6 +67,50 @@ class JoyrideScreenTest {
                     }
                     image.recycle()
                 }
+            }
+        }
+    }
+
+    @Test fun sessionDetailsRequireExplicitCopyAndRemainReachableInNarrowOrRotatedLayouts() {
+        val context = RuntimeEnvironment.getApplication()
+        val attempt = SessionAttempts { 101L }.begin(99)!!
+        attempt.mark(Stage.SIGNALING)
+        attempt.http(400)
+        attempt.finish(Failure.TRANSPORT)
+        attempt.released()
+        val preview = "build=10021 api=34 abi=arm64-v8a\n" + attempt.snapshot()
+        for ((w, h) in listOf(280 to 520, 360 to 780, 640 to 300)) {
+            var copies = 0
+            var exits = 0
+            val sheet = SessionDetails.sheet(context, Failure.TRANSPORT.message, preview, { copies++ }, { exits++ }, {})
+            sheet.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.AT_MOST))
+            sheet.layout(0, 0, w, sheet.measuredHeight)
+            val nodes = mutableListOf<View>()
+            collect(sheet, nodes)
+            val labels = nodes.filterIsInstance<TextView>()
+            assertTrue(labels.any { it.text.toString() == preview })
+            val copy = labels.single { it.text.toString() == "Copy diagnostics" }
+            val local = labels.single { it.text.toString() == "Return to local Habble" }
+            for (view in listOf(copy, local)) {
+                assertTrue(view.isClickable && view.height >= 48 && view.width <= w)
+                assertTrue(view.bottom <= sheet.getChildAt(0).height)
+                assertTrue(view.filterTouchesWhenObscured)
+            }
+            assertEquals(0, copies)
+            local.performClick()
+            assertEquals(1, exits)
+            assertEquals(0, copies)
+            copy.performClick()
+            assertEquals(1, copies)
+            System.getenv("JOI_CAPTURES")?.let { dir ->
+                val image = Bitmap.createBitmap(w, sheet.height, Bitmap.Config.ARGB_8888)
+                image.eraseColor(android.graphics.Color.BLACK)
+                sheet.draw(Canvas(image))
+                File(dir,"joyride-details-$w.png").outputStream().use {
+                    image.compress(Bitmap.CompressFormat.PNG,100,it)
+                }
+                image.recycle()
             }
         }
     }

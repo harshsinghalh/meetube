@@ -1,0 +1,5 @@
+PASS unavailable library is recoverable
+PASS unavailable language, corrupt model and parameter bounds
+PASS UTF-8, stale handles, short audio, closed sessions and deferred model release
+PASS 1000 create/push/cancel cycles with clipped PCM, repeated close and stale finish
+PASS concurrent close while processing

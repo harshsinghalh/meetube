@@ -24,30 +24,34 @@ function validate(instruction) {
     throw Error('A typed Skydive instruction is required');
 }
 
-// A startup error can contain arbitrary text, including the offer. Report
-// only recognized categories and names of fields this client constructs.
+// The service can echo the entire offer. Read only structured codes, never
+// copy remote prose into an error, and never infer platform from its presence.
 function serviceError(event, beforeCreation) {
-  const {code, type, message} = event.error ?? event;
-  const reason = [code, message, event.error].filter(v => typeof v === 'string').join(' ').toLowerCase();
-  const terms = reason.split(/[^a-z]+/);
-  const categories = [
-    'access','denied','forbidden','unauthorized','entitlement','authentication','quota','limit',
-    'platform','macos','android','keyboard','keys','drawing','previews','reasoning','extensions',
-    'timing','monotonic','freshness','model','context','input','audio','video','transport','computer',
-    'session','unsupported','invalid','missing','required','unknown','expected','allowed','unavailable',
-    'command','status','result','results','interrupted','cancelled','failed','code','timestamp','error','value',
-  ].filter(name => terms.includes(name));
-  const error = Error('Skydive service error' + (categories.length ? ' (' + categories.join(',') + ')' : ''));
-  // A message can mention an unrelated limit, such as the input size.
-  if ([code, type].some(id => id === 'rate_limit_exceeded' || id === 'usage_limit_reached')) {
-    error.code = 'SKYDIVE_LIMIT';
-    return error;
+  const {code, type, param} = event.error ?? event;
+  const error = Error('Skydive service error');
+  for (const id of [code, type]) {
+    switch (id) {
+      case 'usage_limit_reached': error.code = 'SKYDIVE_LIMIT'; break;
+      case 'rate_limit_exceeded': error.code = 'SKYDIVE_THROTTLE'; break;
+      case 'unsupported_platform': case 'platform_not_supported':
+        if (beforeCreation) error.code = 'SKYDIVE_PLATFORM';
+        break;
+      case 'access_denied': case 'permission_denied': case 'not_entitled': case 'forbidden':
+      case 'skydive_not_enabled': case 'skydive_access_required':
+        if (beforeCreation) error.code = 'SKYDIVE_ACCESS';
+        break;
+      case 'invalid_access_token': case 'authentication_error':
+        if (beforeCreation) error.code = 'SKYDIVE_AUTH';
+        break;
+      case 'invalid_sdp': if (beforeCreation) error.code = 'SKYDIVE_TRANSPORT'; break;
+    }
+    if (error.code) return error;
   }
-  // Only a refusal before session.created guarantees that neither text
-  // nor a frame could have reached the peer.
-  if (beforeCreation && categories.includes('platform')) error.code = 'SKYDIVE_PLATFORM';
-  else if (beforeCreation && /\b(entitlement|forbidden|not entitled|access denied|permission denied|no access|not have access|(?:don|doesn) t have access|skydive access required|skydive (is )?not enabled)\b/.test(terms.join(' ')))
-    error.code = 'SKYDIVE_ACCESS';
+  if (beforeCreation && ['missing_required_parameter','invalid_value','invalid_parameter'].includes(code)
+      && typeof param === 'string') {
+    error.code = ['transport','transport.sdp','transport.type','transport.dcid'].includes(param)
+      ? 'SKYDIVE_TRANSPORT' : 'SKYDIVE_SCHEMA';
+  }
   return error;
 }
 

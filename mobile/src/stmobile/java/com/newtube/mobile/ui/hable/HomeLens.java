@@ -28,6 +28,9 @@ final class HomeLens implements RecognitionListener {
     private final Object session;
     private boolean closed,finished;
     private SpeechRecognizer speech;
+    private TinyVoice offline;
+    private Command pending;
+    private long reviewUntil;
 
     HomeLens(HableService owner,Profile p,Runnable close){
         service=owner;profile=p;done=close;
@@ -55,6 +58,14 @@ final class HomeLens implements RecognitionListener {
         body.setContentDescription("Tap for Hable controls, hold to dismiss");
         body.setOnLongClickListener(v->{done.run();return true;});
         body.setOnClickListener(v->{
+            if(pending!=null){
+                Command choice=pending;
+                pending=null;
+                body.setEnabled(false);
+                if(SystemClock.elapsedRealtime()>=reviewUntil){done.run();return;}
+                handle(choice);
+                return;
+            }
             if(!closed && HableService.unlocked(service)){
                 try{service.startActivity(HableEntry.intent(service));}
                 catch(RuntimeException unavailable){Toast.makeText(service,"Open MeeTube for controls",Toast.LENGTH_SHORT).show();}
@@ -91,7 +102,20 @@ final class HomeLens implements RecognitionListener {
             p.y=Math.max(0,y);
             windows.addView(body,p);
             handler.postDelayed(done,12500);
-            if(Build.VERSION.SDK_INT>=31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(service)){
+            if(profile.engine!=0){
+                offline=new TinyVoice(service,profile.engine,new TinyVoice.Listener(){
+                    public void ready(){onReadyForSpeech(null);}
+                    public void level(float value){if(!closed&&!finished){orb.signal(value);light.signal(value);}}
+                    public void partial(String words){ /* Keep private words off the launcher. */ }
+                    public void working(){onEndOfSpeech();}
+                    public void result(String text,String alternate){
+                        review(alternate==null?Command.parse(text):Command.consensus(text,alternate));
+                    }
+                    public void error(String reason){finish("Tap to continue in Hable",false);}
+                });
+                handler.removeCallbacks(done);handler.postDelayed(done,14500);
+                offline.start();
+            }else if(Build.VERSION.SDK_INT>=31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(service)){
                 speech=SpeechRecognizer.createOnDeviceSpeechRecognizer(service);
                 speech.setRecognitionListener(this);
                 Locale locale=profile.language==1?Locale.ENGLISH:profile.language==2?Locale.forLanguageTag("hi-IN"):Locale.getDefault();
@@ -115,6 +139,7 @@ final class HomeLens implements RecognitionListener {
         if(closed)return;
         closed=true;
         handler.removeCallbacksAndMessages(null);
+        if(offline!=null){offline.close();offline=null;}
         if(speech!=null){speech.destroy();speech=null;}
         for(View view:new View[]{body,light}){
             if(view.getParent()!=null)try{windows.removeViewImmediate(view);}catch(IllegalArgumentException ignored){}
@@ -138,11 +163,32 @@ final class HomeLens implements RecognitionListener {
     @Override public void onError(int code){finish("Tap to try again",false);}
     @Override public void onResults(Bundle data){
         if(closed || finished)return;
+        ArrayList<String> list=data==null?null:data.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        handle(Command.parse(list==null || list.isEmpty()?null:list.get(0)));
+    }
+    private void review(Command command){
+        if(closed || finished)return;
+        if(command.kind==Command.Kind.CANCEL){done.run();return;}
+        String prompt=command.transportPrompt();
+        if(prompt==null || session==null || session!=MiniPlayerBridge.getVideo()){
+            finish("Tap to continue in Hable",false);
+            return;
+        }
+        pending=command;
+        reviewUntil=SystemClock.elapsedRealtime()+7500;
+        handler.removeCallbacks(done);
+        handler.postDelayed(done,7500);
+        // Only the proposed action is shown over other apps, never the transcript.
+        label.setText(prompt);
+        body.setContentDescription(prompt+". Tap to confirm, hold to dismiss.");
+        orb.state(HableOrb.State.STILL);
+    }
+    private void handle(Command command){
+        if(closed || finished)return;
         if(!HableService.unlocked(service) || !Settings.canDrawOverlays(service) || Profile.muted(service)){
             done.run();return;
         }
-        ArrayList<String> list=data==null?null:data.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-        Command command=Command.parse(list==null || list.isEmpty()?null:list.get(0));
+        if(JoyrideAccess.sharing(service)){done.run();return;}
         if(command.kind==Command.Kind.CANCEL){done.run();return;}
         if(command.kind==Command.Kind.STOP){Profile.mute(service);done.run();return;}
         // Only the same still-docked MeeTube player can receive transport requests.

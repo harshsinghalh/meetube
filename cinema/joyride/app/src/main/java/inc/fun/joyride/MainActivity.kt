@@ -28,6 +28,10 @@ import androidx.activity.ComponentActivity
 import androidx.browser.auth.AuthTabIntent
 import androidx.browser.customtabs.CustomTabsClient
 import inc.`fun`.joyride.art.*
+import inc.`fun`.joyride.skydive.Failure
+import inc.`fun`.joyride.skydive.SessionAttempts
+import inc.`fun`.joyride.skydive.SessionTrace
+import inc.`fun`.joyride.skydive.Stage
 import inc.`fun`.joyride.skydive.SkydiveForeground
 import inc.`fun`.joyride.skydive.SkydiveWindows
 import kotlinx.coroutines.*
@@ -65,7 +69,12 @@ class MainActivity : ComponentActivity() {
     private var accessDenied = false
     private var widgetStart = false
     private var offerWidget = false
+    private val history = SessionAttempts.local
     private var pendingStart = false
+    private var startAttempt: SessionTrace? = null
+    // Bind Android results to the prompt that launched them, also across rotation.
+    private fun requestCode(base: Int, attempt: SessionTrace) =
+        base + (attempt.number % 16000L).toInt() * 2
     // A tile or widget start returns to the app underneath instead of the home screen.
     private var quickStart = false
     private var popup: PopupMenu? = null
@@ -90,9 +99,12 @@ class MainActivity : ComponentActivity() {
         unwrapped = state?.getBoolean("unwrapped") == true
         awaitingLogin = state?.getBoolean("awaitingLogin") ?: signing
         accessStep = state?.getString("accessStep")?.let(AccessStep::valueOf) ?: AccessStep.INTRO
-        pendingStart = state?.getBoolean("pendingStart") == true
+        startAttempt = history.current?.takeIf {
+            it.number == state?.getLong("startAttempt") && it.active && !it.reached(Stage.SERVICE)
+        }
+        pendingStart = state?.getBoolean("pendingStart") == true && startAttempt != null
         quickStart = state?.getBoolean("quickStart") == true
-        controlsWait.deadline = state?.getLong("controlsDeadline") ?: 0L
+        controlsWait.deadline = if (pendingStart) state?.getLong("controlsDeadline") ?: 0L else 0L
         accessDenied = state?.getBoolean("accessDenied") == true
         widgetStart = state?.getBoolean("widgetStart") ?: isWidgetStart(intent)
         val saved = state?.getString("page")?.let(Page::valueOf)
@@ -115,6 +127,7 @@ class MainActivity : ComponentActivity() {
         out.putBoolean("accessDenied", accessDenied)
         out.putBoolean("widgetStart", widgetStart)
         out.putBoolean("pendingStart", pendingStart)
+        startAttempt?.let { out.putLong("startAttempt", it.number) }
         out.putBoolean("quickStart", quickStart)
         out.putLong("controlsDeadline", controlsWait.deadline)
     }
@@ -174,6 +187,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refresh() {
+        if (startAttempt?.active == false || live) {
+            pendingStart = false
+            startAttempt = null
+            controlsWait.deadline = 0L
+        }
         if (page == Page.HOME && denialPending && !live) {
             denialPending = false
             accessDenied = true
@@ -189,8 +207,7 @@ class MainActivity : ComponentActivity() {
             return show(Page.ACCESS)
         }
         if ((page == Page.ACCESS || page == Page.HOME) && !login.signedIn && !live) {
-            pendingStart = false
-            controlsWait.deadline = 0L
+            if (pendingStart) cancelStart(Failure.ACCOUNT)
             return show(Page.SIGN_IN)
         }
         if (page == Page.ACCESS && (accessStep != AccessStep.INTRO || pendingStart) && controlsEnabled) return finishSetup()
@@ -213,6 +230,9 @@ class MainActivity : ComponentActivity() {
                     "Enable app access", canSkip = true)
             }
             is HomeView -> {
+                val last = history.current
+                view.details(if (!live && !signing && !pendingStart && last?.hasError == true)
+                    ({ showDiagnostics(last) }) else null)
                 if ((accessDenied || awaitingLogin) && !live) {
                     if (signing || (accessDenied && (!awaitingLogin || signInError != null))) {
                         return view.showAccount(signing, finishingLogin, browserUrl != null, signInError, ::signIn)
@@ -228,7 +248,7 @@ class MainActivity : ComponentActivity() {
                         ControlsWait.Result.WAIT -> main.postAtTime(reconnectTimeout, controlsWait.deadline)
                         ControlsWait.Result.READY -> requestVoicePermissions()
                         ControlsWait.Result.TIMEOUT -> {
-                            pendingStart = false
+                            cancelStart(Failure.CONTROLS)
                             message = getString(R.string.jr_controls_timeout)
                         }
                         ControlsWait.Result.IDLE -> Unit
@@ -238,7 +258,7 @@ class MainActivity : ComponentActivity() {
                     offerWidget = offerWidget || StartWidget.takeOffer(this, setup)
                 }
                 val status = if (controlsWait.deadline != 0L) getString(R.string.jr_controls_wait) else message
-                view.show(live, pendingStart, status, if (offerWidget) ::addWidget else null)
+                view.show(live, pendingStart || (!live && last?.cleaned == false), status, if (offerWidget) ::addWidget else null)
             }
         }
     }
@@ -270,6 +290,7 @@ class MainActivity : ComponentActivity() {
     private fun signIn() {
         val switching = page == Page.HOME
         if (!switching && login.signedIn) return show(Page.ACCESS)
+        if (history.current?.cleaned == false) return
         awaitingLogin = true
         if (signing) {
             try {
@@ -360,17 +381,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun skip() {
-        pendingStart = false
+        if (pendingStart) cancelStart(Failure.CANCELLED)
         finishSetup()
     }
 
     private fun finishSetup() {
         accessStep = AccessStep.INTRO
         setup.edit().putBoolean("finished", true).apply()
-        val resumeStart = pendingStart
-        pendingStart = false
+        if (pendingStart) controlsWait.begin(SystemClock.uptimeMillis())
         show(Page.HOME)
-        if (resumeStart) startVoice(quick = quickStart)
     }
 
     private fun addWidget() {
@@ -433,6 +452,13 @@ class MainActivity : ComponentActivity() {
             popup = options
             return options.show()
         }
+        history.current?.takeIf { it.hasError }?.let { last ->
+            options.menu.add("Session details").setOnMenuItemClickListener {
+                showDiagnostics(last)
+                true
+            }
+        }
+        if (history.current?.cleaned == false) return
         options.menu.add(R.string.jr_session_limit).setOnMenuItemClickListener {
             chooseSessionLimit()
             true
@@ -452,14 +478,17 @@ class MainActivity : ComponentActivity() {
                 true
             }
         }
-        if (!accessDenied) options.menu.add(R.string.jr_switch_account).setOnMenuItemClickListener {
+        val accountAction = if (history.current?.failure == Failure.AUTH) "Sign in again" else getString(R.string.jr_switch_account)
+        if (!accessDenied) options.menu.add(accountAction).setOnMenuItemClickListener {
             signIn()
             true
         }
         options.menu.add(R.string.jr_sign_out).setOnMenuItemClickListener {
             accessDenied = false
             awaitingLogin = false
+            if (history.current?.cleaned == false) return@setOnMenuItemClickListener true
             login.signOut()
+            history.clear()
             setup.edit().remove("finished").apply()
             message = ""
             show(Page.SIGN_IN)
@@ -472,67 +501,106 @@ class MainActivity : ComponentActivity() {
 
     private fun startVoice(quick: Boolean = false) {
         if (page != Page.HOME || accessDenied || signing || live || pendingStart) return
+        if (!login.signedIn) return show(Page.SIGN_IN)
+        val trace = history.begin(login.revision) ?: return
+        startAttempt = trace
+        trace.mark(Stage.CONTROLS)
         quickStart = quick
         offerWidget = false
         message = ""
-        if (!login.signedIn) return show(Page.SIGN_IN)
         pendingStart = true
         controlsWait.begin(SystemClock.uptimeMillis())
         refresh()
     }
 
-    private fun requestVoicePermissions() {
-        val missing = listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
-            .filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-        if (missing.isEmpty()) share() else requestPermissions(missing.toTypedArray(), MICROPHONE)
+    private fun cancelStart(cause: Failure) {
+        val trace = startAttempt
+        startAttempt = null
+        pendingStart = false
+        quickStart = false
+        controlsWait.deadline = 0L
+        if (trace != null && !trace.reached(Stage.SERVICE) && trace.finish(cause)) {
+            trace.released()
+            message = cause.message
+        }
     }
 
-    private fun share() {
-        if (!SkydiveForeground.permitted(this)) {
-            pendingStart = false
-            quickStart = false
-            message = "Unlock your phone and allow the microphone and Joyride session notifications to start."
-            refresh()
+    private fun requestVoicePermissions() {
+        val attempt = startAttempt ?: return
+        if (!attempt.mark(Stage.PERMISSIONS)) return
+        val missing = listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+            .filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isEmpty()) share(attempt)
+        else try {
+            requestPermissions(missing.toTypedArray(), requestCode(MICROPHONE, attempt))
+        } catch (_: RuntimeException) {
+            cancelStart(Failure.SERVICE)
+        }
+    }
+
+    private fun share(attempt: SessionTrace) {
+        if (attempt !== startAttempt || !attempt.mark(Stage.CONSENT)) return
+        SkydiveForeground.blocker(this)?.let {
+            cancelStart(it)
             return
         }
-        val manager = getSystemService(MediaProjectionManager::class.java)!!
-        val prompt = if (Build.VERSION.SDK_INT >= 34) {
-            manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
-        } else {
-            manager.createScreenCaptureIntent()
+        try {
+            val manager = getSystemService(MediaProjectionManager::class.java)!!
+            val prompt = if (Build.VERSION.SDK_INT >= 34) {
+                manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
+            } else manager.createScreenCaptureIntent()
+            startActivityForResult(prompt, requestCode(SCREEN, attempt))
+        } catch (_: RuntimeException) {
+            cancelStart(Failure.CAPTURE)
         }
-        startActivityForResult(prompt, SCREEN)
     }
 
     override fun onRequestPermissionsResult(code: Int, names: Array<String>, grants: IntArray) {
         super.onRequestPermissionsResult(code, names, grants)
-        if (code != MICROPHONE || !pendingStart) return
-        if (grants.isNotEmpty() && grants.all { it == PackageManager.PERMISSION_GRANTED }) share()
-        else {
-            pendingStart = false
-            quickStart = false
-            message = "Allow microphone and notification access for voice and the Stop control."
-            refresh()
-        }
+        val attempt = startAttempt ?: return
+        if (code != requestCode(MICROPHONE, attempt) || !pendingStart || attempt.reached(Stage.CONSENT)) return
+        if (grants.isNotEmpty() && grants.all { it == PackageManager.PERMISSION_GRANTED }) share(attempt)
+        else cancelStart(SkydiveForeground.blocker(this) ?: Failure.CANCELLED)
+        refresh()
     }
 
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         super.onActivityResult(code, result, data)
-        if (code != SCREEN || !pendingStart) return
-        pendingStart = false
-        if (result == RESULT_OK && data != null && login.signedIn && !live) {
-            if (!connected) message = getString(R.string.jr_controls_timeout)
-            else if (!SkydiveForeground.permitted(this)) message = "Check microphone and notification access."
-            else try {
+        val attempt = startAttempt ?: return
+        if (code != requestCode(SCREEN, attempt) || !pendingStart || !attempt.reached(Stage.CONSENT) ||
+            attempt.reached(Stage.GRANTED)) return
+        val blocker = SkydiveForeground.blocker(this)
+        when {
+            result != RESULT_OK || data == null -> cancelStart(Failure.CANCELLED)
+            !login.signedIn || login.revision != attempt.revision -> cancelStart(Failure.ACCOUNT)
+            !connected -> cancelStart(Failure.CONTROLS)
+            blocker != null -> cancelStart(blocker)
+            !live && attempt.mark(Stage.GRANTED) -> try {
                 startForegroundService(Intent(this, SkydiveForeground::class.java)
-                    .putExtra("projection", data).putExtra("task", "").putExtra("home", !quickStart))
+                    .putExtra("projection", data).putExtra("task", "").putExtra("home", !quickStart)
+                    .putExtra("attempt", attempt.number))
+                startAttempt = null
+                pendingStart = false
                 if (quickStart) moveTaskToBack(true)
             } catch (_: RuntimeException) {
-                message = "Screen sharing could not start. Return to Joyride and try again."
+                cancelStart(Failure.SERVICE)
             }
         }
         quickStart = false
         refresh()
+    }
+
+    private fun showDiagnostics(trace: SessionTrace) {
+        if (dialog != null || live || trace !== history.current || !trace.hasError) return
+        val abi = Build.SUPPORTED_ABIS.firstOrNull { it in setOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86") }
+        val build = packageManager.getPackageInfo(packageName, 0).longVersionCode
+        val diagnostic = "build=$build api=${Build.VERSION.SDK_INT} abi=${abi ?: "other"}\n" + trace.snapshot()
+        dialog = SessionDetails.show(this, trace.failure!!.message, diagnostic, {
+            if (trace === history.current && !live) {
+                getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
+                    ClipData.newPlainText("Joyride session details", diagnostic))
+            }
+        }, { finish() }) { dialog = null }
     }
 
     // Only the private widget alias may request Start. Recents and ordinary launches just open the UI.
@@ -566,6 +634,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (isFinishing && pendingStart) cancelStart(Failure.CANCELLED)
         dialog?.dismiss()
         super.onDestroy()
     }

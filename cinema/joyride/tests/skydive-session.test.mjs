@@ -51,7 +51,7 @@ test('a startup error reports only known categories and cannot activate a sessio
   const {client, receive, sent, calls} = setup();
   client.answer({session, transport});
   await assert.rejects(receive({type:'error', error:{code:'invalid_session',message:'private platform detail'}}),
-    {code:'SKYDIVE_PLATFORM', message:'Skydive service error (platform,session,invalid)'});
+    e => !e.code && e.message === 'Skydive service error');
   await receive(created);
   assert.deepEqual(sent, []);
   assert.deepEqual(calls, []);
@@ -60,7 +60,7 @@ test('a startup error reports only known categories and cannot activate a sessio
 test('only a startup access refusal triggers the account screen', async () => {
   for (const [code, started, denied] of [
     ['skydive_not_enabled', false, true], ['permission_denied', false, true],
-    ["You don't have access to Skydive", false, true],
+    ["You don't have access to Skydive", false, false],
     ['access_denied', true, false], ['invalid_access_token', false, false],
     ['quota_exceeded', false, false],
   ]) {
@@ -75,7 +75,7 @@ test('only a startup access refusal triggers the account screen', async () => {
 test('only structured usage limits are named before and during a voice session', async () => {
   for (const started of [false, true]) {
     for (const [error, limited] of [
-      [{code:'rate_limit_exceeded'}, true],
+      [{code:'rate_limit_exceeded'}, false],
       [{type:'usage_limit_reached'}, true],
       [{code:'usage_limit_reached'}, true],
       [{code:'quota_exceeded'}, false],
@@ -100,7 +100,7 @@ test('errors after submission cannot imply that an instruction was never deliver
     await receive(created);
     if (active) await accept();
     await assert.rejects(receive({type:'error', error:{message:'platform'}}),
-      error => !error.code && error.message === 'Skydive service error (platform)');
+      error => !error.code && error.message === 'Skydive service error');
   }
 });
 
@@ -394,4 +394,44 @@ test('a stale receipt, disconnect, Stop or timeout ends a pending instruction on
     assert.ok(!calls.includes('computer.commands'));
     assert.equal(sent.filter(event => event.type === 'input.text.append').length, 2);
   }
+});
+
+test('a service error cannot inherit platform or account policy from echoed offer text', async () => {
+  for (const [error, expected] of [
+    [{code:'missing_required_parameter', param:'transport.sdp', message:'android platform sentinel'}, 'SKYDIVE_TRANSPORT'],
+    [{code:'invalid_session', message:'unsupported platform access denied sentinel'}, undefined],
+    [{param:'session.computer.platform'}, undefined],
+    [{code:'unsupported_platform'}, 'SKYDIVE_PLATFORM'],
+    [{code:'permission_denied'}, 'SKYDIVE_ACCESS'],
+    [{code:'input_size_limit_exceeded'}, undefined],
+    [{code:'rate_limit_exceeded'}, 'SKYDIVE_THROTTLE'],
+    [{type:'usage_limit_reached'}, 'SKYDIVE_LIMIT'],
+  ]) {
+    const {client, receive, calls} = setup();
+    client.answer({session,transport});
+    await assert.rejects(receive({type:'error',error,request:{computer:{platform:'android'}}}),
+      e => e.code === expected && !e.message.includes('sentinel'));
+    await receive(created);
+    assert.deepEqual(calls, []);
+  }
+});
+
+test('voice session creation belongs to one live generation, late events cannot start a replacement', async () => {
+  let activations = 0;
+  const make = id => {
+    const client = typedSession({voice:true, ready:() => activations++});
+    client.answer({session:{id}, transport});
+    return client;
+  };
+  const old = make('one');
+  old.stop();
+  const next = make('two');
+  await old.receive(JSON.stringify(created));
+  await assert.rejects(next.receive(JSON.stringify(created)),/mismatch/);
+  assert.equal(activations,0);
+  const active = make('one');
+  await active.receive(JSON.stringify(created));
+  await assert.rejects(active.receive(JSON.stringify({type:'error',error:{code:'unsupported_platform'}})),
+    e => !e.code);
+  assert.equal(activations,1);
 });

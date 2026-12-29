@@ -1,0 +1,7 @@
+TinyDroid 360x720 160 dpi, QEMU TCG, CPU graphics, networking off, requested 120 FPS. Excerpt.
+800daf601862521370214efce3ab78359a3f361a9f727ebfee3bc61e0e382f4b
+ 53.754 Drawn("io.github.harshsinghalh.meetube.lighting/com.newtube.mobile.ui.settings.MobileSetupActivity")
+ 55.315 I Choreographer: Skipped 185 frames!  The application may be doing too much work on its main thread.
+170.511 jank startup: 61 pictures, ms of work for each: mean 2145.24, half 842.32, 95% 5492.91, worst 36102.78; drawing 140.15; late 61; together 130859 ms; from a touch to the next picture: mean 0.0 ms, worst 0.0; seen 0.0 a second, 0% uneven, 0.0 ms off; for helpers 0 ms; overdue 22, over 50 ms 13, longest 234.8 ms
+175.571 jank sample: 3 pictures, ms of work for each: mean 98.33, half 124.76, 95% 155.20, worst 155.20; drawing 60.34; late 2; together 295 ms; from a touch to the next picture: mean 0.0 ms, worst 0.0; seen 0.0 a second, 0% uneven, 0.0 ms off; for helpers 0 ms; overdue 2, over 50 ms 0, longest 44.1 ms
+TINY-RESULT 0

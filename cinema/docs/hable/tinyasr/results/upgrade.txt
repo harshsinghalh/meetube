@@ -1,0 +1,9 @@
+Android 10 x86_64 AVD in software emulation. Install baseline 10020 before upgrade to 10021.
+Final three attempts. Service names present before the command. No completed baseline install.
+SERVICES_READY
+cmd: Can't find service: package
+SERVICES_READY
+java.lang.NullPointerException: Attempt to invoke virtual method 'void android.content.pm.PackageManagerInternal.freeStorage(java.lang.String, long, int)' on a null object reference
+	at com.android.server.StorageManagerService.allocateBytes(StorageManagerService.java:3263)
+SERVICES_READY
+cmd: Failure calling service package: Broken pipe (32)
