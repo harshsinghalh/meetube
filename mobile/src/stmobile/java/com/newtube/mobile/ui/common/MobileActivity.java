@@ -174,7 +174,7 @@ public abstract class MobileActivity extends MotherActivity {
     }
 
     /** MEETUNE(lock screen music): the lock screen is over this screen now, so nothing else asks for its passcode. */
-    protected boolean showsLockScreen() {
+    public boolean showsLockScreen() {
         return false;
     }
 
@@ -615,6 +615,7 @@ public abstract class MobileActivity extends MotherActivity {
         super.onPause();
 
         ViewManager.unsetForegroundActivity(this);
+        Utils.flushSaves(); // MEETUBE(issue #769): the app may be swiped away next
     }
 
     @Override

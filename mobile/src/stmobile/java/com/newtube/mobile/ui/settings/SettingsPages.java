@@ -172,6 +172,9 @@ public final class SettingsPages {
 
         // MEETUBE: no account or coffee rows here - the You tab switches accounts, About thanks.
         rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_app)));
+        // MEETUBE(profiles): not ic_settings_account, the search takes that one for the account row.
+        rows.add(SettingsRow.action(R.drawable.ic_mobile_account, context.getString(R.string.profiles_title), null,
+                page -> com.newtube.mobile.ui.profiles.ProfilePickerActivity.openFromSettings(page.requireActivity())));
         rows.add(SettingsRow.page(R.drawable.ic_settings_general, context.getString(R.string.mobile_settings_general),
                 context.getString(R.string.mobile_settings_general_summary), GENERAL));
         rows.add(SettingsRow.page(R.drawable.ic_settings_customize, context.getString(R.string.mobile_settings_customize),
@@ -240,14 +243,16 @@ public final class SettingsPages {
                     page -> com.newtube.mobile.ott.UpdateActivity.open(page.requireActivity())));
         rows.add(SettingsRow.action(android.R.drawable.ic_menu_gallery, "MeeVision", () -> "Color grading, reference match and LUTs",
                 page -> com.newtube.mobile.ui.vision.Vision.open(page.requireActivity())));
-        rows.add(SettingsRow.action(R.drawable.ic_mobile_mic, "Hable", () -> "Voice, wake word and orb",
-                page -> com.newtube.mobile.ui.hable.HableSettings.open(page.requireActivity())));
-        rows.add(SettingsRow.action(R.drawable.ic_settings_customize, "Customize My OTT", null,
-                page -> com.newtube.mobile.ott.MyOttActivity.studio(page.requireActivity())));
-        rows.add(SettingsRow.custom(context.getString(R.string.myott_name), (parent, page) ->
-                com.newtube.mobile.ui.meetune.MeeTune.switchLink(parent.getContext(),
-                        parent.getContext().getString(R.string.myott_name),
-                        v -> com.newtube.mobile.ott.MyOttActivity.open(v.getContext()))));
+        if (!com.newtube.mobile.Profiles.isKids()) {
+            rows.add(SettingsRow.action(R.drawable.ic_mobile_mic, "Hable", () -> "Voice, wake word and orb",
+                    page -> com.newtube.mobile.ui.hable.HableSettings.open(page.requireActivity())));
+            rows.add(SettingsRow.action(R.drawable.ic_settings_customize, "Customize My OTT", null,
+                    page -> com.newtube.mobile.ott.MyOttActivity.studio(page.requireActivity())));
+            rows.add(SettingsRow.custom(context.getString(R.string.myott_name), (parent, page) ->
+                    com.newtube.mobile.ui.meetune.MeeTune.switchLink(parent.getContext(),
+                            parent.getContext().getString(R.string.myott_name),
+                            v -> com.newtube.mobile.ott.MyOttActivity.open(v.getContext()))));
+        }
 
         return new Page(context.getString(R.string.header_settings), rows);
     }
@@ -269,7 +274,10 @@ public final class SettingsPages {
         rows.add(SettingsRow.header(context.getString(R.string.mobile_about_creator)));
         rows.add(SettingsRow.custom(context.getString(R.string.mobile_about_dev_name), SettingsPages::aboutCard));
 
-        if (AppUpdatePresenter.isInAppUpdatesDisabled()) {
+        if ("io.github.harshsinghalh.meetube.lighting".equals(context.getPackageName())) {
+            rows.add(icon(R.drawable.ic_mobile_update, SettingsRow.action(context.getString(R.string.check_for_updates),
+                    versionLine(context), page -> com.newtube.mobile.ott.UpdateActivity.open(page.requireActivity()))));
+        } else if (AppUpdatePresenter.isInAppUpdatesDisabled()) {
             // Store build (-Pfdroid): the version stays, the update row and switch go.
             rows.add(icon(R.drawable.ic_mobile_update,
                     SettingsRow.action(context.getString(R.string.mobile_settings_version), versionLine(context), page -> { })));

@@ -1,0 +1,5 @@
+  5.044 Other("fps 120")
+ 32.736 Drawn("io.github.harshsinghalh.meetube.lighting/com.newtube.mobile.ui.settings.MobileSetupActivity")
+170.019 jank startup: 85 pictures, ms of work for each: mean 951.65, half 188.85, 95% 3920.52, worst 23947.96; drawing 94.14; late 85; together 80890 ms; from a touch to the next picture: mean 0.0 ms, worst 0.0; seen 24.8 a second, 58% uneven, 19.7 ms off; for helpers 0 ms; overdue 41, over 50 ms 16, longest 380.2 ms
+175.043 jank sample: 3 pictures, ms of work for each: mean 71.29, half 48.65, 95% 141.36, worst 141.36; drawing 61.35; late 3; together 214 ms; from a touch to the next picture: mean 0.0 ms, worst 0.0; seen 0.0 a second, 0% uneven, 0.0 ms off; for helpers 0 ms; overdue 1, over 50 ms 0, longest 18.9 ms
+TINY-RESULT 0

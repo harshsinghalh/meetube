@@ -338,7 +338,7 @@ public class PlayerTweaksData implements ProfileChangeListener {
     }
 
     public boolean isSuggestionsDisabled() {
-        return mIsSuggestionsDisabled;
+        return mIsSuggestionsDisabled || com.liskovsoft.smartyoutubetv2.common.misc.ProfileLimits.sNoSuggestions;
     }
 
     public void setSuggestionsDisabled(boolean disable) {
@@ -800,7 +800,7 @@ public class PlayerTweaksData implements ProfileChangeListener {
     }
 
     private void persistData() {
-        Utils.postDelayed(mPersistDataInt, 10_000);
+        Utils.saveSoon(mPersistDataInt);
     }
 
     private void persistDataInt() {

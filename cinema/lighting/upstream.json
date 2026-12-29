@@ -1,0 +1,9 @@
+{
+  "repository": "yashoncode/meetube",
+  "tag": "v3.9.5",
+  "commit": "5d6e4c2b3411da27b22789ae96a30635119a59cb",
+  "submodules": {
+    "MediaServiceCore": "a407a65e985031a5c45702c63f1c9fcae427909d",
+    "SharedModules": "05e0adfd0e5378223cef2dc6aec5ef50dc464f9c"
+  }
+}

@@ -51,6 +51,69 @@ public class DownloadRegistryTest {
         assertNull(registry.findActive("clip-video", DownloadOption.KIND_VIDEO));
     }
 
+    /** Issue #803: Download again drops only the copy it was told to replace, and only once it is done. */
+    @Test public void downloadAgainRetiresOnlyTheCopyItReplaces() throws Exception {
+        DownloadItem old = item("old", "v", DownloadOption.KIND_VIDEO, DownloadItem.STATE_DONE, 0, 0);
+        DownloadItem kept = item("kept", "v", DownloadOption.KIND_VIDEO, DownloadItem.STATE_DONE, 0, 0);
+        DownloadItem part = item("part", "v", DownloadOption.KIND_VIDEO, DownloadItem.STATE_DOWNLOADING, 1, 2);
+        part.again = true;
+        part.replacesId = "old";
+        part = DownloadItem.fromJson(part.toJson()); // a restart in between keeps the choice
+
+        assertFalse(part.retires(old));
+        part.state = DownloadItem.STATE_FAILED;
+        assertFalse(part.retires(old));
+        part.state = DownloadItem.STATE_DONE;
+        assertTrue(part.retires(old)); // a part may take the whole video's place
+        assertFalse(part.retires(kept));
+        assertFalse(part.retires(part));
+
+        DownloadItem both = item("both", "v", DownloadOption.KIND_VIDEO, DownloadItem.STATE_DONE, 0, 0);
+        assertTrue(both.retires(old)); // an ordinary download: one copy per video, as before
+        both.again = true;
+        assertFalse(both.retires(old));
+
+        DownloadItem saved = DownloadItem.fromJson(old.toJson()); // no new fields in it
+        assertFalse(saved.again);
+        assertNull(saved.replacesId);
+        assertEquals("v", DownloadSubtitles.key(saved));
+        assertEquals("both", DownloadSubtitles.key(both));
+    }
+
+    /** Issue #780: a playlist's track waits with only its quality, also after a restart. */
+    @Test public void waitingTrackKeepsItsQuality() throws Exception {
+        DownloadItem song = DownloadItem.fromJson(DownloadItem.waiting("v", "t", "a", null, DownloadPicker.AUDIO_LOW, true).toJson());
+        assertEquals(DownloadPicker.AUDIO_LOW, song.wanted);
+        assertEquals(DownloadItem.STATE_QUEUED, song.state);
+        assertTrue(song.song);
+        assertTrue(song.isAudioOnly());
+        assertFalse(DownloadItem.waiting("v", "t", "a", null, 720, false).isAudioOnly());
+    }
+
+    /** Issue #780: ten failures in a row stop the queue and wait in it, three times; fewer stay failed. */
+    @Test public void onlyFailuresInARowGoBackInTheQueue() {
+        DownloadItem done = item("done", DownloadItem.STATE_DONE);
+        DownloadItem alone = item("alone", DownloadItem.STATE_FAILED);
+        assertFalse(MobileDownloadService.refused(done, false));
+        assertFalse(MobileDownloadService.refused(alone, false));
+        assertFalse(MobileDownloadService.refused(done, false));
+
+        DownloadItem[] row = new DownloadItem[10];
+        for (int i = 0; i < 10; i++) row[i] = item("row" + i, DownloadItem.STATE_FAILED);
+        for (int round = 1; round <= 4; round++) {
+            for (int i = 0; i < 10; i++) {
+                row[i].state = DownloadItem.STATE_FAILED;
+                assertEquals(i == 9, MobileDownloadService.refused(row[i], false));
+            }
+            assertEquals(round <= 3 ? DownloadItem.STATE_QUEUED : DownloadItem.STATE_FAILED, row[0].state);
+        }
+        assertTrue(alone.isFailed());
+
+        DownloadItem straggler = item("straggler", DownloadItem.STATE_FAILED);
+        assertTrue(MobileDownloadService.refused(straggler, true));
+        assertEquals(DownloadItem.STATE_QUEUED, straggler.state);
+    }
+
     private static DownloadItem item(String id, int state) {
         return item(id, id + "-video", DownloadOption.KIND_VIDEO, state, 0, 0);
     }

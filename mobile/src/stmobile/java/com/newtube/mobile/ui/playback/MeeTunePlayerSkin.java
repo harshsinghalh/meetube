@@ -138,6 +138,7 @@ public final class MeeTunePlayerSkin {
     private final SeekBar mSeek;
     private final TextView mElapsed;
     private final TextView mRemaining;
+    private final TextView mEnhance;
     private final ImageView mPlay;
     private final SeekBar mVolume;
     private final AudioManager mAudio;
@@ -312,6 +313,9 @@ public final class MeeTunePlayerSkin {
         ((GlowSeek) mSeek).setPictureThumb(true); // MeeTune's own seek bar picture, when one is picked
         mElapsed = mRoot.findViewById(R.id.meetune_player_elapsed);
         mRemaining = mRoot.findViewById(R.id.meetune_player_remaining);
+        mEnhance = mRoot.findViewById(R.id.meetune_player_enhance);
+        mEnhance.setText("\u2726 " + mRoot.getResources().getString(R.string.meetune_enhanced));
+        glowEnhance(Color.WHITE); // until the cover's colour is known
         mPlay = mRoot.findViewById(R.id.meetune_player_play);
         mVolume = mRoot.findViewById(R.id.meetune_player_volume);
         mAudio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
@@ -1591,15 +1595,20 @@ public final class MeeTunePlayerSkin {
     /** The output media plays on, if it is not the phone's own speaker; null for the phone. */
     @Nullable
     private android.media.AudioDeviceInfo output() {
-        if (mAudio == null) return null;
+        return output(mAudio);
+    }
+
+    @Nullable
+    public static android.media.AudioDeviceInfo output(@Nullable AudioManager audio) {
+        if (audio == null) return null;
         java.util.List<android.media.AudioDeviceInfo> routed = null;
         if (android.os.Build.VERSION.SDK_INT >= 33) {
-            routed = mAudio.getAudioDevicesForAttributes(new android.media.AudioAttributes.Builder()
+            routed = audio.getAudioDevicesForAttributes(new android.media.AudioAttributes.Builder()
                     .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
                     .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build());
         }
         if (routed == null || routed.isEmpty()) { // older Android: the likeliest route, as it picks
-            routed = java.util.Arrays.asList(mAudio.getDevices(AudioManager.GET_DEVICES_OUTPUTS));
+            routed = java.util.Arrays.asList(audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS));
         }
         int[] order = {android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, 26 /* BLE_HEADSET */, 27 /* BLE_SPEAKER */,
                 android.media.AudioDeviceInfo.TYPE_USB_HEADSET, android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
@@ -1877,6 +1886,7 @@ public final class MeeTunePlayerSkin {
             // a wide still one sits on it.
             View pill = mRoot.findViewById(R.id.meetune_player_best_part);
             View name = pill.getVisibility() != View.GONE ? pill : mRoot.findViewById(R.id.meetune_player_title_row);
+            if (mLineRow.getVisibility() != View.GONE && mLineRow.getTop() < name.getTop()) name = mLineRow; // Glacier: the sung line is over both
             int foot = controls.getTop() + name.getTop() - Math.round(6 * mRoot.getResources().getDisplayMetrics().density);
             int under = bars().top + Math.round(28 * mRoot.getResources().getDisplayMetrics().density); // clear of the bar and the handle
             if (canvasTall() && mRoot.getHeight() > 0) { // full screen
@@ -2269,6 +2279,7 @@ public final class MeeTunePlayerSkin {
             syncJoi();
         }
         ((GlowSeek) mSeek).setTailColor(accent);
+        glowEnhance(accent);
         if (mQueueBars != null) mQueueBars.setColor(accent);
         if (mGamesPage != null) mGamesPage.setAccent(accent);
         tintInfoPill(accent);
@@ -2460,7 +2471,7 @@ public final class MeeTunePlayerSkin {
                                     java.util.function.BiConsumer<Lyrics, Lyrics.Song> result) {
         Context app = context.getApplicationContext();
         String title = name != null ? name : "", artist = author != null ? author : "";
-        Runnable usual = () -> Lyrics.fetch(id, title, artist,
+        Runnable usual = () -> Lyrics.fetch(app, id, title, artist,
                 song -> result.accept(song != null ? song.lyrics(song.shown) : null, song));
         if (!com.newtube.mobile.ui.meetune.MeeTuneAddons.hasLyrics(app)) {
             usual.run();
@@ -2468,6 +2479,11 @@ public final class MeeTunePlayerSkin {
         }
         android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         Lyrics.POOL.execute(() -> {
+            Lyrics own = LocalLyrics.is(id) ? LocalLyrics.read(app, id, title, artist) : null;
+            if (own != null && own.times != null) { // the song file's own come first
+                main.post(usual);
+                return;
+            }
             String[] sent = com.newtube.mobile.ui.meetune.MeeTuneAddons.lyrics(app, id, title, artist);
             Lyrics found = null;
             if (sent != null) {
@@ -2643,7 +2659,7 @@ public final class MeeTunePlayerSkin {
         String title = mVideo.getTitle(), artist = mVideo.getAuthor();
         mChooserAsked = true;
         showLyricsRow();
-        Lyrics.fetch(id, title != null ? title : "", artist != null ? artist : "", song -> {
+        Lyrics.fetch(mRoot.getContext(), id, title != null ? title : "", artist != null ? artist : "", song -> {
             if (!id.equals(mVideoId) || !mChooserAsked) return; // the song before's
             mChooserAsked = false;
             showLyricsRow();
@@ -2723,7 +2739,7 @@ public final class MeeTunePlayerSkin {
 
     // The captions' translation languages (settings/PlayerPages.languageChoice).
     private static final String[] TRANSLATIONS = {"en", "hi", "te", "ta", "kn", "ml", "mr", "bn", "gu", "pa", "ur", "ar",
-            "es", "fr", "de", "it", "pt", "ru", "uk", "pl", "nl", "ro", "tr", "fa", "iw", "ja", "ko",
+            "es", "fr", "de", "it", "pt", "ru", "uk", "bg", "pl", "nl", "ro", "tr", "fa", "iw", "ja", "ko",
             "zh-Hans", "zh-Hant", "vi", "id", "th"};
 
     /** Romanized lyrics on or off, and the language to translate to. */
@@ -4071,10 +4087,11 @@ public final class MeeTunePlayerSkin {
         handle.setBackground(ripple(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {
                 fill(0x33FFFFFF, 0x2EFFFFFF, 22 * dp, dp), new android.graphics.drawable.InsetDrawable(chevron, Math.round(10 * dp))})));
         handle.setContentDescription(context.getString(R.string.meetune_minimize));
-        // The sung line over the name, centred.
+        // The sung line over the name, centred, and over the Best part pill: under it, the line's room (big in
+        // Focus and the bare page, even with no words) pushed the pill up to the middle of the cover.
         ViewGroup column = (ViewGroup) mControlsColumn;
         column.removeView(mLineRow);
-        column.addView(mLineRow, column.indexOfChild(mTitleRow));
+        column.addView(mLineRow, column.indexOfChild(mRoot.findViewById(R.id.meetune_player_best_part)));
         LinearLayout.LayoutParams line = (LinearLayout.LayoutParams) mLineRow.getLayoutParams();
         line.topMargin = 0;
         line.bottomMargin = Math.round(12 * dp);
@@ -4857,7 +4874,14 @@ public final class MeeTunePlayerSkin {
         return mVideo != null && com.newtube.mobile.ui.meetune.MeeTune.liked(mVideo.videoId);
     }
 
-    private void update() {
+    /** The Enhance sound label under the bar: the cover's colour, pale, with a soft glow of it. */
+    private void glowEnhance(int accent) {
+        mEnhance.setTextColor(androidx.core.graphics.ColorUtils.blendARGB(accent | 0xFF000000, Color.WHITE, 0.6f));
+        mEnhance.setShadowLayer(5 * mRoot.getResources().getDisplayMetrics().density, 0f, 0f, accent | 0xFF000000);
+    }
+
+    void update() {
+        mEnhance.setVisibility(com.newtube.mobile.ui.meetune.MeeTuneEnhance.isEnabled(mRoot.getContext()) ? View.VISIBLE : View.GONE);
         long duration = mControls.duration();
         long position = mControls.position();
         boolean live = mControls.live();

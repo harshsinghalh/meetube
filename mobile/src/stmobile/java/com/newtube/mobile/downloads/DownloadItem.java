@@ -25,14 +25,21 @@ public final class DownloadItem {
 
     public final String id;
     public final String videoId;
-    public final String title;
-    @Nullable public final String author;
+    public volatile String title;
+    @Nullable public volatile String author;
     @Nullable public final String thumbUrl;
     /** {@link DownloadOption#KIND_VIDEO} or {@link DownloadOption#KIND_AUDIO}. */
-    public final int kind;
-    @Nullable public final String qualityLabel;
-    @Nullable public final String videoItag;
-    @Nullable public String audioItag;
+    public volatile int kind;
+    @Nullable public volatile String qualityLabel;
+    @Nullable public volatile String videoItag;
+    @Nullable public volatile String audioItag;
+    /**
+     * Issue #780: the quality a playlist's track was asked in ({@link AutoDownload}'s numbers). Its formats
+     * are picked when its turn comes; 0 = they are picked.
+     */
+    public volatile int wanted;
+    /** How many times it went back in the queue by itself ({@link MobileDownloadService#refused}). */
+    public volatile int retries;
     /**
      * Which language variant of {@link #audioItag} was picked ({@link DownloadOptions#audioTrackKey}):
      * every dub shares the itag, so a re-resolve must match this too, and a kept audio part is
@@ -46,10 +53,16 @@ public final class DownloadItem {
     public volatile long clipEndMs;
     /** MEETUNE: downloaded from MeeTune: listed on its Library's Downloads, not on MeeTube's. */
     public volatile boolean song;
+    /** MEETUBE(profiles): the profile it was made in, by scope; empty for the main one, which Incognito's go to. */
+    public volatile String profile = com.newtube.mobile.Profiles.isIncognito() ? "" : com.newtube.mobile.Profiles.file("");
     /** MEETUBE(issue #711): the album page's word on the song; null or 0 when it came from elsewhere. */
     @Nullable public volatile String album;
     @Nullable public volatile String albumArtist;
     public volatile int track;
+    /** MEETUBE(issue #803): made by Download again, so an earlier copy of the video stays unless {@link #replacesId} names it. */
+    public volatile boolean again;
+    /** The download this one takes the place of once it has finished; null keeps both. */
+    @Nullable public volatile String replacesId;
     /** {@link SongTags#of}, once read. */
     @Nullable transient volatile SongTags tags;
 
@@ -94,19 +107,37 @@ public final class DownloadItem {
     public static DownloadItem create(String videoId, String title, @Nullable String author,
                                       @Nullable String thumbUrl, DownloadOption option) {
         DownloadItem item = new DownloadItem(UUID.randomUUID().toString(), videoId, title, author, thumbUrl,
-                option.kind, option.qualityLabel,
-                option.video != null ? option.video.getITag() : null,
-                option.audio != null ? option.audio.getITag() : null,
-                System.currentTimeMillis());
-        item.videoUrl = option.video != null ? option.video.getUrl() : null;
-        item.audioUrl = option.audio != null ? option.audio.getUrl() : null;
-        item.audioTrack = DownloadOptions.audioTrackKey(option.audio);
-        item.videoLength = DownloadOptions.lengthOf(option.video);
-        item.audioLength = DownloadOptions.lengthOf(option.audio);
-        item.setRanges(option.video, option.audio);
-        item.bytesTotal = option.totalBytes;
+                option.kind, null, null, null, System.currentTimeMillis());
+        item.take(option);
         SongTags.fill(item);
         return item;
+    }
+
+    /** Issue #780: a playlist's track, in the list before its formats are known. */
+    static DownloadItem waiting(String videoId, String title, @Nullable String author, @Nullable String thumbUrl,
+                                int quality, boolean song) {
+        boolean audio = song || quality == AutoDownload.AUDIO || quality == DownloadPicker.AUDIO_LOW;
+        DownloadItem item = new DownloadItem(UUID.randomUUID().toString(), videoId, title, author, thumbUrl,
+                audio ? DownloadOption.KIND_AUDIO : DownloadOption.KIND_VIDEO, null, null, null, System.currentTimeMillis());
+        item.wanted = quality;
+        item.song = song;
+        SongTags.fill(item);
+        return item;
+    }
+
+    void take(DownloadOption option) {
+        kind = option.kind;
+        qualityLabel = option.qualityLabel;
+        videoItag = option.video != null ? option.video.getITag() : null;
+        audioItag = option.audio != null ? option.audio.getITag() : null;
+        videoUrl = option.video != null ? option.video.getUrl() : null;
+        audioUrl = option.audio != null ? option.audio.getUrl() : null;
+        audioTrack = DownloadOptions.audioTrackKey(option.audio);
+        videoLength = DownloadOptions.lengthOf(option.video);
+        audioLength = DownloadOptions.lengthOf(option.audio);
+        setRanges(option.video, option.audio);
+        bytesTotal = option.totalBytes;
+        wanted = 0;
     }
 
     void setRanges(@Nullable com.liskovsoft.mediaserviceinterfaces.data.MediaFormat video,
@@ -139,6 +170,17 @@ public final class DownloadItem {
 
     public boolean isPaused() {
         return state == STATE_PAUSED;
+    }
+
+    /**
+     * Whether {@code other} goes now that this one has finished. One copy per video, kind and part;
+     * a Download again drops only the copy it was told to replace.
+     */
+    boolean retires(DownloadItem other) {
+        if (other == this || !isDone() || !other.isDone() || !other.videoId.equals(videoId)) return false;
+        if (again) return other.id.equals(replacesId);
+        if (!other.profile.equals(profile)) return false; // Kids doesn't see the other copy, so can't take its place
+        return other.kind == kind && other.clipStartMs == clipStartMs && other.clipEndMs == clipEndMs;
     }
 
     /** MEETUBE(issue #265): bytes a second while downloading, smoothed; 0 until known. Not saved. */
@@ -206,9 +248,14 @@ public final class DownloadItem {
         json.put("durationMs", durationMs);
         json.putOpt("error", error);
         if (song) json.put("song", true);
+        if (!profile.isEmpty()) json.put("profile", profile);
         json.putOpt("album", album);
         json.putOpt("albumArtist", albumArtist);
         if (track > 0) json.put("track", track);
+        if (again) json.put("again", true);
+        json.putOpt("replacesId", replacesId);
+        if (wanted != 0) json.put("wanted", wanted);
+        if (retries != 0) json.put("retries", retries);
         return json;
     }
 
@@ -230,9 +277,14 @@ public final class DownloadItem {
         item.durationMs = json.optLong("durationMs", 0);
         item.error = optString(json, "error");
         item.song = json.optBoolean("song", false);
+        item.profile = json.optString("profile", "");
         item.album = optString(json, "album");
         item.albumArtist = optString(json, "albumArtist");
         item.track = json.optInt("track", 0);
+        item.again = json.optBoolean("again", false);
+        item.replacesId = optString(json, "replacesId");
+        item.wanted = json.optInt("wanted", 0);
+        item.retries = json.optInt("retries", 0);
         return item;
     }
 

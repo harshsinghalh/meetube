@@ -265,10 +265,15 @@
     <string name="mobile_settings_caption_style">Estilo</string>
     <string name="mobile_settings_caption_size">Tamaño</string>
     <string name="mobile_settings_caption_position">Distancia desde abajo</string>
+    <string name="mobile_settings_caption_lines">Líneas de subtítulos</string>
+    <string name="mobile_settings_caption_lines_auto">Como vienen en el vídeo. Con un número, las líneas se acumulan hasta llegar a él y vuelven a empezar</string>
     <string name="mobile_settings_caption_second">Segundo idioma de subtítulos</string>
     <string name="mobile_settings_caption_second_off">Desactivado</string>
     <string name="mobile_settings_caption_language">Idioma de subtítulos</string>
     <string name="mobile_settings_caption_language_last">El último elegido</string>
+    <string name="mobile_settings_caption_always">Mostrar siempre subtítulos en mi idioma</string>
+    <string name="mobile_settings_caption_always_summary">Elige antes un idioma de subtítulos. Se activan solos y, si el vídeo no tiene ese idioma, Google traduce los suyos. Los vídeos sin subtítulos siguen sin ellos</string>
+    <string name="mobile_settings_caption_cycle">Segundo idioma del botón CC</string>
     <string name="mobile_settings_caption_shorts">Subtítulos en Shorts</string>
     <string name="mobile_settings_caption_shorts_summary">Desactivado: los Shorts empiezan sin subtítulos</string>
     <string name="mobile_settings_caption_per_channel">Recordar los subtítulos por canal</string>
@@ -454,7 +459,7 @@
     <string name="mobile_settings_seek_preview_quality_default">Predeterminada</string>
     <string name="mobile_settings_seek_preview_quality_same">Igual que el video</string>
     <string name="mobile_settings_background_play">Reproducción en segundo plano</string>
-    <string name="mobile_settings_background_play_summary">El sonido sigue al salir de MeeTube, bloquear la pantalla o quitarla de Recientes. Desactivado, el video se pausa (las canciones de MeeTune siguen sonando)</string>
+    <string name="mobile_settings_background_play_summary">El sonido sigue al salir de MeeTube o bloquear la pantalla, y se detiene al quitarla de Recientes. Desactivado, el video se pausa (las canciones de MeeTune siguen sonando)</string>
     <string name="mobile_settings_smart_offline">Smart Offline</string>
     <string name="mobile_settings_on">Activado</string>
     <string name="mobile_settings_smart_offline_summary">Guarda en Wi-Fi un lote de tu Inicio, Shorts, suscripciones o listas para verlo sin conexión. El siguiente lote llega solo cuando hayas visto o borrado todos los vídeos de este.</string>
@@ -514,9 +519,12 @@
     <string name="mobile_settings_shorts_side_right">Derecha</string>
     <string name="mobile_settings_shorts_side_left">Izquierda (zurdos)</string>
     <string name="mobile_settings_shorts_side_gap">Espacio entre botones</string>
+    <string name="mobile_settings_pin_chips">Fijar los filtros de A continuación</string>
+    <string name="mobile_settings_pin_chips_summary">Los filtros de A continuación se quedan justo debajo del reproductor al desplazarte</string>
     <string name="mobile_settings_player_menu">Menú del reproductor</string>
-    <string name="mobile_settings_player_menu_summary">Qué opciones muestra el menú del engranaje, en videos y en Shorts</string>
-    <string name="mobile_settings_player_menu_note">Desactiva lo que no uses del menú del engranaje. Más siempre se queda, y cada opción solo aparece donde corresponde.</string>
+    <string name="mobile_settings_player_menu_summary">Qué opciones están en el menú del engranaje, en Más u ocultas, en videos y en Shorts</string>
+    <string name="mobile_settings_player_menu_note">Elige dónde va cada opción: en el menú del engranaje, en Más u oculta. Cada opción solo aparece donde corresponde.</string>
+    <string name="mobile_settings_player_menu_main">Menú principal</string>
     <string name="mobile_feed_new_uploads">Videos nuevos: %d</string>
     <string name="mobile_settings_romanized_lyrics">Letras romanizadas</string>
     <string name="mobile_settings_romanized_lyrics_summary">Debajo de cada línea en tamil, hindi, coreano y otras escrituras, las mismas palabras en letras latinas</string>
@@ -543,7 +551,7 @@
 
     <!-- issue #740 -->
     <string name="mobile_settings_renderer">Renderizador de vídeo</string>
-    <string name="mobile_settings_renderer_auto_desc">Lo mejor para cada vídeo: SurfaceView para HDR y muchos fotogramas por segundo, TextureView para el resto</string>
+    <string name="mobile_settings_renderer_auto_desc">Lo mejor para cada vídeo: SurfaceView para HDR, 4K y muchos fotogramas por segundo, TextureView para el resto</string>
     <string name="mobile_settings_renderer_texture_desc">Siempre TextureView. Lo más fluido con las animaciones y el cristal del reproductor; los vídeos HDR pierden su aspecto HDR</string>
     <string name="mobile_settings_renderer_surface_desc">Siempre SurfaceView. Exige menos al teléfono y mantiene el HDR; Shorts y el minirreproductor siguen con TextureView</string>
     <string name="mobile_settings_solid">Desactivar transparencia</string>

@@ -15,16 +15,19 @@
     app:glassLiquid="false"
     app:glassTint="@color/meetube_glass_tint">
 
+    <!-- Centred while it fits; taller than the space between the system bars (large text), it scrolls. -->
     <ScrollView
+        android:id="@+id/mobile_greet_scroll"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:paddingVertical="24dp"
+        android:layout_height="match_parent"
+        android:fillViewport="true"
         android:scrollbars="none">
+
         <LinearLayout
             android:id="@+id/mobile_greet_content"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:gravity="center_vertical"
             android:orientation="vertical"
             android:paddingHorizontal="40dp">
 
@@ -44,13 +47,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:layout_marginBottom="28dp"
+                android:layout_marginBottom="16dp"
                 android:gravity="center"
                 android:textColor="@color/mobile_color_on_surface_secondary"
                 android:textSize="16sp"
                 tools:text="Wind down with something good" />
 
         </LinearLayout>
+
     </ScrollView>
 
 </com.newtube.mobile.ui.common.GlassView>

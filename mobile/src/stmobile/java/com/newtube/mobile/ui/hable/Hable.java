@@ -71,6 +71,7 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
                 info.setClassName(android.widget.Button.class.getName());
             }
         });
+        if (com.newtube.mobile.Profiles.isKids()) hit.setVisibility(View.GONE);
         return hit;
     }
     public static void activate(Activity a){
@@ -98,7 +99,8 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
         if(lease!=null){lease.close();lease=null;}
         resumed=a;
         int ticket=++generation;
-        if(JoyrideAccess.ACTIVITY.equals(a.getClass().getName())){
+        if(com.newtube.mobile.Profiles.isKids() || JoyrideAccess.ACTIVITY.equals(a.getClass().getName())){
+            if(a instanceof HableEntry) a.finish();
             HableService.stop(a);
             return;
         }
@@ -128,7 +130,8 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
     @Override public void onActivitySaveInstanceState(Activity a,Bundle b){}
 
     static boolean blocked(Activity a){
-        return a.isFinishing() || a.isDestroyed() ||
+        return a.isFinishing() || a.isDestroyed() || com.newtube.mobile.Profiles.isKids() ||
+                com.newtube.mobile.Profiles.needsUnlock(a) ||
                 (Build.VERSION.SDK_INT>=24 && a.isInPictureInPictureMode()) ||
                 a.getSystemService(KeyguardManager.class).isKeyguardLocked() ||
                 a instanceof OttPlayer player && player.hableSession()==null ||

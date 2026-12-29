@@ -419,8 +419,7 @@ public class Media3PlayerInitializer {
         // renderer flag supplies video deadlines on async decoders (the default on API 31+);
         // the player flag consumes those deadlines instead of polling at a fixed interval.
         // Keep this a same-build CPU/drop-frame experiment until measured across the Pixel flows.
-        boolean dynamicScheduling = com.liskovsoft.smartyoutubetv2.tv.BuildConfig.DEBUG
-                && "1".equals(DebugMediaShaper.prop("debug.arc.dynamic_scheduling"));
+        boolean dynamicScheduling = dynamicScheduling();
         renderersFactory.setEnableMediaCodecVideoRendererDurationToProgressUs(dynamicScheduling);
         NetPath.log("player-scheduling dynamic=" + (dynamicScheduling ? "y" : "n")
                 + " video-deadlines=" + (dynamicScheduling ? "y" : "n"));
@@ -517,6 +516,11 @@ public class Media3PlayerInitializer {
                 && "0".equals(DebugMediaShaper.prop("debug.arc.opus_preroll")));
     }
 
+    private static boolean dynamicScheduling() {
+        return com.liskovsoft.smartyoutubetv2.tv.BuildConfig.DEBUG
+                && "1".equals(DebugMediaShaper.prop("debug.arc.dynamic_scheduling"));
+    }
+
     /**
      * NEWTUBE(opus-preroll): the stock factory, with the stock MediaCodec audio renderer swapped for
      * {@link OpusPrerollAudioRenderer} (same constructor arguments, same position in the list), so a
@@ -579,16 +583,52 @@ public class Media3PlayerInitializer {
                     new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
                     .setEnableFloatOutput(enableFloatOutput)
                     .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
-                    .setAudioProcessors(new androidx.media3.common.audio.AudioProcessor[] {
+                    // MEETUNE(skip silence): the stock chain, its skipper tuned for music (2 s of near silence): the
+                    // stock 0.1 s is for speech and would cut the rests inside a song
+                    .setAudioProcessorChain(new androidx.media3.exoplayer.audio.DefaultAudioSink.DefaultAudioProcessorChain(
+                            new androidx.media3.common.audio.AudioProcessor[] {
+                            // MEETUNE: Enhance sound, first so it hears the song as recorded, MeeTune songs only
+                            com.newtube.mobile.ui.meetune.MeeTuneEnhance.processor(context, mBassSwap),
                             HeadphoneEq.processor(context),
                             karaoke,
                             eq,
                             // MEETUNE(issue #262): Spatial sound, after the equalizer, MeeTune songs only
-                            com.newtube.mobile.ui.meetune.MeeTuneSpatial.processor(context),
+                            com.newtube.mobile.ui.meetune.MeeTuneSpatial.processor(context, mBassSwap),
                             com.newtube.mobile.ui.meetune.MeeTuneSlowed.processor(context), // MEETUNE: Slowed + reverb, songs only
                             mBassSwap.processor(), // MEETUNE(automix)
-                            StableVolume.processor(context)}) // MEETUBE(issue #663): last, it levels what is heard
+                            StableVolume.processor(context)}, // MEETUBE(issue #663): last, it levels what is heard
+                            new androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor(2_000_000, 0.1f, 2_000_000,
+                                    androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor.DEFAULT_MIN_VOLUME_TO_KEEP_PERCENTAGE,
+                                    (short) 256),
+                            new androidx.media3.common.audio.SonicAudioProcessor()))
                     .build())));
+        }
+
+        /** The stock list, with the stock MediaCodec video renderer (exact class) as {@link FastVideoRenderer}. */
+        @Override
+        protected void buildVideoRenderers(Context context, int extensionRendererMode,
+                androidx.media3.exoplayer.mediacodec.MediaCodecSelector mediaCodecSelector,
+                boolean enableDecoderFallback, android.os.Handler eventHandler,
+                androidx.media3.exoplayer.video.VideoRendererEventListener eventListener,
+                long allowedVideoJoiningTimeMs,
+                java.util.ArrayList<androidx.media3.exoplayer.Renderer> out) {
+            int first = out.size();
+            super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector,
+                    enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs, out);
+            for (int i = first; i < out.size(); i++) {
+                if (out.get(i).getClass() == androidx.media3.exoplayer.video.MediaCodecVideoRenderer.class) {
+                    out.set(i, new FastVideoRenderer(
+                            new androidx.media3.exoplayer.video.MediaCodecVideoRenderer.Builder(context)
+                                    .setCodecAdapterFactory(getCodecAdapterFactory())
+                                    .setMediaCodecSelector(mediaCodecSelector)
+                                    .setAllowedJoiningTimeMs(allowedVideoJoiningTimeMs)
+                                    .setEnableDecoderFallback(enableDecoderFallback)
+                                    .setEventHandler(eventHandler)
+                                    .setEventListener(eventListener)
+                                    .setMaxDroppedFramesToNotify(MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY)
+                                    .setEnableDurationToProgressUs(dynamicScheduling())));
+                }
+            }
         }
 
         @Override

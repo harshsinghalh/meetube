@@ -22,6 +22,7 @@
     <string name="mobile_player_zoom_original">Оригинал</string>
     <string name="mobile_player_more">Ещё</string>
     <string name="mobile_menu_more">Ещё</string>
+    <string name="mobile_menu_customize">Настроить меню</string>
     <string name="mobile_menu_watch_regular">Смотреть в обычном плеере</string>
     <string name="mobile_player_skip_segment">Пропустить</string>
     <string name="mobile_shorts_rest_title">Ну что, сынок, побеждаешь?</string>
@@ -247,6 +248,8 @@
     <string name="pin_unpin_from_sidebar">Закрепить в разделе «Вы»</string>
     <string name="mobile_settings_experimental">Экспериментально</string>
     <string name="mobile_settings_gestures">Жесты</string>
+    <string name="mobile_settings_gesture_fullscreen">Свайп для полного экрана</string>
+    <string name="mobile_settings_gesture_fullscreen_summary">Вверх по видео, чтобы войти, вниз посередине, чтобы выйти</string>
     <string name="mobile_settings_gesture_brightness">Свайп для яркости</string>
     <string name="mobile_settings_gesture_brightness_summary">Вверх и вниз слева на полноэкранном видео</string>
     <string name="mobile_settings_gesture_remember_brightness">Запоминать яркость</string>
@@ -347,6 +350,8 @@
     <string name="mobile_dislike_removed">Дизлайк убран</string>
     <string name="mobile_rate_not_ready">Видео ещё загружается. Попробуйте через несколько секунд.</string>
     <string name="mobile_rating_not_saved">Не удалось сохранить вашу оценку. Проверьте подключение и попробуйте снова.</string>
+    <string name="mobile_download_waiting_title">Загрузки пока на паузе</string>
+    <string name="mobile_download_waiting_text">Осталось скачать: %1$d. Остальное скачается само.</string>
     <string name="mobile_download_started">Загрузка началась</string>
     <string name="mobile_download_started_size">Загрузка началась • %1$s</string>
     <string name="mobile_download_done">Загружено</string>
@@ -367,6 +372,11 @@
     <string name="mobile_download_error_link">Ссылка для загрузки истекла. Нажмите, чтобы повторить.</string>
     <string name="mobile_download_done_title">Загрузка завершена</string>
     <string name="mobile_download_retry">Повторить загрузку</string>
+    <string name="mobile_download_again">Загрузить снова</string>
+    <string name="mobile_download_keep_both">Оставить обе</string>
+    <string name="mobile_download_keep_both_description">Новая загрузка сохранится рядом со старой</string>
+    <string name="mobile_download_replace">Заменить</string>
+    <string name="mobile_download_replace_description">Старая загрузка удалится, когда новая завершится</string>
     <string name="mobile_download_cancel">Отменить загрузку</string>
     <string name="mobile_download_delete">Удалить загрузку</string>
     <string name="mobile_download_delete_all">Удалить все загрузки</string>
@@ -737,6 +747,8 @@
     <string name="mobile_live_chat_all_summary">Показывает все сообщения, включая вероятный спам</string>
     <string name="mobile_live_chat_gift">Отправил(а) подарок</string>
     <string name="mobile_live_chat_name_copied">%1$s скопировано</string>
+    <string name="mobile_live_chat_copy_name">Копировать имя</string>
+    <string name="mobile_live_chat_action_failed">Не удалось выполнить действие. Повторите попытку.</string>
     <string name="mobile_live_chat_latest">К новым сообщениям</string>
     <string name="mobile_live_chat_pin_hide">Скрыть закреплённое сообщение</string>
     <string name="mobile_channel_search">Поиск по каналу</string>
@@ -753,6 +765,8 @@
     <string name="mobile_accounts_close_in">Закрыть (%1$d)</string>
     <string name="mobile_settings_gesture_hold_speed">Удержание для скорости 2x</string>
     <string name="mobile_settings_gesture_hold_speed_summary">Нажмите и удерживайте видео, чтобы ускорить его</string>
+    <string name="mobile_settings_gesture_hold_mode">Режим скорости при удержании</string>
+    <string name="mobile_settings_gesture_hold_mode_summary">Проведите влево или вправо при удержании, чтобы изменить скорость. Выкл.: только 2x</string>
     <string name="mobile_settings_auto_fullscreen">Открывать видео на весь экран</string>
     <string name="mobile_settings_auto_fullscreen_summary">Широкое видео переходит в горизонтальный режим сразу после запуска</string>
     <string name="mobile_settings_pull_down_action">Жест «потянуть вниз»</string>

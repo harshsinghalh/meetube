@@ -98,6 +98,10 @@ public final class DownloadJob {
         mItem.state = DownloadItem.STATE_DOWNLOADING;
         mItem.error = null;
         mRegistry.notifyChanged();
+        if (mItem.wanted != 0 && !pickFormats()) {
+            mRegistry.notifyChanged();
+            return;
+        }
 
         File videoPart = mItem.isAudioOnly() ? null : new File(DownloadRegistry.partsDir(mContext), mItem.id + ".video");
         File audioPart = mItem.audioItag != null ? new File(DownloadRegistry.partsDir(mContext), mItem.id + ".audio") : null;
@@ -130,6 +134,7 @@ public final class DownloadJob {
         } catch (StreamFetcher.CancelledException e) {
             if (mItem.cancelRequested) {
                 deleteParts(videoPart, audioPart);
+                DownloadSubtitles.delete(mContext, mItem.id);
                 mRegistry.remove(mItem);
                 return;
             }
@@ -148,6 +153,38 @@ public final class DownloadJob {
 
         await(thumbnail); // thumbPath lands before the final save
         mRegistry.notifyChanged();
+    }
+
+    /** Issue #780: a playlist's track knows only its quality until now. False: it goes no further, its state says why. */
+    private boolean pickFormats() {
+        try {
+            MediaItemFormatInfo info = YouTubeMediaItemService.instance().getFormatInfo(mItem.videoId);
+            DownloadOption option = info == null || info.isUnplayable() ? null
+                    : PlaylistDownloads.option(mContext, info, mItem.wanted, mItem.song);
+            if (option == null) {
+                throw new IOException("video unavailable");
+            }
+            // A failed one asked for again may have parts of other formats.
+            File parts = DownloadRegistry.partsDir(mContext);
+            deleteParts(new File(parts, mItem.id + ".video"), new File(parts, mItem.id + ".audio"));
+            mItem.bytesDone = 0;
+            mItem.take(option);
+            if (mItem.title.equals(mItem.videoId) && info.getTitle() != null) mItem.title = info.getTitle();
+            if (mItem.author == null) mItem.author = info.getAuthor();
+            DownloadDescription.save(mContext, mItem.videoId, info.getDescription());
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "no formats for " + mItem.videoId + ": " + e);
+            fail(reason(e));
+        }
+        if (mItem.cancelRequested) {
+            mRegistry.remove(mItem);
+            return false;
+        }
+        if (mItem.pauseRequested) {
+            mItem.state = DownloadItem.STATE_PAUSED;
+            mItem.error = null;
+        }
+        return mItem.state == DownloadItem.STATE_DOWNLOADING;
     }
 
     private static void await(Future<?> task) {
@@ -729,17 +766,14 @@ public final class DownloadJob {
         return fileName != null && fileName.endsWith(".m4a") ? "audio/mp4" : "video/mp4";
     }
 
-    /** One copy per video, kind and part: a re-download replaces the earlier file. */
+    /** The earlier copies this one takes the place of ({@link DownloadItem#retires}), once its own file is there. */
     private void retirePreviousCopies() {
+        if (mItem.cancelRequested || !mStorage.exists(mItem.outputUri)) { // cancelled too late: both stay
+            return;
+        }
         for (DownloadItem other : mRegistry.items()) {
-            if (other != mItem && other.isDone() && other.videoId.equals(mItem.videoId) && other.kind == mItem.kind
-                    && other.clipStartMs == mItem.clipStartMs && other.clipEndMs == mItem.clipEndMs) {
-                mStorage.delete(other.outputUri);
-                if (other.thumbPath != null) {
-                    //noinspection ResultOfMethodCallIgnored
-                    new File(other.thumbPath).delete();
-                }
-                mRegistry.remove(other);
+            if (mItem.retires(other)) {
+                DownloadMenu.delete(mContext, other);
             }
         }
     }

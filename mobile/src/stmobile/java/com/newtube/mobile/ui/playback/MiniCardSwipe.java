@@ -1,6 +1,7 @@
 package com.newtube.mobile.ui.playback;
 
 import android.annotation.SuppressLint;
+import android.os.Build;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
@@ -10,10 +11,12 @@ import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.ViewTreeObserver;
+import android.widget.ProgressBar;
 
 import androidx.annotation.Nullable;
 import androidx.dynamicanimation.animation.DynamicAnimation;
 import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.media3.common.Player;
 
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.newtube.mobile.ui.common.Haptics;
@@ -55,12 +58,16 @@ public final class MiniCardSwipe implements View.OnTouchListener {
     private static final float THROW_S = 0.18f;
     /** The corners keep clear of the top bar's pills. */
     private static final float TOP_CLEARANCE_DP = 80f;
+    /** The gap the card keeps over the keyboard. */
+    private static final float KEYBOARD_GAP_DP = 8f;
     /** SystemUI's snap-back spring for a notification that did not go. */
     private static final float SNAP_STIFFNESS = 550f;
     private static final float SNAP_DAMPING = 0.75f;
     /** MEETUBE(issue #125): riding the nav bar, a bouncier spring - a small overshoot, then rest. */
     private static final float FOLLOW_STIFFNESS = 500f;
     private static final float FOLLOW_DAMPING = 0.55f;
+    /** A touch this close to the card's bottom edge is on its progress bar (a small card: its lowest quarter). */
+    private static final float SCRUB_ZONE_DP = 28f;
     private static final long FLY_MIN_MS = 110;
     private static final long FLY_MAX_MS = 240;
 
@@ -87,11 +94,20 @@ public final class MiniCardSwipe implements View.OnTouchListener {
     private boolean mResizing;
     private ViewTreeObserver.OnPreDrawListener mResizeCommit;
     private final View[] mButtons;
+    /** The card's progress bar: a finger on it seeks instead of opening or moving the card. */
+    @Nullable
+    private final ProgressBar mBar;
+    private final int mBarHeight;
+    private boolean mScrubbing;
+    /** What plays; the tests have their own. */
+    androidx.core.util.Supplier<Player> mPlayer = MiniPlayerBridge::getPlayer;
     /** Resting at the top: it follows Home's top bar in and out (followTop). */
     private boolean mAtTop;
     private float mTopY = Float.NaN;
     /** Where it was let go (above home): Home's top bar coming back pushes it below the chips. */
     private float mRestY = Float.NaN;
+    /** How much of the screen the keyboard covered when the card last moved for it. */
+    private int mKeyboard;
     @Nullable
     private VelocityTracker mVelocity;
 
@@ -111,6 +127,10 @@ public final class MiniCardSwipe implements View.OnTouchListener {
      * which a card.animate().cancel() does not reach, and ignore the rest of a touch still on it.
      */
     public void stop() {
+        if (mScrubbing) {
+            endScrub();
+            mIgnoring = true;
+        }
         if (mResizing || mResizeCommit != null) {
             mResizing = false;
             mIgnoring = true;
@@ -133,7 +153,7 @@ public final class MiniCardSwipe implements View.OnTouchListener {
 
     /** Home's translationY in its laid-out corner, where every host puts the card; it may rest at the other side now. */
     public float homeY() {
-        return isPill() ? mHomeY : mCallback.homeYAt(0f); // the pill has one place, and asking moves it there
+        return isPill() ? mHomeY : homeYAt(0f); // the pill has one place, and asking moves it there
     }
 
     /** Where the card rests now (see {@link #restorePlace}): x, y, at-top, rest y. */
@@ -157,18 +177,62 @@ public final class MiniCardSwipe implements View.OnTouchListener {
      */
     public void followHome() {
         // where it is springing to, not where it passes by
-        float homeY = mCallback.homeYAt(mSnapX.isRunning() ? mSnapX.getSpring().getFinalPosition() : mCard.getTranslationX());
+        float barY = mCallback.homeYAt(mSnapX.isRunning() ? mSnapX.getSpring().getFinalPosition() : mCard.getTranslationX());
+        float homeY = aboveKeyboard(barY);
+        // at home now: the keyboard may have lifted that into the top half
+        boolean home = Math.abs((mSnapY.isRunning() ? mSnapY.getSpring().getFinalPosition() : mCard.getTranslationY()) - mHomeY) < 1f;
         mHomeY = homeY;
         View parent = (View) mCard.getParent();
         if (mDragging || mResizing || mResizeCommit != null
-                || (!Float.isNaN(mRestY) && (mAtTop || mRestY <= homeY))
+                || (!Float.isNaN(mRestY) && (mAtTop || mRestY <= barY))
                 || parent == null || mCard.getVisibility() != View.VISIBLE || !mCallback.canSwipe()
-                || mCard.getTop() + mCard.getHeight() / 2f + mCard.getTranslationY() <= parent.getHeight() / 2f) {
+                || (!home && mCard.getTop() + mCard.getHeight() / 2f + mCard.getTranslationY() <= parent.getHeight() / 2f)) {
             return;
         }
         mRestY = Float.NaN;
         mSnapY.getSpring().setStiffness(FOLLOW_STIFFNESS).setDampingRatio(FOLLOW_DAMPING);
         mSnapY.animateToFinalPosition(homeY);
+    }
+
+    private float homeYAt(float x) {
+        return aboveKeyboard(mCallback.homeYAt(x));
+    }
+
+    /** MEETUBE(issue #797): translationY {@code y}, or as much higher as clears the keyboard. */
+    private float aboveKeyboard(float y) {
+        int keyboard = keyboardOver();
+        if (keyboard == 0) {
+            return y;
+        }
+        View parent = (View) mCard.getParent();
+        float clear = parent.getHeight() - keyboard - KEYBOARD_GAP_DP * mDensity - mCard.getBottom();
+        return Math.min(y, Math.max(clear, topClearance(parent) - mCard.getTop()));
+    }
+
+    /** How much of the card's parent the keyboard covers. Android 10 and older shrink the window for it instead. */
+    private int keyboardOver() {
+        View parent = (View) mCard.getParent();
+        android.view.WindowInsets insets = parent != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                ? parent.getRootWindowInsets() : null;
+        int keyboard = insets != null ? insets.getInsets(android.view.WindowInsets.Type.ime()).bottom : 0;
+        if (keyboard == 0) {
+            return 0;
+        }
+        android.graphics.Rect box = new android.graphics.Rect(0, 0, parent.getWidth(), parent.getHeight());
+        ((ViewGroup) parent.getRootView()).offsetDescendantRectToMyCoords(parent, box);
+        return Math.max(0, keyboard - (parent.getRootView().getHeight() - box.bottom));
+    }
+
+    /** The keyboard came or went: a card in its way springs up over it, and back down after. */
+    private void followKeyboard() {
+        if (mCard.getVisibility() != View.VISIBLE || !mCallback.canSwipe()) {
+            return;
+        }
+        int keyboard = keyboardOver();
+        if (keyboard != mKeyboard) {
+            mKeyboard = keyboard;
+            followHome(); // one resting above home: followTop
+        }
     }
 
     private MiniCardSwipe(View card, Callback callback) {
@@ -180,6 +244,8 @@ public final class MiniCardSwipe implements View.OnTouchListener {
         mSnapY = spring(DynamicAnimation.TRANSLATION_Y);
         mButtons = new View[] {card.findViewById(R.id.mobile_mini_play_pause),
                 card.findViewById(R.id.mobile_mini_close), card.findViewById(R.id.mobile_mini_audio)};
+        mBar = card.findViewById(R.id.mobile_mini_progress);
+        mBarHeight = mBar != null ? mBar.getLayoutParams().height : 0;
         mPinch = new ScaleGestureDetector(card.getContext(), new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override
             public boolean onScaleBegin(ScaleGestureDetector detector) {
@@ -229,6 +295,7 @@ public final class MiniCardSwipe implements View.OnTouchListener {
         mPinch.setQuickScaleEnabled(false);
         mPinch.setStylusScaleEnabled(false);
         card.getViewTreeObserver().addOnPreDrawListener(() -> {
+            followKeyboard();
             followTop();
             return true;
         });
@@ -291,7 +358,7 @@ public final class MiniCardSwipe implements View.OnTouchListener {
                 mCard.setTranslationX(left - mCard.getLeft());
                 mCard.setTranslationY(top - mCard.getTop());
                 boolean home = !mAtTop && Math.abs(mCard.getTranslationY() - mHomeY) < 1f;
-                mHomeY = mCallback.homeYAt(mCard.getTranslationX()); // its new width may reach a bubble, or clear one
+                mHomeY = homeYAt(mCard.getTranslationX()); // its new width may reach a bubble, or clear one
                 home |= !mAtTop && mCard.getTranslationY() > mHomeY;
                 mRestY = home ? Float.NaN : mCard.getTranslationY();
                 mTopY = mCard.getTranslationY();
@@ -314,9 +381,69 @@ public final class MiniCardSwipe implements View.OnTouchListener {
         return spring;
     }
 
+    /** A finger is on the progress bar: the host's clock leaves the bar alone. */
+    public boolean isScrubbing() {
+        return mScrubbing;
+    }
+
+    private boolean startScrub(MotionEvent event) {
+        Player player = mPlayer.get();
+        if (mBar == null || player == null || isPill() || !mCallback.canSwipe() // the pill has a ring, not a bar
+                || player.getDuration() <= 0 || !player.isCurrentMediaItemSeekable()) {
+            return false;
+        }
+        int[] at = new int[2];
+        mCard.getLocationOnScreen(at);
+        if (event.getRawY() < at[1] + mCard.getHeight() - Math.min(SCRUB_ZONE_DP * mDensity, mCard.getHeight() / 4f)) {
+            return false;
+        }
+        mScrubbing = true;
+        mCard.getParent().requestDisallowInterceptTouchEvent(true);
+        setBarHeight(Math.round(5 * mDensity));
+        scrub(event);
+        return true;
+    }
+
+    /** The bar follows the finger; lifting it seeks there. */
+    private void scrub(MotionEvent event) {
+        int[] at = new int[2];
+        mCard.getLocationOnScreen(at);
+        float f = Math.max(0f, Math.min(1f, (event.getRawX() - at[0]) / Math.max(1, mCard.getWidth())));
+        int action = event.getActionMasked();
+        if (action != MotionEvent.ACTION_CANCEL) {
+            mBar.setProgress(Math.round(f * mBar.getMax()));
+        }
+        if (action == MotionEvent.ACTION_UP) {
+            Player player = mPlayer.get();
+            if (player != null && player.getDuration() > 0) {
+                player.seekTo(Math.round((double) f * player.getDuration()));
+            }
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            endScrub();
+        }
+    }
+
+    private void endScrub() {
+        mScrubbing = false; // the host's next tick puts the bar where the video is
+        setBarHeight(mBarHeight);
+    }
+
+    private void setBarHeight(int height) {
+        mBar.getLayoutParams().height = height;
+        mBar.requestLayout();
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouch(View view, MotionEvent event) {
+        if (mScrubbing) {
+            if (event.getActionMasked() != MotionEvent.ACTION_POINTER_DOWN) {
+                scrub(event);
+                return true;
+            }
+            endScrub(); // a second finger: a pinch, as below
+        }
         boolean pinchable = MiniSize.type(mCard.getContext()) == MiniSize.DEFAULT;
         if (pinchable) {
             // MEETUBE(issue #233): spans in screen pixels; scaling under the fingers must not feed
@@ -339,6 +466,9 @@ public final class MiniCardSwipe implements View.OnTouchListener {
                 recycleVelocity();
                 mVelocity = VelocityTracker.obtain();
                 trackVelocity(event);
+                if (startScrub(event)) {
+                    return true;
+                }
                 return false; // the view still sees the press (ripple, click)
             case MotionEvent.ACTION_MOVE: {
                 if (mIgnoring) {
@@ -482,7 +612,7 @@ public final class MiniCardSwipe implements View.OnTouchListener {
         // on: dragged off the bubble it hung over nothing, dragged onto it it covered it.
         float lastHomeY = mHomeY;
         if (!isPill()) {
-            mHomeY = mCallback.homeYAt(x);
+            mHomeY = homeYAt(x);
         }
         // MEETUBE(issue #188): it rests where it is let go (thrown a little further), anywhere from
         // the top spot down to home; near either end it snaps there.
@@ -524,7 +654,7 @@ public final class MiniCardSwipe implements View.OnTouchListener {
             return;
         }
         float top = topClearance(parent) - mCard.getTop();
-        float y = mAtTop ? top : Math.max(mRestY, top);
+        float y = mAtTop ? top : aboveKeyboard(Math.max(mRestY, top));
         if (Math.abs(y - mTopY) < 1f) {
             return;
         }

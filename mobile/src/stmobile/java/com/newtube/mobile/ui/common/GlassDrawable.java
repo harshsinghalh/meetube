@@ -63,6 +63,9 @@ public final class GlassDrawable extends Drawable {
     private int mRecordedY = Integer.MIN_VALUE;
     @Nullable
     private final RenderNode mNode;
+    /** The blurred page inside {@link #mNode}, {@link #mScale} times smaller (GlassView.downscale); the clip stays sharp. */
+    private RenderNode mSoft;
+    private int mScale = 1;
     private boolean mPaused;
     private boolean mSampled = true;
     /** 0: {@link #TINT}. */
@@ -239,13 +242,19 @@ public final class GlassDrawable extends Drawable {
             saturate.setSaturation(SATURATION);
             // a message pill: frosted as heavily as the app's (SheetGlass), the video only colour under it
             float blur = (tint != 0 ? PILL_BLUR_DP : page ? PAGE_BLUR_DP : BLUR_DP) * mDensity;
-            mNode.setRenderEffect(RenderEffect.createBlurEffect(blur, blur,
+            mScale = GlassView.downscale(blur);
+            blur /= mScale;
+            mSoft = new RenderNode("MeeTube glass button soft");
+            mSoft.setRenderEffect(RenderEffect.createBlurEffect(blur, blur,
                     RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(saturate)), Shader.TileMode.CLAMP));
             mNode.setClipToOutline(true);
             // re-sample when the button moves over the video (a rotation re-centres the transport)
             // ...and when the source starts or stops sampling (HDR output)
             host.getViewTreeObserver().addOnPreDrawListener(() -> {
-                if (host.isShown() && (mSampled != mSource.sampling || moved())) {
+                // The tint alone is the same wherever it sits, and a host faded to nothing (the player's
+                // buttons as the video shrinks into the mini card) would re-blur each frame unseen.
+                boolean sampling = mSource.sampling && !Glass.flat();
+                if ((mSampled != sampling || (sampling && !mPaused && moved())) && host.isShown() && !faded(host)) {
                     invalidateSelf();
                 }
                 return true;
@@ -291,7 +300,9 @@ public final class GlassDrawable extends Drawable {
             Outline outline = new Outline();
             outline.setRoundRect(0, 0, w, h, r);
             mNode.setOutline(outline);
-            Canvas recording = mNode.beginRecording();
+            mSoft.setPosition(0, 0, (w + mScale - 1) / mScale, (h + mScale - 1) / mScale);
+            Canvas recording = mSoft.beginRecording();
+            recording.scale(1f / mScale, 1f / mScale);
             recording.translate(-mRecordedX, -mRecordedY);
             // MEETUBE(issue #250): the source's own ground first, as GlassView does: text on a bare
             // background blurs to near-transparent and the sharp page showed through the pill.
@@ -300,6 +311,10 @@ public final class GlassDrawable extends Drawable {
                 ground.draw(recording);
             }
             recording.drawRenderNode(mSource.node);
+            mSoft.endRecording();
+            recording = mNode.beginRecording();
+            recording.scale(mScale, mScale);
+            recording.drawRenderNode(mSoft);
             mNode.endRecording();
             int save = canvas.save();
             canvas.translate(mShape.left, mShape.top);
@@ -313,6 +328,16 @@ public final class GlassDrawable extends Drawable {
             canvas.drawRoundRect(mShape, r, r, mNoise);
             canvas.drawRoundRect(mShape, r, r, mRim);
         }
+    }
+
+    /** Is {@code view}, or anything it sits in, faded out completely? */
+    private static boolean faded(View view) {
+        for (Object v = view; v instanceof View; v = ((View) v).getParent()) {
+            if (((View) v).getAlpha() <= 0f) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Refreshes where the glass sits on the source; true when that differs from the last recording. */

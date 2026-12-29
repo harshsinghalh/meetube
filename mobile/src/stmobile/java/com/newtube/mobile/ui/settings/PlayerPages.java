@@ -245,8 +245,13 @@ public final class PlayerPages {
                 tweaks::isRememberPositionOfLiveVideosEnabled, tweaks::setRememberPositionOfLiveVideosEnabled));
 
         // NEWTUBE(gestures): the optional player swipes (#12), on by default (PlayerGesturePrefs);
-        // the fullscreen and minimize swipes are always on.
+        // the minimize swipe is always on.
         rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_gestures)));
+        // MEETUBE(issue #710): it was always on, with no row here to show it.
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_gesture_fullscreen),
+                context.getString(R.string.mobile_settings_gesture_fullscreen_summary),
+                () -> PlayerGesturePrefs.isFullscreenSwipeOn(context),
+                on -> PlayerGesturePrefs.setFullscreenSwipeOn(context, on)));
         // MEETUBE(issue #333): brightness and volume each on their own.
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_gesture_brightness),
                 context.getString(R.string.mobile_settings_gesture_brightness_summary),
@@ -276,6 +281,11 @@ public final class PlayerPages {
                 context.getString(R.string.mobile_settings_gesture_hold_speed_summary),
                 () -> PlayerGesturePrefs.isHoldSpeedOn(context),
                 on -> PlayerGesturePrefs.setHoldSpeedOn(context, on)));
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_gesture_hold_mode),
+                context.getString(R.string.mobile_settings_gesture_hold_mode_summary),
+                () -> PlayerGesturePrefs.isHoldSpeedModeOn(context),
+                on -> PlayerGesturePrefs.setHoldSpeedModeOn(context, on))
+                .enabledWhen(() -> PlayerGesturePrefs.isHoldSpeedOn(context)));
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_auto_fullscreen),
                 context.getString(R.string.mobile_settings_auto_fullscreen_summary),
                 () -> PlayerGesturePrefs.isAutoFullscreenOn(context),
@@ -342,9 +352,11 @@ public final class PlayerPages {
                 context.getString(R.string.mobile_settings_shorts_sharp_ends_summary),
                 () -> com.newtube.mobile.ui.playback.AmbientGlow.isShortsSharpEnds(context),
                 on -> com.newtube.mobile.ui.playback.AmbientGlow.setShortsSharpEnds(context, on)));
-        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_hide_related),
-                context.getString(R.string.mobile_settings_hide_related_summary),
-                tweaks::isSuggestionsDisabled, tweaks::setSuggestionsDisabled));
+        if (!com.newtube.mobile.Profiles.hidesSuggestions()) { // MEETUBE(profiles): hidden whatever this says
+            rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_hide_related),
+                    context.getString(R.string.mobile_settings_hide_related_summary),
+                    tweaks::isSuggestionsDisabled, tweaks::setSuggestionsDisabled));
+        }
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_dislikes),
                 context.getString(R.string.mobile_settings_dislikes_summary),
                 tweaks::isReturnYouTubeDislikeEnabled, tweaks::setReturnYouTubeDislikeEnabled));
@@ -713,6 +725,8 @@ public final class PlayerPages {
                 .option("SurfaceView", context.getString(R.string.mobile_settings_renderer_surface_desc), com.newtube.mobile.player.VideoRenderer.SURFACE)
                 .bind(() -> com.newtube.mobile.player.VideoRenderer.get(context),
                         value -> com.newtube.mobile.player.VideoRenderer.set(context, value)));
+        rows.add(SettingsRow.action(0, context.getString(R.string.video_colors_title),
+                () -> VideoColorsSheet.summary(context), VideoColorsSheet::show));
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_format_info),
                 context.getString(R.string.mobile_settings_format_info_summary),
                 () -> showFormatInfo(context), show -> setShowFormatInfo(context, show)));
@@ -962,13 +976,33 @@ public final class PlayerPages {
                         code -> com.newtube.mobile.player.Media3TrackAdapter.setCaptionLanguage(context, code));
     }
 
+    /** MEETUBE(issue #801): the CC button goes caption language, this one, off. */
+    private static SettingsRow cycleLanguage(Context context) {
+        return languageChoice(context, R.string.mobile_settings_caption_cycle, R.string.mobile_settings_caption_second_off)
+                .bind(() -> com.newtube.mobile.player.Media3TrackAdapter.cycleCaptionLanguage(context),
+                        code -> com.newtube.mobile.player.Media3TrackAdapter.setCycleCaptionLanguage(context, code))
+                .enabledWhen(() -> !com.newtube.mobile.player.Media3TrackAdapter.captionLanguage(context).isEmpty());
+    }
+
+    /** MEETUBE(issue #806): how many lines collect on screen before they start again. */
+    private static SettingsRow captionLines(Context context) {
+        SettingsRow.Choice<Integer> choice = SettingsRow.<Integer>choice(context.getString(R.string.mobile_settings_caption_lines))
+                .option(context.getString(R.string.mobile_settings_codec_auto),
+                        context.getString(R.string.mobile_settings_caption_lines_auto), 0);
+        for (int lines = 1; lines <= 4; lines++) {
+            choice.option(String.valueOf(lines), lines);
+        }
+        return choice.bind(() -> com.newtube.mobile.player.Media3SubtitleManager.maxLines(context),
+                lines -> com.newtube.mobile.player.Media3SubtitleManager.setMaxLines(context, lines));
+    }
+
     /** A caption language picker: "" first (titled {@code none}), then the languages A to Z. */
     private static SettingsRow.Choice<String> languageChoice(Context context, int title, int none) {
         SettingsRow.Choice<String> choice = SettingsRow.<String>choice(context.getString(title))
                 .option(context.getString(none), "");
         java.util.List<String[]> languages = new java.util.ArrayList<>();
         for (String code : new String[] {"en", "hi", "te", "ta", "kn", "ml", "mr", "bn", "gu", "pa", "ur", "ar",
-                "es", "fr", "de", "it", "pt", "ru", "uk", "pl", "nl", "ro", "tr", "fa", "iw", "ja", "ko",
+                "es", "fr", "de", "it", "pt", "ru", "uk", "bg", "el", "pl", "nl", "ro", "tr", "fa", "iw", "ja", "ko",
                 "zh-Hans", "zh-Hant", "vi", "id", "th"}) {
             java.util.Locale locale = java.util.Locale.forLanguageTag(code);
             String name = locale.getDisplayName();
@@ -993,7 +1027,14 @@ public final class PlayerPages {
                 context.getString(R.string.mobile_settings_caption_size)));
         rows.add(SettingsRow.fromRadio(AppDialogUtil.createSubtitlePositionCategory(context),
                 context.getString(R.string.mobile_settings_caption_position)));
+        rows.add(captionLines(context));
         rows.add(captionLanguage(context));
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_caption_always),
+                context.getString(R.string.mobile_settings_caption_always_summary),
+                () -> com.newtube.mobile.player.Media3TrackAdapter.isCaptionAlways(context),
+                on -> com.newtube.mobile.player.Media3TrackAdapter.setCaptionAlways(context, on))
+                .enabledWhen(() -> !com.newtube.mobile.player.Media3TrackAdapter.captionLanguage(context).isEmpty()));
+        rows.add(cycleLanguage(context));
         rows.add(dualCaptions(context));
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_caption_shorts),
                 context.getString(R.string.mobile_settings_caption_shorts_summary),
@@ -1340,14 +1381,18 @@ public final class PlayerPages {
 
         // MEETUBE(parts off): MeeTune and Shorts can each go away entirely.
         rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_parts)));
-        rows.add(SettingsRow.toggle(context.getString(R.string.meetune_name),
-                context.getString(R.string.mobile_settings_meetune_on_summary),
-                () -> !com.newtube.mobile.ui.meetune.MeeTune.off(context),
-                on -> com.newtube.mobile.ui.meetune.MeeTune.setOff(context, !on)));
-        rows.add(SettingsRow.toggle(context.getString(R.string.header_shorts),
-                context.getString(R.string.mobile_settings_shorts_on_summary),
-                () -> !com.newtube.mobile.ui.common.ShortsFilter.off(context),
-                on -> com.newtube.mobile.ui.common.ShortsFilter.setOff(context, !on)));
+        if (!com.newtube.mobile.Profiles.hidesMeeTune()) { // MEETUBE(profiles): off whatever this says
+            rows.add(SettingsRow.toggle(context.getString(R.string.meetune_name),
+                    context.getString(R.string.mobile_settings_meetune_on_summary),
+                    () -> !com.newtube.mobile.ui.meetune.MeeTune.off(context),
+                    on -> com.newtube.mobile.ui.meetune.MeeTune.setOff(context, !on)));
+        }
+        if (!com.newtube.mobile.Profiles.hidesShorts()) {
+            rows.add(SettingsRow.toggle(context.getString(R.string.header_shorts),
+                    context.getString(R.string.mobile_settings_shorts_on_summary),
+                    () -> !com.newtube.mobile.ui.common.ShortsFilter.off(context),
+                    on -> com.newtube.mobile.ui.common.ShortsFilter.setOff(context, !on)));
+        }
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_music_videos), // issue #482
                 context.getString(R.string.mobile_settings_music_videos_on_summary),
                 () -> !com.newtube.mobile.PhoneOnlyPrefs.hidesMusic(context),

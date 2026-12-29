@@ -35,6 +35,7 @@
     <string name="mobile_player_zoom_original">Original</string>
     <string name="mobile_player_more">Mais opções</string>
     <string name="mobile_menu_more">Mais</string>
+    <string name="mobile_menu_customize">Personalizar menu</string>
     <string name="mobile_menu_watch_regular">Assistir no player normal</string>
     <string name="mobile_shorts_autoscroll">Rolagem automática</string>
     <string name="mobile_player_skip_segment">Pular</string>
@@ -201,6 +202,8 @@
     <string name="mobile_live_chat_all_summary">Mostrar todas as mensagens, incluindo spam em potencial</string>
     <string name="mobile_live_chat_gift">Enviou um presente</string>
     <string name="mobile_live_chat_name_copied">%1$s copiado</string>
+    <string name="mobile_live_chat_copy_name">Copiar nome</string>
+    <string name="mobile_live_chat_action_failed">Não foi possível concluir a ação. Tente novamente.</string>
     <string name="mobile_live_chat_latest">Ir para a mensagem mais recente</string>
     <string name="mobile_live_chat_pin_hide">Ocultar a mensagem fixada</string>
     <string name="mobile_sheet_close">Fechar</string>
@@ -346,6 +349,8 @@
     <string name="pin_unpin_from_sidebar">Fixar em Você</string>
     <string name="mobile_settings_experimental">Experimental</string>
     <string name="mobile_settings_gestures">Gestos</string>
+    <string name="mobile_settings_gesture_fullscreen">Deslize para a tela cheia</string>
+    <string name="mobile_settings_gesture_fullscreen_summary">Para cima no vídeo para entrar, para baixo no meio para sair</string>
     <string name="mobile_settings_gesture_brightness">Deslize para o brilho</string>
     <string name="mobile_settings_gesture_brightness_summary">Para cima e para baixo, à esquerda do vídeo em tela cheia</string>
     <string name="mobile_settings_gesture_remember_brightness">Lembrar o brilho</string>
@@ -448,6 +453,8 @@
     <string name="mobile_dislike_removed">“Não gostei” removido</string>
     <string name="mobile_rate_not_ready">Este vídeo ainda está carregando. Tente de novo em instantes.</string>
     <string name="mobile_rating_not_saved">Não foi possível salvar sua avaliação. Verifique sua conexão e tente de novo.</string>
+    <string name="mobile_download_waiting_title">Downloads pausados por enquanto</string>
+    <string name="mobile_download_waiting_text">Faltam baixar: %1$d. O restante continua sozinho.</string>
     <string name="mobile_download_started">Download iniciado</string>
     <string name="mobile_download_started_size">Download iniciado • %1$s</string>
     <string name="mobile_download_done">Baixado</string>
@@ -470,6 +477,11 @@
     <string name="mobile_download_open_folder">Abrir na pasta</string>
     <string name="mobile_download_saved_in">Salvo em %1$s</string>
     <string name="mobile_download_retry">Tentar o download de novo</string>
+    <string name="mobile_download_again">Baixar de novo</string>
+    <string name="mobile_download_keep_both">Manter os dois</string>
+    <string name="mobile_download_keep_both_description">O novo download é salvo ao lado do antigo</string>
+    <string name="mobile_download_replace">Substituir</string>
+    <string name="mobile_download_replace_description">O download antigo é excluído quando o novo terminar</string>
     <string name="mobile_download_folder">Pasta de downloads</string>
     <string name="mobile_download_folder_video">Pasta de vídeos</string>
     <string name="mobile_download_folder_audio">Pasta de músicas</string>

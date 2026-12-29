@@ -544,10 +544,15 @@
     <string name="mobile_settings_caption_style">样式</string>
     <string name="mobile_settings_caption_size">大小</string>
     <string name="mobile_settings_caption_position">与底部的距离</string>
+    <string name="mobile_settings_caption_lines">字幕行数</string>
+    <string name="mobile_settings_caption_lines_auto">与视频中一致。选择数字后，字幕会累积到该行数，然后重新开始</string>
     <string name="mobile_settings_caption_second">第二字幕语言</string>
     <string name="mobile_settings_caption_second_off">关</string>
     <string name="mobile_settings_caption_language">字幕语言</string>
     <string name="mobile_settings_caption_language_last">上次选择的</string>
+    <string name="mobile_settings_caption_always">始终以我的语言显示字幕</string>
+    <string name="mobile_settings_caption_always_summary">请先选择字幕语言。字幕会自动开启；如果视频没有该语言，则由 Google 翻译视频自带的字幕。没有字幕的视频仍不显示字幕</string>
+    <string name="mobile_settings_caption_cycle">CC 按钮的第二语言</string>
     <string name="mobile_settings_caption_shorts">Shorts 字幕</string>
     <string name="mobile_settings_caption_shorts_summary">关闭时，Shorts 播放时不显示字幕</string>
     <string name="mobile_settings_caption_per_channel">按频道记住字幕</string>
@@ -915,13 +920,16 @@
     <string name="mobile_settings_seek_preview_quality_default">默认</string>
     <string name="mobile_settings_seek_preview_quality_same">与视频相同</string>
     <string name="mobile_settings_background_play">后台播放</string>
-    <string name="mobile_settings_background_play_summary">离开 MeeTube、锁屏或划掉它时，声音继续播放。关闭时视频改为暂停（MeeTune 的歌曲仍会播放）</string>
+    <string name="mobile_settings_background_play_summary">离开 MeeTube 或锁屏时，声音继续播放；划掉它时停止。关闭时视频改为暂停（MeeTune 的歌曲仍会播放）</string>
     <string name="mobile_offline_mode">离线</string>
     <string name="mobile_history_search_hint">搜索历史记录</string>
     <string name="mobile_history_search_empty">历史记录里没有与“%1$s”匹配的内容</string>
+    <string name="mobile_settings_pin_chips">固定“即将播放”筛选栏</string>
+    <string name="mobile_settings_pin_chips_summary">滚动页面时，“即将播放”的筛选栏会停留在播放器正下方</string>
     <string name="mobile_settings_player_menu">播放器菜单</string>
-    <string name="mobile_settings_player_menu_summary">齿轮菜单在视频和 Shorts 中显示哪些选项</string>
-    <string name="mobile_settings_player_menu_note">关闭齿轮菜单中不使用的选项。“更多”始终保留，各选项只在适用时显示。</string>
+    <string name="mobile_settings_player_menu_summary">设置视频和 Shorts 的各选项位于齿轮菜单、“更多”中还是隐藏</string>
+    <string name="mobile_settings_player_menu_note">选择每个选项的位置：齿轮菜单、“更多”或隐藏。各选项只在适用时显示。</string>
+    <string name="mobile_settings_player_menu_main">主菜单</string>
     <string name="mobile_feed_new_uploads">新视频：%d</string>
     <string name="mobile_settings_romanized_lyrics">歌词罗马音</string>
     <string name="mobile_settings_romanized_lyrics_summary">在泰米尔语、印地语、韩语等文字的每行歌词下方，用拉丁字母显示相同的词</string>
@@ -943,7 +951,7 @@
 
     <!-- issue #740 -->
     <string name="mobile_settings_renderer">视频渲染方式</string>
-    <string name="mobile_settings_renderer_auto_desc">为每个视频选择最合适的方式：HDR 和高帧率用 SurfaceView，其余用 TextureView</string>
+    <string name="mobile_settings_renderer_auto_desc">为每个视频选择最合适的方式：HDR、4K 和高帧率用 SurfaceView，其余用 TextureView</string>
     <string name="mobile_settings_renderer_texture_desc">始终使用 TextureView。与播放器动画和玻璃效果配合最流畅，但 HDR 视频会失去 HDR 效果</string>
     <string name="mobile_settings_renderer_surface_desc">始终使用 SurfaceView。对手机负担更小并保留 HDR；Shorts 和迷你播放器仍使用 TextureView</string>
     <string name="mobile_settings_solid">关闭透明效果</string>

@@ -42,6 +42,7 @@ public final class HableService extends Service {
         return permitted(c,false);
     }
     private static boolean permitted(Context c,boolean requireChannel){
+        if(com.newtube.mobile.Profiles.hidesBackgroundWork() || com.newtube.mobile.Profiles.needsUnlock(c))return false;
         if(Build.VERSION.SDK_INT<26 || c.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED ||
                 (Build.VERSION.SDK_INT>=33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED))
             return false;

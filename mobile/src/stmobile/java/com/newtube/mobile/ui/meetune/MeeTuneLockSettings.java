@@ -584,6 +584,7 @@ public final class MeeTuneLockSettings extends MobileActivity {
     private void more() {
         LinearLayout card = card();
         toggle(card, MeeTuneLock.AWAKE, R.string.meetune_lock_set_awake, R.string.meetune_lock_set_awake_summary);
+        toggle(card, MeeTuneLock.AUTO, R.string.meetune_lock_set_auto, R.string.meetune_lock_set_auto_summary);
         toggle(card, MeeTuneLock.OVER_PHONE, R.string.meetune_lock_set_over, R.string.meetune_lock_set_over_summary);
         toggle(card, MeeTuneLock.PIN_APP, R.string.meetune_lock_set_pin, R.string.meetune_lock_set_pin_summary);
         toggle(card, MeeTuneLock.HIDE_BAR, R.string.meetune_lock_set_hide_bar, R.string.meetune_lock_set_hide_bar_summary);
@@ -624,7 +625,7 @@ public final class MeeTuneLockSettings extends MobileActivity {
         if (uri == null) return; // cancelled: the wallpaper stays as it was
         Context app = getApplicationContext();
         new Thread(() -> {
-            File dir = new File(app.getFilesDir(), "meetune_lock");
+            File dir = new File(app.getFilesDir(), com.newtube.mobile.Profiles.file("meetune_lock"));
             File file = new File(dir, "photo_" + System.currentTimeMillis() + ".jpg");
             boolean saved = false;
             try {

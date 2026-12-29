@@ -866,6 +866,9 @@ public final class AppPages {
                         context.getString(R.string.mobile_settings_watch_style_classic_desc), true)
                 .bind(() -> WatchLook.isClassic(context), classic -> WatchLook.setClassic(context, classic))
                 .needsRestart(), 132, Tiles.WATCH_COMPACT, Tiles.WATCH_CLASSIC));
+        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_pin_chips),
+                context.getString(R.string.mobile_settings_pin_chips_summary),
+                () -> WatchLook.pinChips(context), on -> WatchLook.setPinChips(context, on)));
         rows.add(SettingsRow.page(context.getString(R.string.mobile_settings_player_buttons),
                 () -> context.getString(R.string.mobile_settings_player_buttons_summary), SettingsPages.PLAYER_BUTTONS));
         rows.add(SettingsRow.page(context.getString(R.string.mobile_settings_player_menu),
@@ -1383,9 +1386,11 @@ public final class AppPages {
         List<SettingsRow> rows = new ArrayList<>();
         MainUIData mainUIData = MainUIData.instance(context);
 
-        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_home_feed),
-                context.getString(R.string.mobile_settings_home_feed_summary),
-                () -> homeFeed(context), on -> setHomeFeed(context, on)));
+        if (!com.newtube.mobile.Profiles.hidesHomeFeed()) { // MEETUBE(profiles): off whatever this says
+            rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_home_feed),
+                    context.getString(R.string.mobile_settings_home_feed_summary),
+                    () -> homeFeed(context), on -> setHomeFeed(context, on)));
+        }
         rows.add(SettingsRow.page(context.getString(R.string.mobile_settings_hidden),
                 () -> hiddenSummary(context), SettingsPages.FEEDS_HIDDEN).summary(() -> hiddenSummary(context))); // a count: stays in sight
 
@@ -1427,7 +1432,7 @@ public final class AppPages {
     private static void setHomeFeed(Context context, boolean on) {
         android.preference.PreferenceManager.getDefaultSharedPreferences(context.getApplicationContext())
                 .edit().putBoolean("home_feed", on).apply();
-        BrowsePresenter.setHomeFeedOff(!on);
+        BrowsePresenter.setHomeFeedOff(!on || com.newtube.mobile.Profiles.hidesHomeFeed());
         if (BrowsePresenter.instance(context).isHomeSection()) {
             BrowsePresenter.instance(context).refresh(false);
         }
@@ -1516,26 +1521,34 @@ public final class AppPages {
 
     private static SettingsRow hiddenToggle(Context context, MediaServiceData data, int titleRes, int summaryRes, int flag) {
         return SettingsRow.toggle(context.getString(titleRes), summaryRes != 0 ? context.getString(summaryRes) : null,
-                () -> data.isContentHidden(flag), on -> data.setContentHidden(flag, on));
+                () -> data.isContentHidden(flag), on -> {
+                    data.setContentHidden(flag, on);
+                    data.persistNow(); // its own save waits 5 seconds: closing the app sooner lost it (issue #769)
+                });
     }
 
-    /** MEETUBE(issue #597): the player's gear menu, one switch per row, for videos and for Shorts each. */
+    /** MEETUBE(issue #597): the player's gear menu: where each row is, for videos and for Shorts each. */
     static SettingsPages.Page playerMenu(Context context) {
         List<SettingsRow> rows = new ArrayList<>();
         rows.add(SettingsRow.note(context.getString(R.string.mobile_settings_player_menu_note)));
         rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_videos)));
         playerMenuRows(context, rows, false, WatchLook.VIDEO_MENU);
+        playerMenuRows(context, rows, false, WatchLook.MORE_MENU);
         rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_group_shorts)));
         playerMenuRows(context, rows, true, WatchLook.VIDEO_MENU);
         playerMenuRows(context, rows, true, WatchLook.SHORTS_MENU);
+        playerMenuRows(context, rows, true, WatchLook.MORE_MENU);
         return new SettingsPages.Page(context.getString(R.string.mobile_settings_player_menu), rows);
     }
 
     private static void playerMenuRows(Context context, List<SettingsRow> rows, boolean shorts, int[] labels) {
         for (int label : labels) {
-            String key = WatchLook.menuKey(context, shorts, label);
-            rows.add(SettingsRow.toggle(context.getString(label), null,
-                    () -> WatchLook.isShown(context, key), on -> WatchLook.setShown(context, key, on)));
+            rows.add(SettingsRow.<Integer>choice(context.getString(label))
+                    .option(context, R.string.mobile_settings_player_menu_main, WatchLook.MENU_MAIN)
+                    .option(context, R.string.mobile_menu_more, WatchLook.MENU_MORE)
+                    .option(context, R.string.meetune_lock_set_hidden, WatchLook.MENU_HIDDEN)
+                    .bind(() -> WatchLook.menuPlace(context, shorts, label),
+                            place -> WatchLook.setMenuPlace(context, shorts, label, place)));
         }
     }
 
@@ -1639,6 +1652,7 @@ public final class AppPages {
         GeneralData generalData = GeneralData.instance(context);
         SearchData searchData = SearchData.instance(context);
         boolean signedIn = MediaServiceManager.instance().getSelectedAccount() != null;
+        boolean ownFeed = com.liskovsoft.youtubeapi.app.ProfileScope.sOwnFeed;
 
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_incognito),
                 context.getString(R.string.mobile_incognito_summary),
@@ -1666,9 +1680,9 @@ public final class AppPages {
                 hide -> com.newtube.mobile.PhoneOnlyPrefs.setHidesHistoryShorts(context, hide)));
         if (signedIn) {
             rows.add(SettingsRow.action(context.getString(R.string.mobile_settings_clear_watch_history),
-                    context.getString(R.string.mobile_settings_clear_watch_history_summary),
+                    context.getString(ownFeed ? R.string.profile_clear_history : R.string.mobile_settings_clear_watch_history_summary),
                     page -> confirm(page, R.string.mobile_settings_clear_watch_history_confirm,
-                            R.string.mobile_settings_clear_watch_history_body, R.string.mobile_settings_clear,
+                            ownFeed ? R.string.profile_clear_history : R.string.mobile_settings_clear_watch_history_body, R.string.mobile_settings_clear,
                             () -> MediaServiceManager.instance().clearHistory(context, () ->
                                     MobileSnackbar.show(context, R.string.mobile_settings_cleared)))));
         }

@@ -7,6 +7,12 @@
 
 ---
 
+### Lighting 1.0.23 · MeeTube 3.9.5 Epic preview
+
+[Download for Android 10+ ARM64](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.23-1/MeeTube-Lighting-1.0.23.apk) · [More devices and checksums](https://github.com/harshsinghalh/meetube/releases/tag/lighting-1.0.23-1) · [Integration and test results](cinema/docs/update23/README.md) · [How updates work](cinema/lighting/UPDATES.md)
+
+Open **Settings → Lighting updates** to check for a signed build or change the preview preference. This version integrates the original profiles, video colors, speed and caption options and MeeTune playback updates.
+
 ### Lighting 1.0.22 · Editor and playback settings preview
 
 [Download for Android 10+ ARM64](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.22-1/MeeTube-Lighting-1.0.22.apk) · [Other APKs and checksums](https://github.com/harshsinghalh/meetube/releases/tag/lighting-preview-1.0.22-1) · [Screens and verification](cinema/docs/studio22/README.md)

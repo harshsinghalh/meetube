@@ -40,7 +40,8 @@ public class ChatController extends BasePlayerController {
             return;
         }
 
-        mLiveChatKey = metadata != null ? metadata.getLiveChatKey() : null;
+        mLiveChatKey = metadata != null && !com.liskovsoft.smartyoutubetv2.common.misc.ProfileLimits.sNoLiveChat
+                ? metadata.getLiveChatKey() : null;
 
         if (mLiveChatKey != null) {
             getPlayer().setButtonState(R.id.action_chat, getPlayerData().isLiveChatEnabled() ? PlayerUI.BUTTON_ON : PlayerUI.BUTTON_OFF);
@@ -143,6 +144,10 @@ public class ChatController extends BasePlayerController {
     }
 
     private boolean checkItem(ChatItem chatItem) {
+        if (chatItem != null && chatItem.getType() == ChatItem.TYPE_REMOVED) {
+            return true;
+        }
+
         if (chatItem == null || chatItem.getAuthorName() == null) {
             return false;
         }

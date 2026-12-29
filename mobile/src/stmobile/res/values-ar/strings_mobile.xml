@@ -35,6 +35,7 @@
     <string name="mobile_player_zoom_original">الحجم الأصلي</string>
     <string name="mobile_player_more">المزيد من الخيارات</string>
     <string name="mobile_menu_more">المزيد</string>
+    <string name="mobile_menu_customize">تخصيص القائمة</string>
     <string name="mobile_menu_watch_regular">المشاهدة في المشغّل العادي</string>
     <string name="mobile_shorts_autoscroll">التمرير التلقائي</string>
     <string name="mobile_player_skip_segment">تخطّي</string>
@@ -316,6 +317,8 @@
     <string name="pin_unpin_from_sidebar">تثبيت في «أنت»</string>
     <string name="mobile_settings_experimental">تجريبية</string>
     <string name="mobile_settings_gestures">الإيماءات</string>
+    <string name="mobile_settings_gesture_fullscreen">السحب لملء الشاشة</string>
+    <string name="mobile_settings_gesture_fullscreen_summary">لأعلى على الفيديو للدخول، ولأسفل في المنتصف للخروج</string>
     <string name="mobile_settings_gesture_brightness">السحب لضبط السطوع</string>
     <string name="mobile_settings_gesture_brightness_summary">لأعلى أو لأسفل على يسار الفيديو في وضع ملء الشاشة</string>
     <string name="mobile_settings_gesture_remember_brightness">تذكّر السطوع</string>
@@ -418,6 +421,8 @@
     <string name="mobile_dislike_removed">تمت إزالة عدم الإعجاب</string>
     <string name="mobile_rate_not_ready">لا يزال الفيديو قيد التحميل. أعِد المحاولة بعد قليل.</string>
     <string name="mobile_rating_not_saved">تعذّر حفظ تقييمك. تحقّق من اتصالك وأعِد المحاولة.</string>
+    <string name="mobile_download_waiting_title">التنزيلات متوقفة مؤقتًا</string>
+    <string name="mobile_download_waiting_text">المتبقي للتنزيل: %1$d. سيُستكمل الباقي تلقائيًا.</string>
     <string name="mobile_download_started">بدأ التنزيل</string>
     <string name="mobile_download_started_size">بدأ التنزيل • %1$s</string>
     <string name="mobile_download_done">تم التنزيل</string>
@@ -440,6 +445,11 @@
     <string name="mobile_download_open_folder">فتح في المجلد</string>
     <string name="mobile_download_saved_in">تم الحفظ في %1$s</string>
     <string name="mobile_download_retry">إعادة محاولة التنزيل</string>
+    <string name="mobile_download_again">التنزيل مرة أخرى</string>
+    <string name="mobile_download_keep_both">الاحتفاظ بكليهما</string>
+    <string name="mobile_download_keep_both_description">يُحفظ التنزيل الجديد إلى جانب القديم</string>
+    <string name="mobile_download_replace">استبدال</string>
+    <string name="mobile_download_replace_description">يُحذف التنزيل القديم بعد اكتمال الجديد</string>
     <string name="mobile_download_folder">مجلد التنزيل</string>
     <string name="mobile_download_folder_video">مجلد الفيديو</string>
     <string name="mobile_download_folder_audio">مجلد الموسيقى</string>
@@ -651,6 +661,8 @@
     <string name="mobile_live_chat_all_summary">يعرض كل رسالة، حتى المزعجة على الأرجح</string>
     <string name="mobile_live_chat_gift">أرسل هدية</string>
     <string name="mobile_live_chat_name_copied">تم نسخ %1$s</string>
+    <string name="mobile_live_chat_copy_name">نسخ الاسم</string>
+    <string name="mobile_live_chat_action_failed">تعذّر تنفيذ ذلك. حاول مجددًا.</string>
     <string name="mobile_live_chat_latest">الانتقال إلى أحدث رسالة</string>
     <string name="mobile_live_chat_pin_hide">إخفاء الرسالة المثبّتة</string>
     <string name="mobile_channel_search">البحث في هذه القناة</string>
@@ -676,6 +688,8 @@
     <string name="mobile_playlist_unsaved">تمت الإزالة من قوائم التشغيل المحفوظة</string>
     <string name="mobile_settings_gesture_hold_speed">الضغط المطوّل لسرعة 2x</string>
     <string name="mobile_settings_gesture_hold_speed_summary">اضغط مطوّلًا على الفيديو لتشغيله بسرعة أكبر</string>
+    <string name="mobile_settings_gesture_hold_mode">وضع السرعة أثناء الضغط</string>
+    <string name="mobile_settings_gesture_hold_mode_summary">مرّر يسارًا أو يمينًا أثناء الضغط لتغيير السرعة. عند الإيقاف: 2x فقط</string>
     <string name="mobile_settings_auto_fullscreen">فتح الفيديوهات بملء الشاشة</string>
     <string name="mobile_settings_auto_fullscreen_summary">يتحوّل الفيديو العريض إلى الوضع الأفقي فور بدئه</string>
     <string name="mobile_settings_pull_down_action">إيماءة السحب للأسفل</string>

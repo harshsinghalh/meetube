@@ -8,7 +8,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
-import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -291,11 +290,10 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
             }
         });
         mSearchField.setOnEditorActionListener((v, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                search(v.getText().toString().trim());
-                return true;
-            }
-            return false;
+            // Issue #752: some keyboards send Done or a plain Enter for their Search key. Enter comes as a
+            // press and a release: the release searches.
+            if (event == null || event.getAction() == android.view.KeyEvent.ACTION_UP) searchTyped();
+            return true;
         });
 
         Menu menu = mNav.getMenu();
@@ -586,6 +584,16 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
             boolean show = (!tags.isEmpty() || mSuggestSongs.getItemCount() > 0)
                     && mSearchField.hasFocus() && mSearchGlass.getVisibility() == View.VISIBLE;
             mSuggestions.setVisibility(show ? View.VISIBLE : View.GONE);
+            if (error != null) android.util.Log.w("MeeTune", "suggestions not loaded: " + error);
+            if (mQuery != null || current() != mTabs[SEARCH]) return;
+            // Issue #752: nothing searched yet, so the start text is what shows without suggestions. With
+            // words typed it has a button to search them, and a failed request says so.
+            boolean typed = !query.isEmpty();
+            if (typed && found == null) {
+                message(getString(R.string.meetune_error), getString(R.string.meetune_retry), this::searchTyped);
+            } else {
+                message(getString(R.string.meetune_search_empty), typed ? getString(R.string.meetune_search) : null, this::searchTyped);
+            }
         });
     }
 
@@ -790,7 +798,9 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
             return;
         }
         if (search) {
-            if (page.rows == null) {
+            if (page.rows == null && mQuery != null) {
+                runSearch(mQuery); // it failed, or the page was left before it came: not back to the start text
+            } else if (page.rows == null) {
                 mAdapter.setRows(new ArrayList<>());
                 message(getString(R.string.meetune_search_empty), null, null);
             } else {
@@ -822,7 +832,19 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
             mProgress.setVisibility(View.GONE);
             mSwipe.setRefreshing(false);
             if (rows == null) {
-                message(getString(R.string.meetune_error), getString(R.string.meetune_retry), () -> show(page, true));
+                android.util.Log.w("MeeTune", (page.browseId != null ? page.browseId : "tab " + tab) + " not loaded: " + error);
+                boolean likes = CarMusic.LIKED.equals(page.browseId);
+                if (likes && page.likedPhone == null) page.likedPhone = CarMusic.phoneLiked(this, false);
+                if (page.likedPhone != null) { // the account's likes didn't come: the phone's stay a pill away
+                    page.rows = new ArrayList<>();
+                    mAdapter.setRows(display(page));
+                    page.rows = null;
+                }
+                if (likes && error instanceof MusicApi.HttpError && ((MusicApi.HttpError) error).code == 401) {
+                    message(getString(R.string.meetune_library_signed_out), getString(R.string.meetune_sign_in), this::signIn);
+                } else {
+                    message(getString(R.string.meetune_error), getString(R.string.meetune_retry), () -> show(page, true));
+                }
                 return;
             }
             page.rows = rows;
@@ -1094,6 +1116,10 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         });
     }
 
+    private void searchTyped() {
+        search(mSearchField.getText().toString().trim());
+    }
+
     private void search(String query) {
         if (query.isEmpty()) return;
         mQuery = query;
@@ -1302,6 +1328,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
             mProgress.setVisibility(View.GONE);
             com.newtube.mobile.ui.search.SiriGlow.end(this);
             if (rows == null) {
+                android.util.Log.w("MeeTune", "search not loaded: " + error);
                 message(getString(R.string.meetune_error), getString(R.string.meetune_retry), () -> runSearch(query));
                 return;
             }
@@ -1630,6 +1657,9 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         if (list) mSettings.setVisibility(View.VISIBLE); // the avatar beside Sort, as on Home
         if (page.rows.isEmpty()) {
             message(getString(R.string.meetune_empty), null, null);
+        } else if (page == mTabs[SEARCH] && page.rows.size() == 1 && mQuery != null) { // the filter chips alone
+            String query = mQuery;
+            message(getString(R.string.mobile_search_no_results, query), getString(R.string.meetune_retry), () -> runSearch(query));
         } else {
             mMessage.setVisibility(View.GONE);
         }
@@ -1752,7 +1782,8 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         if (page.sort == SORT_ADDED) {
             // ponytail: the newest first is the list backwards (YouTube Music keeps adds at the end);
             // read each item's added date if a list ever comes in another order.
-            java.util.Collections.reverse(songs);
+            // The account's Liked Music is the one that does: its last like is already on top.
+            if (!CarMusic.LIKED.equals(page.browseId)) java.util.Collections.reverse(songs);
         } else if (page.sort == SORT_AZ) {
             songs.sort(byTitle);
         } else if (page.sort == SORT_ZA) {
@@ -1979,6 +2010,38 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
             head.saved = !save;
             icon.setImageResource(head.saved ? R.drawable.ic_mobile_check : R.drawable.ic_mobile_add);
             android.widget.Toast.makeText(this, R.string.meetune_save_failed, android.widget.Toast.LENGTH_SHORT).show();
+        });
+    }
+
+    @Override
+    public void subscribe(MusicApi.Item head, TextView button) {
+        subscribe(head, button, current().browseId);
+    }
+
+    /** Issue #772: as MeeTune's own account; signed out, the artist is kept in the Library on the phone. */
+    private void subscribe(MusicApi.Item head, TextView button, String browseId) {
+        boolean on = !head.saved;
+        head.saved = on; // at once; put back if YouTube Music says no
+        MeeTuneAdapter.showSubscribed(button, head);
+        if (!MusicApi.signedIn(this)) {
+            MeeTuneLibrary.setSaved(this, browseId, head, on);
+            com.newtube.mobile.ui.common.MobileSnackbar.show(this, on ? R.string.meetune_saved_phone : R.string.meetune_unsaved_phone);
+            return;
+        }
+        button.setEnabled(false); // one change at a time: two could arrive in the other order
+        MeeTune.run(this, () -> MusicApi.subscribe(this, head.subscribeId, browseId, on), (done, error) -> {
+            if (button.getTag() == head) button.setEnabled(true);
+            if (done == null) {
+                android.util.Log.w("MeeTune", "subscribe " + on + " failed: " + error);
+                head.saved = !on;
+                MeeTuneAdapter.showSubscribed(button, head);
+                com.newtube.mobile.ui.common.MobileSnackbar.show(this, on ? R.string.subscribe_failed : R.string.unsubscribe_failed);
+                return;
+            }
+            mLibraryChanged.run(); // its Artists
+            com.newtube.mobile.ui.playback.WatchActionFeedback.confirmSubscription(this, on, head.title, () -> {
+                if (head.saved == on) subscribe(head, button, browseId);
+            });
         });
     }
 
@@ -2315,10 +2378,10 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
             else videos.add(MeeTune.video(song));
         }
         if (videos.isEmpty()) return;
-        com.newtube.mobile.downloads.PlaylistDownloads.enqueue(this, videos, MeeTune.downloadQuality(this), true, (queued, unavailable) -> {
+        com.newtube.mobile.downloads.PlaylistDownloads.enqueue(this, videos, MeeTune.downloadQuality(this), true, queued -> {
             if (isFinishing()) return;
-            com.newtube.mobile.ui.common.MobileSnackbar.show(this, unavailable == 0 ? getString(R.string.meetune_download_all_queued, queued)
-                    : getString(R.string.meetune_download_all_skipped, queued, unavailable), null, null);
+            com.newtube.mobile.ui.common.MobileSnackbar.show(this, queued == 0
+                    ? getString(R.string.meetune_download_already_here) : getString(R.string.meetune_download_all_queued, queued), null, null);
             downloadsChanged();
         });
     }
@@ -2509,9 +2572,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         accountMenuRow(content, R.drawable.ic_mobile_add,
                 getString(signedIn ? R.string.meetune_add_account : R.string.meetune_sign_in), () -> {
                     popup.dismiss();
-                    MeeTune.setNoAccount(this, false); // the account added speaks; onResume reloads
-                    MeeTune.setSlot(this, -1); // sign-in selects it in MeeTube: follow that
-                    com.liskovsoft.smartyoutubetv2.common.app.presenters.YTSignInPresenter.instance(this).start();
+                    signIn();
                 });
         View line = new View(this);
         line.setBackgroundColor(getColor(R.color.mobile_color_on_surface_secondary));
@@ -2527,6 +2588,11 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         // Keyboard down first (Search): the menu took its focus and it slid away under the opening menu.
         hideKeyboard();
         MeeTuneSongMenu.place(this, popup, mSettings, false);
+    }
+
+    private void signIn() {
+        mSignIns = com.newtube.mobile.ui.signin.WebSignInState.sSignIns; // onResume reloads once it goes through
+        com.liskovsoft.smartyoutubetv2.common.app.presenters.YTSignInPresenter.instance(this).start();
     }
 
     private void accountMenuRow(ViewGroup parent, int icon, String label, Runnable onClick) {
@@ -3017,6 +3083,12 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
         if (mAlbum != null && mAlbumPalette != null) mPill.tint(mAlbumPalette);
         else if (mJoiDock != null) mPill.browseTint();
         showAvatar(); // signed in or switched on MeeTube's You page meanwhile
+        if (mSignIns >= 0 && mSignIns != com.newtube.mobile.ui.signin.WebSignInState.sSignIns) { // signIn() went through
+            mSignIns = -1;
+            MeeTune.setNoAccount(this, false); // the account added speaks
+            MeeTune.setSlot(this, -1); // sign-in selected it in MeeTube: follow that
+            mAccount = ""; // the same account signed in again reloads too: its old sign-in had run out
+        }
         String account = accountKey();
         if (!account.equals(mAccount)) { // switched in MeeTune's settings (or MeeTube's) meanwhile
             boolean first = mAccount == null;
@@ -3040,6 +3112,8 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
 
     @Nullable
     private String mAccount;
+    /** The finished sign-ins when {@link #signIn} opened, -1 when it didn't. */
+    private int mSignIns = -1;
 
     private String accountKey() {
         return MeeTune.account(this);
@@ -3061,6 +3135,7 @@ public class MeeTuneActivity extends MobileActivity implements MiniPlayerBridge.
     protected void onStart() {
         super.onStart();
         com.newtube.mobile.downloads.DownloadRegistry.instance(this).addListener(mDownloadProgress);
+        com.newtube.mobile.downloads.MobileDownloadService.onAppVisible(this); // issue #780
     }
 
     @Override

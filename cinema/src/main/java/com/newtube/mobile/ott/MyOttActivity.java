@@ -46,7 +46,7 @@ public final class MyOttActivity extends Activity {
     }
 
     public static boolean shortcut(Context context) {
-        return new OttStore(context).settings.getBoolean("shortcut",true);
+        return !com.newtube.mobile.Profiles.isKids() && new OttStore(context).settings.getBoolean("shortcut",true);
     }
 
     static final String STYLES = "myott.styles";
@@ -62,6 +62,7 @@ public final class MyOttActivity extends Activity {
     }
 
     public static void open(Context context) {
+        if (com.newtube.mobile.Profiles.isKids() || com.newtube.mobile.Profiles.needsUnlock(context)) return;
         Intent embedded = new Intent().setClassName(context,"com.euthopiar.MainActivity");
         if (embedded.resolveActivityInfo(context.getPackageManager(),0) != null) {
             context.startActivity(styled(context,embedded));
@@ -69,12 +70,14 @@ public final class MyOttActivity extends Activity {
     }
 
     public static void studio(Context context) {
+        if (com.newtube.mobile.Profiles.isKids() || com.newtube.mobile.Profiles.needsUnlock(context)) return;
         Intent target = new Intent().setClassName(context,"com.euthopiar.StudioActivity");
         if (target.resolveActivityInfo(context.getPackageManager(),0)!=null) context.startActivity(styled(context,target));
         else tools(context);
     }
 
     public static void tools(Context context) {
+        if (com.newtube.mobile.Profiles.isKids() || com.newtube.mobile.Profiles.needsUnlock(context)) return;
         context.startActivity(new Intent(context,MyOttActivity.class));
     }
 

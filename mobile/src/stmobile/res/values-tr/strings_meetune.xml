@@ -308,7 +308,10 @@
     <string name="meetune_spatial_cinema">Sinema</string>
     <string name="meetune_spatial_cinema_summary">En geniş ve en ferah, daha derin baslarla</string>
     <string name="meetune_spatial_wide">Geniş</string>
-    <string name="meetune_spatial_wide_summary">Net ve geniş, stereo biraz çapraz beslemeyle dışa itilir</string>
+    <string name="meetune_spatial_wide_summary">Net ve geniş, stereo dışa itilir</string>
+    <string name="meetune_enhance">Sesi iyileştir</string>
+    <string name="meetune_enhanced">İyileştirilmiş ses</string>
+    <string name="meetune_enhance_summary">Kendini her şarkıya göre ayarlar: boğuk tizleri ve zayıf basları hafifçe yükseltir, sert veya uğultulu sesi yumuşatır. Zaten dengeli olan şarkılar neredeyse hiç değişmez</string>
     <string name="meetune_head_tracking">Kafa takibi</string>
     <string name="meetune_head_tracking_summary">Bunu destekleyen kulaklıklarda, başını çevirdiğinde ses yerinde kalır. Sonraki şarkıyla başlar</string>
     <string name="meetune_head_tracking_summary_none">Bu telefonun Uzamsal ses özelliği gerekir: bunu destekleyen kulaklıkları tak ve Bluetooth ayarlarından aç</string>
@@ -322,6 +325,10 @@
     <string name="meetune_loudness_summary">Her şarkıyı aynı ses yüksekliğine getirir. Kapalıyken bir albümün sessiz ve yüksek şarkıları kaydedildiği gibi kalır. Sonraki şarkıyla başlar</string>
     <string name="meetune_start_over">Şarkıları baştan başlat</string>
     <string name="meetune_start_over_summary">Tekrar çaldığın bir şarkı, bıraktığın yerden devam etmek yerine baştan başlar</string>
+    <string name="meetune_skip_silence">Sessizliği atla</string>
+    <string name="meetune_skip_silence_summary">Şarkıların sessiz bölümlerini atlar</string>
+    <string name="meetune_play_closed">Uygulama kapanınca çalmaya devam et</string>
+    <string name="meetune_play_closed_summary">MeeTube\'u son uygulamalardan kaldırınca şarkı ve ardındaki sıra çalmaya devam eder. Kapalıysa müzik uygulamayla birlikte durur</string>
     <string name="meetune_smooth_switch">Yumuşak şarkı geçişleri</string>
     <string name="meetune_lyrics_line">Şarkı çubuğunun üstünde sözler</string>
     <string name="meetune_lyrics_line_summary">Söylenen satır, şarkı çubuğunun üstünde. Kapalıyken sözler Şarkı sözleri düğmesiyle bir dokunuş uzakta</string>
@@ -514,6 +521,8 @@
     <string name="meetune_car_autoplay_summary">Seçtiğin şarkılar bitince benzer şarkılar çalmaya devam eder.</string>
     <string name="meetune_car_lyrics">Araba ekranında şarkı sözleri</string>
     <string name="meetune_car_lyrics_summary">Söylenen satır, şarkı başlığının yerinde görünür. Araba oynatıcısında da aynı anahtar var.</string>
+    <string name="meetune_car_playlists_first">Önce oynatma listelerin</string>
+    <string name="meetune_car_playlists_first_summary">Arabadaki kitaplıkta oynatma listelerin, beğenilen müzikler, indirilenler ve diğer sabit kutulardan önce gelir.</string>
     <string name="meetune_car_note">Araba, Akış kalitesi ayarında çalar. \"Hey Google, MeeTune\'da beğendiğim şarkıları çal\" de (veya indirdiklerimi, son çalınanları, mix\'imi ya da herhangi bir şarkı veya sanatçıyı).</string>
     <string name="meetune_car_show">MeeTune\'u Android Auto\'da göster</string>
     <string name="meetune_car_show_summary">Android Auto, Play Store\'dan gelmeyen uygulamaları sen izin verene kadar gizler. Ayarlarını açmak için buraya dokun, aşağı kaydır ve Sürüm\'e yaklaşık 10 kez dokun, sonra üç nokta menüsünü aç, Geliştirici ayarları\'na gir ve Bilinmeyen kaynaklar\'ı aç. Arabaya yeniden bağlan, MeeTune diğer müzik uygulamalarınla birlikte görünür.</string>

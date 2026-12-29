@@ -2,6 +2,7 @@
 project.ext.media3Version = "1.11.1"
 dependencies {
     stmobileImplementation 'androidx.media3:media3-effect:1.11.1'
+    stmobileImplementation 'androidx.media3:media3-inspector:1.11.1'
     stmobileImplementation 'androidx.media3:media3-transformer:1.11.1'
 }
 // Apply after the upstream flavor. Fork releases own their identity and version sequence.
@@ -24,8 +25,8 @@ android.sourceSets.androidTest.java.srcDir '../cinema/src/androidTest/java'
 // Standalone Lighting installs alongside Cinema and has its own signing key.
 if (project.hasProperty('lighting')) {
     android.productFlavors.stmobile {
-        versionCode 10022
-        versionName '1.0.22 Lighting'
+        versionCode 10023
+        versionName '1.0.23 Lighting'
     }
     android.buildTypes.release {
         applicationIdSuffix '.lighting'

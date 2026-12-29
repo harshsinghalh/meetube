@@ -988,7 +988,8 @@ public class Media3SourceFactory {
             if (subtitle == null || subtitle.getBaseUrl() == null) continue;
             androidx.media3.common.Format format = new androidx.media3.common.Format.Builder()
                     .setId(subtitle.getVssId()).setSampleMimeType(subtitle.getMimeType())
-                    .setLanguage(subtitle.getLanguageCode()).setLabel(subtitle.getName()).build();
+                    .setLanguage(subtitle.getLanguageCode()).setLabel(subtitle.getName())
+                    .setRoleFlags(Media3SubtitleManager.roleFlags(subtitle)).build();
             if (!parsers.supportsFormat(format)) continue;
             // Stock Media3 sidecar extraction, lazy until selected. Text is NOT handed to a
             // container chunk extractor (the null-wrapper failure in the legacy SABR module).
@@ -1175,18 +1176,31 @@ public class Media3SourceFactory {
                         .build());
     }
 
+    /**
+     * MEETUBE(one-minute loop): a normal video for the small players (car, closed app, Home preview),
+     * chosen as the main player does: its DASH formats, or its HLS when the answer only has that.
+     */
+    @Nullable
+    MediaSource fromVod(MediaItemFormatInfo formatInfo) {
+        return formatInfo.isHlsVodSelected()
+                ? fromHlsPlaylist(formatInfo.getHlsManifestUrl(), ReadinessGate.forAnswer(formatInfo), null)
+                : fromDashFormatInfo(formatInfo);
+    }
+
     /** Live HLS from the master playlist URL. */
     MediaSource fromHlsPlaylist(String hlsPlaylistUrl) {
-        return fromHlsPlaylist(hlsPlaylistUrl, null);
+        return fromHlsPlaylist(hlsPlaylistUrl, null, null);
     }
 
     /**
      * HLS from the master playlist URL: live, or NEWTUBE(delivery) a VOD answer with no usable
      * adaptive formats (VodDelivery), whose playlists and segments then wait out its pre-roll hold.
      */
-    MediaSource fromHlsPlaylist(String hlsPlaylistUrl, @Nullable ReadinessGate gate) {
+    MediaSource fromHlsPlaylist(String hlsPlaylistUrl, @Nullable ReadinessGate gate, @Nullable String pickedVoice) {
         return new HlsMediaSource.Factory(gate != null ? gate.wrap(mHttpDataSourceFactory) : mHttpDataSourceFactory)
                 .setAllowChunklessPreparation(true)
+                .setPlaylistParserFactory(new HlsOneVoice(pickedVoice,
+                        AudioPreferences.preferredAudioLanguages(mContext), AudioPreferences.isAutoDubAllowed(mContext)))
                 .setLoadErrorHandlingPolicy(newLoadErrorPolicy())
                 .createMediaSource(new MediaItem.Builder()
                         .setUri(hlsPlaylistUrl)

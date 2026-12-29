@@ -177,21 +177,28 @@ public final class DownloadsBridge implements VideoDownloads.Handler {
     /** MEETUNE: a downloaded song's file (sound only), so MeeTune plays it from the phone; null when none is here. */
     @Nullable
     public String localSongUri(String videoId) {
+        String uri = listedSongUri(videoId);
+        return new DownloadStorage(mContext).exists(uri) ? uri : null;
+    }
+
+    /** {@link #localSongUri} as Downloads lists it, its file not opened to check: ~10 ms a song, too slow for a whole list on the main thread. */
+    @Nullable
+    public String listedSongUri(String videoId) {
         DownloadItem item = DownloadRegistry.instance(mContext).findDone(videoId, DownloadOption.KIND_AUDIO);
-        if (item == null || item.outputUri == null) {
-            return null;
-        }
-        return new DownloadStorage(mContext).exists(item.outputUri) ? item.outputUri : null;
+        return item != null ? item.outputUri : null;
     }
 
     @Override
     @Nullable
     public String localUriFor(String videoId) {
-        DownloadItem item = DownloadRegistry.instance(mContext).findDone(videoId, DownloadOption.KIND_VIDEO);
-        if (item == null || item.outputUri == null) {
-            return null;
+        DownloadStorage storage = new DownloadStorage(mContext);
+        for (DownloadItem item : DownloadRegistry.instance(mContext).items()) { // issue #803: the first copy still here
+            if (item.isDone() && !item.isClip() && !item.isAudioOnly() && item.videoId.equals(videoId)
+                    && DownloadRegistry.visible(item) && storage.exists(item.outputUri)) {
+                return item.outputUri;
+            }
         }
-        return new DownloadStorage(mContext).exists(item.outputUri) ? item.outputUri : null;
+        return null;
     }
 
     private final Map<String, Boolean> mShorts = new HashMap<>();

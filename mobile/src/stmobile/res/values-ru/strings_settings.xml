@@ -348,10 +348,15 @@
     <string name="mobile_settings_caption_style">Стиль</string>
     <string name="mobile_settings_caption_size">Размер</string>
     <string name="mobile_settings_caption_position">Расстояние от нижнего края</string>
+    <string name="mobile_settings_caption_lines">Число строк субтитров</string>
+    <string name="mobile_settings_caption_lines_auto">Как в видео. Если выбрать число, строки копятся до него, а затем начинаются заново</string>
     <string name="mobile_settings_caption_second">Второй язык субтитров</string>
     <string name="mobile_settings_caption_second_off">Выкл.</string>
     <string name="mobile_settings_caption_language">Язык субтитров</string>
     <string name="mobile_settings_caption_language_last">Последний выбранный</string>
+    <string name="mobile_settings_caption_always">Всегда показывать субтитры на моём языке</string>
+    <string name="mobile_settings_caption_always_summary">Сначала выберите язык субтитров. Они включаются сами, а если этого языка нет, субтитры видео переводит Google. Видео без субтитров останутся без них</string>
+    <string name="mobile_settings_caption_cycle">Второй язык для кнопки CC</string>
     <string name="mobile_settings_caption_shorts">Субтитры в Shorts</string>
     <string name="mobile_settings_caption_shorts_summary">Выкл.: Shorts начинаются без субтитров</string>
     <string name="mobile_settings_caption_per_channel">Запоминать субтитры для каждого канала</string>
@@ -807,7 +812,7 @@
     <string name="mobile_settings_seek_preview_quality_default">По умолчанию</string>
     <string name="mobile_settings_seek_preview_quality_same">Как у видео</string>
     <string name="mobile_settings_background_play">Фоновое воспроизведение</string>
-    <string name="mobile_settings_background_play_summary">Звук продолжает играть, когда вы выходите из MeeTube, блокируете экран или убираете приложение из недавних. При выключении видео ставится на паузу (песни MeeTune играют дальше)</string>
+    <string name="mobile_settings_background_play_summary">Звук продолжает играть, когда вы выходите из MeeTube или блокируете экран, и останавливается, когда вы убираете приложение из недавних. При выключении видео ставится на паузу (песни MeeTune играют дальше)</string>
     <string name="mobile_settings_smart_offline">Smart Offline</string>
     <string name="mobile_settings_on">Вкл.</string>
     <string name="mobile_settings_smart_offline_summary">Сохраняет по Wi-Fi пакет видео из Главной, Shorts, подписок или плейлистов, чтобы смотреть без сети. Следующий пакет придёт, только когда вы посмотрите или удалите все видео этого.</string>
@@ -869,9 +874,12 @@
     <string name="mobile_settings_shorts_side_right">Справа</string>
     <string name="mobile_settings_shorts_side_left">Слева (для левшей)</string>
     <string name="mobile_settings_shorts_side_gap">Расстояние между кнопками</string>
+    <string name="mobile_settings_pin_chips">Закрепить фильтры «Далее»</string>
+    <string name="mobile_settings_pin_chips_summary">Фильтры над списком «Далее» остаются прямо под плеером при прокрутке</string>
     <string name="mobile_settings_player_menu">Меню плеера</string>
-    <string name="mobile_settings_player_menu_summary">Какие пункты показывает меню с шестерёнкой для видео и Shorts</string>
-    <string name="mobile_settings_player_menu_note">Отключите то, чем не пользуетесь в меню с шестерёнкой. Пункт «Ещё» остаётся всегда, а остальные видны только там, где они применимы.</string>
+    <string name="mobile_settings_player_menu_summary">Какие пункты находятся в меню с шестерёнкой, в разделе «Ещё» или скрыты, для видео и Shorts</string>
+    <string name="mobile_settings_player_menu_note">Выберите место для каждого пункта: само меню с шестерёнкой, раздел «Ещё» или скрыть. Пункты видны только там, где они применимы.</string>
+    <string name="mobile_settings_player_menu_main">Главное меню</string>
     <string name="mobile_feed_new_uploads">Новые видео: %d</string>
     <string name="mobile_settings_romanized_lyrics">Текст песен латиницей</string>
     <string name="mobile_settings_romanized_lyrics_summary">Под каждой строкой на тамильском, хинди, корейском и других языках те же слова латинскими буквами</string>
@@ -1092,6 +1100,7 @@
     <string name="discord_addon_remove">Удалить</string>
     <string name="discord_account">Аккаунт Discord</string>
     <string name="discord_signed_out">Вход не выполнен</string>
+    <string name="discord_signed_out_by">Discord завершил этот вход. Войдите снова</string>
     <string name="discord_signed_in">Вход выполнен как %1$s</string>
     <string name="discord_signed_in_plain">Вход выполнен</string>
     <string name="discord_signin_title">Войти в Discord?</string>
@@ -1121,7 +1130,7 @@
 
     <!-- issue #740 -->
     <string name="mobile_settings_renderer">Вывод видео</string>
-    <string name="mobile_settings_renderer_auto_desc">Лучший вариант для каждого видео: SurfaceView для HDR и высокой частоты кадров, TextureView для остальных</string>
+    <string name="mobile_settings_renderer_auto_desc">Лучший вариант для каждого видео: SurfaceView для HDR, 4K и высокой частоты кадров, TextureView для остальных</string>
     <string name="mobile_settings_renderer_texture_desc">Всегда TextureView. Плавнее всего с анимацией и стеклом плеера, но HDR-видео теряют эффект HDR</string>
     <string name="mobile_settings_renderer_surface_desc">Всегда SurfaceView. Меньше нагружает телефон и сохраняет HDR; Shorts и мини-плеер по-прежнему используют TextureView</string>
     <string name="mobile_settings_solid">Отключить прозрачность</string>

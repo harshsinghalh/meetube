@@ -30,12 +30,11 @@ import com.google.common.util.concurrent.ListenableFuture;
 import com.google.common.util.concurrent.ListeningExecutorService;
 import com.google.common.util.concurrent.MoreExecutors;
 import com.liskovsoft.smartyoutubetv2.common.misc.NetPath;
-import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
-import com.liskovsoft.youtubeapi.videoinfo.V2.VideoInfoService;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.newtube.mobile.downloads.DownloadItem;
 import com.newtube.mobile.downloads.DownloadRegistry;
 import com.newtube.mobile.player.CarMediaSource;
+import com.newtube.mobile.player.RouteRecovery;
 import com.newtube.mobile.ui.meetune.CarMusic;
 import com.newtube.mobile.ui.playback.CarLyrics;
 
@@ -114,29 +113,21 @@ public class CarMediaService extends MediaLibraryService {
     /** The song whose radio was last added, so it is fetched once. */
     @Nullable private String mRadioFor;
     private final Runnable mLyricTick = this::showLyricLine;
-    /** The queue position already given fresh links once after an error (-1: none). */
-    private int mRetriedIndex = -1;
+    private final RouteRecovery mRecovery = new RouteRecovery();
+
+    /** MEETUBE(profiles): each added profile has its own settings files. */
+    @Override
+    public android.content.SharedPreferences getSharedPreferences(String name, int mode) {
+        return super.getSharedPreferences(com.liskovsoft.smartyoutubetv2.common.misc.ProfileSettings.file(name), mode);
+    }
 
     @Override
     public void onCreate() {
         super.onCreate();
-        DefaultTrackSelector selector = new DefaultTrackSelector(this);
-        selector.setParameters(selector.buildUponParameters()
-                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true) // sound only: no video is fetched
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                .setMaxAudioBitrate(CarMusic.maxAudioBitrate(this)));
-        mSelector = selector;
-        mPlayer = new ExoPlayer.Builder(this)
-                .setTrackSelector(selector)
-                .setMediaSourceFactory(new CarMediaSource.Factory(this))
-                .setAudioAttributes(new AudioAttributes.Builder()
-                        .setUsage(C.USAGE_MEDIA)
-                        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                        .build(), /* handleAudioFocus= */ true)
-                .setHandleAudioBecomingNoisy(true)
-                .setWakeMode(C.WAKE_MODE_NETWORK)
-                .build();
+        mPlayer = soundPlayer(this);
+        mSelector = (DefaultTrackSelector) mPlayer.getTrackSelector();
         com.newtube.mobile.player.AudioEffects.boost(this, mPlayer);
+        mPlayer.addAnalyticsListener(mRecovery);
         mPlayer.addListener(new Player.Listener() {
             @Override
             public void onPlayerError(@NonNull PlaybackException error) {
@@ -145,7 +136,7 @@ public class CarMediaService extends MediaLibraryService {
 
             @Override
             public void onMediaItemTransition(@Nullable MediaItem item, int reason) {
-                mRetriedIndex = -1;
+                mRecovery.onNewPlay();
                 onSongChanged();
             }
 
@@ -169,10 +160,29 @@ public class CarMediaService extends MediaLibraryService {
         updateButtons();
     }
 
+    /** A player for {@link CarMediaSource}'s songs, sound only: the car's, and the closed app's. */
+    public static ExoPlayer soundPlayer(android.content.Context context) {
+        DefaultTrackSelector selector = new DefaultTrackSelector(context);
+        selector.setParameters(selector.buildUponParameters()
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true) // sound only: no video is fetched
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .setMaxAudioBitrate(CarMusic.maxAudioBitrate(context)));
+        return new ExoPlayer.Builder(context)
+                .setTrackSelector(selector)
+                .setMediaSourceFactory(new CarMediaSource.Factory(context))
+                .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                        .build(), /* handleAudioFocus= */ true)
+                .setHandleAudioBecomingNoisy(true)
+                .setWakeMode(C.WAKE_MODE_NETWORK)
+                .build();
+    }
+
     @Nullable
     @Override
     public MediaLibrarySession onGetSession(@NonNull MediaSession.ControllerInfo controller) {
-        return mSession;
+        return com.newtube.mobile.Profiles.hidesMeeTune() ? null : mSession; // MEETUBE(profiles): the car is MeeTune only
     }
 
     @Override
@@ -194,8 +204,9 @@ public class CarMediaService extends MediaLibraryService {
 
     /**
      * A media 403 is routine (the first /player client's links are often refused): do what the
-     * player's ErrorFixerController and the downloads do, once per song, then mint fresh links by
-     * replacing the item (a new source resolves again). A second failure skips the song.
+     * player's ErrorFixerController and the downloads do, then prepare again: the source resolves
+     * anew and the song goes on from where it stopped. Replacing the item instead began it again,
+     * for ever where YouTube refuses the links past one minute. After a few tries the next song.
      */
     private void recover(PlaybackException error) {
         ExoPlayer player = mPlayer;
@@ -203,23 +214,18 @@ public class CarMediaService extends MediaLibraryService {
         if (item == null) {
             return;
         }
-        int index = player.getCurrentMediaItemIndex();
         String videoId = CarMediaSource.videoId(item.mediaId);
         NetPath.log("car error video=" + videoId + " code=" + error.getErrorCodeName());
-        if (index != mRetriedIndex && videoId != null && item.localConfiguration == null) {
-            mRetriedIndex = index;
+        if (videoId != null && item.localConfiguration == null && mRecovery.take(videoId)) {
             mWork.execute(() -> {
-                VideoInfoService.instance().anchorRouteToVideo(videoId);
-                VideoInfoService.instance().markCurrentPlaybackRouteForbidden();
-                YouTubeServiceManager.instance().applyNoPlaybackFix();
+                mRecovery.freshRoute(videoId, error);
                 mMain.post(() -> {
-                    if (mPlayer == player && index < player.getMediaItemCount()) {
-                        player.replaceMediaItem(index, item);
+                    if (mPlayer == player) {
                         player.prepare();
                     }
                 });
             });
-        } else if (player.hasNextMediaItem()) {
+        } else if (mRecovery.skip(player.hasNextMediaItem() ? player.getMediaItemCount() : 0)) {
             player.seekToNextMediaItem();
             player.prepare();
         }
@@ -526,34 +532,39 @@ public class CarMediaService extends MediaLibraryService {
         } else if (LIBRARY.equals(parentId)) {
             boolean account = CarMusic.signedIn(this);
             String likedPage = CarMusic.likedPage(this); // signed out, the phone playlist the heart fills
+            // The library on this phone (no account needed), then the account's.
+            List<CarMusic.Row> library = CarMusic.phoneLibrary(this);
+            library.removeIf(row -> row.browseId == null || row.browseId.equals(likedPage)); // that one is the tile below
+            if (account) {
+                library.addAll(CarMusic.page(this, CarMusic.LIBRARY, null));
+            }
+            String tiles = null; // the fixed tiles' heading: they need one only under the playlists
+            if (CarMusic.playlistsFirst(this)) { // issue #791
+                List<CarMusic.Row> playlists = CarMusic.takePlaylists(library);
+                if (!playlists.isEmpty()) {
+                    addRows(rows, parentId, playlists, getString(R.string.meetune_filter_playlists));
+                    tiles = getString(R.string.meetune_library);
+                }
+            }
             if (likedPage != null) {
                 rows.add(folder(page(likedPage, null), getString(R.string.meetune_liked), null,
-                        CarArtProvider.tile(this, "ic_meetune_heart_filled", 0xFFFF2D55, 0xFF9E0F35), null));
+                        CarArtProvider.tile(this, "ic_meetune_heart_filled", 0xFFFF2D55, 0xFF9E0F35), tiles));
             }
             rows.add(folder(DOWNLOADS, getString(R.string.meetune_downloads), null,
-                    CarArtProvider.tile(this, "ic_meetune_download", 0xFF2D9CFF, 0xFF1446A8), null));
+                    CarArtProvider.tile(this, "ic_meetune_download", 0xFF2D9CFF, 0xFF1446A8), tiles));
             rows.add(folder(page(CarMusic.CACHED, null), getString(R.string.meetune_cached),
                     getString(R.string.meetune_cached_summary),
-                    CarArtProvider.tile(this, "ic_settings_storage", 0xFF1FC98E, 0xFF0B6E5A), null));
+                    CarArtProvider.tile(this, "ic_settings_storage", 0xFF1FC98E, 0xFF0B6E5A), tiles));
             if (CarMusic.phoneMusicAllowed(this)) {
                 rows.add(folder(page(CarMusic.LOCAL, null), getString(R.string.meetune_local),
                         getString(R.string.meetune_local_summary),
-                        CarArtProvider.tile(this, "ic_menu_folder", 0xFFFF9F2D, 0xFFB0480F), null));
+                        CarArtProvider.tile(this, "ic_menu_folder", 0xFFFF9F2D, 0xFFB0480F), tiles));
             }
             if (account) {
                 rows.add(folder(page(CarMusic.HISTORY, null), getString(R.string.meetune_history), null,
-                        CarArtProvider.tile(this, "ic_meetune_history", 0xFF9B5CFF, 0xFF4316A0), null));
+                        CarArtProvider.tile(this, "ic_meetune_history", 0xFF9B5CFF, 0xFF4316A0), tiles));
             }
-            // The library on this phone (no account needed), then the account's.
-            for (CarMusic.Row row : CarMusic.phoneLibrary(this)) {
-                if (row.browseId != null && !row.browseId.equals(likedPage)) { // that one is the tile above
-                    rows.add(folder(page(row.browseId, row.params), row.title, row.subtitle, artOrTile(row.art), row.group));
-                }
-            }
-
-            if (account) {
-                addPage(rows, parentId, CarMusic.LIBRARY, null);
-            }
+            addRows(rows, parentId, library, null);
         } else if (RECENTS.equals(parentId)) {
             for (CarMusic.Row row : CarMusic.recents(this)) {
                 if (row.videoId != null && rows.size() < 100) {
@@ -746,6 +757,14 @@ public class CarMediaService extends MediaLibraryService {
         return sConnected != null;
     }
 
+    /** Main thread. A connected car asks for its Library again (its order was changed in settings). */
+    public static void refreshLibrary() {
+        CarMediaService car = sConnected;
+        if (car != null && car.mSession != null) {
+            car.mSession.notifyChildrenChanged(LIBRARY, Integer.MAX_VALUE, null);
+        }
+    }
+
     /**
      * Main thread, the user's pick in the cast sheet: the car carries on with what MeeTune plays on
      * the phone, the same song from the same moment, then its Up next, and the phone's player pauses.
@@ -821,7 +840,7 @@ public class CarMediaService extends MediaLibraryService {
         mLyrics = null;
         CharSequence title = item.mediaMetadata.title;
         CharSequence artist = item.mediaMetadata.artist;
-        CarLyrics.fetch(videoId, title != null ? title.toString() : null, artist != null ? artist.toString() : null,
+        CarLyrics.fetch(this, videoId, title != null ? title.toString() : null, artist != null ? artist.toString() : null,
                 timed -> {
                     NetPath.log("car lyrics video=" + videoId + " timed=" + (timed != null));
                     if (videoId.equals(mLyricsFor)) {
@@ -908,10 +927,16 @@ public class CarMediaService extends MediaLibraryService {
     }
 
     private void addPage(List<MediaItem> rows, String parentId, String browseId, @Nullable String params) throws Exception {
-        for (CarMusic.Row row : CarMusic.page(this, browseId, params)) {
+        addRows(rows, parentId, CarMusic.page(this, browseId, params), null);
+    }
+
+    /** The rows under {@code heading}, or (null) each under its own shelf's. */
+    private void addRows(List<MediaItem> rows, String parentId, List<CarMusic.Row> from, @Nullable String heading) {
+        for (CarMusic.Row row : from) {
+            String group = heading != null ? heading : row.group;
             rows.add(row.videoId != null
-                    ? song(parentId, row.videoId, row.title, row.subtitle, row.art, null, row.group)
-                    : folder(page(row.browseId, row.params), row.title, row.subtitle, artOrTile(row.art), row.group));
+                    ? song(parentId, row.videoId, row.title, row.subtitle, row.art, null, group)
+                    : folder(page(row.browseId, row.params), row.title, row.subtitle, artOrTile(row.art), group));
         }
     }
 

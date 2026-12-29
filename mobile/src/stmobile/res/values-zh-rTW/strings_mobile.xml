@@ -24,6 +24,7 @@
     <string name="mobile_player_zoom_original">原始大小</string>
     <string name="mobile_player_more">更多選項</string>
     <string name="mobile_menu_more">更多</string>
+    <string name="mobile_menu_customize">自訂選單</string>
     <string name="mobile_menu_watch_regular">在一般播放器中觀看</string>
     <string name="mobile_player_skip_segment">跳過</string>
     <string name="mobile_shorts_rest_title">孩子，你贏麻了嗎？？</string>
@@ -146,6 +147,8 @@
     <string name="mobile_comments_show_less">收合</string>
     <string name="mobile_comments_open_replies">開啟回覆</string>
     <string name="mobile_comments_copy">複製留言</string>
+    <string name="mobile_live_chat_copy_name">複製名稱</string>
+    <string name="mobile_live_chat_action_failed">操作失敗，請再試一次。</string>
     <string name="mobile_comments_copied">已複製留言</string>
     <string name="mobile_comments_like">讚此留言</string>
     <string name="mobile_comments_unlike">取消按讚</string>
@@ -368,6 +371,8 @@
     <string name="pin_unpin_from_sidebar">釘選到「你的頻道」</string>
     <string name="mobile_settings_experimental">實驗功能</string>
     <string name="mobile_settings_gestures">手勢</string>
+    <string name="mobile_settings_gesture_fullscreen">滑動切換全螢幕</string>
+    <string name="mobile_settings_gesture_fullscreen_summary">在影片上向上滑動進入，在中間向下滑動退出</string>
     <string name="mobile_settings_gesture_brightness">滑動調整亮度</string>
     <string name="mobile_settings_gesture_brightness_summary">在全螢幕影片左側上下滑動</string>
     <string name="mobile_settings_gesture_remember_brightness">記住亮度</string>
@@ -468,6 +473,8 @@
     <string name="mobile_dislike_removed">已取消倒讚</string>
     <string name="mobile_rate_not_ready">這支影片還在載入。請稍後再試。</string>
     <string name="mobile_rating_not_saved">無法儲存你的評價。請檢查網路後再試一次。</string>
+    <string name="mobile_download_waiting_title">下載暫時暫停</string>
+    <string name="mobile_download_waiting_text">剩餘待下載：%1$d。其餘內容會自動繼續下載。</string>
     <string name="mobile_download_started">已開始下載</string>
     <string name="mobile_download_started_size">已開始下載・%1$s</string>
     <string name="mobile_download_done">下載完成</string>
@@ -488,6 +495,11 @@
     <string name="mobile_download_error_link">下載連結已過期。點一下可重試。</string>
     <string name="mobile_download_done_title">下載完成</string>
     <string name="mobile_download_retry">重試下載</string>
+    <string name="mobile_download_again">重新下載</string>
+    <string name="mobile_download_keep_both">兩個都保留</string>
+    <string name="mobile_download_keep_both_description">新下載會與舊下載一起保存</string>
+    <string name="mobile_download_replace">取代</string>
+    <string name="mobile_download_replace_description">新下載完成後會刪除舊下載</string>
     <string name="mobile_download_cancel">取消下載</string>
     <string name="mobile_download_delete">刪除下載</string>
     <string name="mobile_download_delete_all">刪除所有下載</string>
@@ -646,7 +658,6 @@
     <string name="mobile_sleep_toast_off">睡眠計時器已關閉</string>
     <string name="mobile_player_duration">\u0020/ %1$s</string>
     <string name="mobile_player_chapter_title">·\u0020%1$s</string>
-    <string name="mobile_player_hold_speed">2x</string>
     <string name="mobile_watch_queue_position">%1$d / %2$d</string>
     <string name="mobile_description_likes">讚</string>
     <string name="mobile_description_views">觀看次數</string>

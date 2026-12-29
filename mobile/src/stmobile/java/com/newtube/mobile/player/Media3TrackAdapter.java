@@ -97,7 +97,62 @@ public class Media3TrackAdapter {
     public static String captionLanguage(android.content.Context context) {
         sCaptionLanguage = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
                 .getString(KEY_CAPTION_LANGUAGE, "");
+        isCaptionAlways(context); // loads it too
         return sCaptionLanguage;
+    }
+
+    /**
+     * Settings > Captions > Always show captions in my language: they start by themselves, and a
+     * video without that language shows its own captions translated by {@code DualCaptions}.
+     * YouTube's own translations are left alone here, it refuses most of them (HTTP 429).
+     */
+    private static volatile boolean sCaptionAlways;
+    private static final String KEY_CAPTION_ALWAYS = "caption_always";
+    /** Not on this video: turned off by hand, a Short with Captions on Shorts off, a song. */
+    private static volatile boolean sCaptionsHeld;
+    /** The track showing is another language's, picked only to be translated. */
+    private static volatile boolean sCaptionSource;
+    /** The open video's YouTube-translated tracks, by name (the MPD route's formats carry nothing else). */
+    private static volatile java.util.Set<String> sTranslatedNames = java.util.Collections.emptySet();
+
+    public static boolean isCaptionAlways(android.content.Context context) {
+        sCaptionAlways = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+                .getBoolean(KEY_CAPTION_ALWAYS, false);
+        return sCaptionAlways;
+    }
+
+    public static void setCaptionAlways(android.content.Context context, boolean on) {
+        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit()
+                .putBoolean(KEY_CAPTION_ALWAYS, on).apply();
+        sCaptionAlways = on;
+    }
+
+    /** The language captions always show in, or "" when the switch is off or no language is set. */
+    public static String alwaysCaptionLanguage() {
+        return sCaptionAlways ? sCaptionLanguage : "";
+    }
+
+    public static void holdCaptions(boolean held) {
+        sCaptionsHeld = held;
+    }
+
+    /** The language to translate the showing captions into, or "" to show them as they are. */
+    public static String translateCaptionsTo() {
+        return sCaptionSource ? alwaysCaptionLanguage() : "";
+    }
+
+    public static void noteCaptionTracks(
+            @Nullable List<com.liskovsoft.mediaserviceinterfaces.data.MediaSubtitle> tracks) {
+        java.util.Set<String> names = new java.util.HashSet<>();
+        if (tracks != null) {
+            for (com.liskovsoft.mediaserviceinterfaces.data.MediaSubtitle track : tracks) {
+                if (track != null && track.getName() != null && track.getBaseUrl() != null
+                        && track.getBaseUrl().contains("&tlang=")) {
+                    names.add(track.getName().toLowerCase(java.util.Locale.ROOT));
+                }
+            }
+        }
+        sTranslatedNames = names;
     }
 
     /** A track picked by hand in the captions sheet: shown as picked until the next video. */
@@ -118,6 +173,19 @@ public class Media3TrackAdapter {
         context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit()
                 .putString(KEY_CAPTION_LANGUAGE, code).apply();
         sCaptionLanguage = code;
+    }
+
+    /** MEETUBE(issue #801): Settings > Captions > Second language for the CC button, "" for off. */
+    private static final String KEY_CAPTION_CYCLE = "caption_cycle_language";
+
+    public static String cycleCaptionLanguage(android.content.Context context) {
+        return context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+                .getString(KEY_CAPTION_CYCLE, "");
+    }
+
+    public static void setCycleCaptionLanguage(android.content.Context context, String code) {
+        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit()
+                .putString(KEY_CAPTION_CYCLE, code).apply();
     }
 
     /** MEETUBE(#596): Settings > Captions > Captions on Shorts. Off, a Short never shows them. */
@@ -147,6 +215,13 @@ public class Media3TrackAdapter {
     void setPreferredAudioLanguages(List<String> languages, boolean autoDubs) {
         mPreferredLanguages = languages;
         mAutoDubs = autoDubs;
+    }
+
+    /** The language of the audio track picked by hand ("tr (dubbed)"); null: none, or Auto. */
+    @Nullable
+    String pickedAudioLanguage() {
+        FormatItem picked = mTargets[FormatItem.TYPE_AUDIO];
+        return picked != null && !isAutoTarget(picked) ? picked.getLanguage() : null;
     }
 
     /** New source opened: stale (group-bound) overrides can't apply to the next video. */
@@ -470,7 +545,16 @@ public class Media3TrackAdapter {
     private void applySubtitleTarget(FormatItem item) {
         DefaultTrackSelector.Parameters.Builder builder = mTrackSelector.buildUponParameters();
 
-        if (item.isDefault() || item.getLanguage() == null) {
+        boolean always = !sCaptionsHeld && item != sManualCaption && !alwaysCaptionLanguage().isEmpty();
+        TrackLocation own = always ? captionTrackIn(sCaptionLanguage, false) : null;
+        TrackLocation source = always && own == null ? captionTrackIn(null, false) : null;
+        sCaptionSource = source != null;
+        if (own != null || source != null) {
+            TrackLocation location = own != null ? own : source;
+            builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false);
+            builder.setOverrideForType(
+                    new TrackSelectionOverride(location.group.getMediaTrackGroup(), location.trackIndex));
+        } else if (item.isDefault() || item.getLanguage() == null) {
             // The "None" entry.
             builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true);
             builder.clearOverridesOfType(C.TRACK_TYPE_TEXT);
@@ -478,7 +562,7 @@ public class Media3TrackAdapter {
             builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false);
             String wanted = item == sManualCaption ? "" : sCaptionLanguage;
             TrackLocation location = wanted.isEmpty()
-                    ? findTrack(TrackSelectorManager.RENDERER_INDEX_SUBTITLE, item) : captionTrackIn(wanted);
+                    ? findTrack(TrackSelectorManager.RENDERER_INDEX_SUBTITLE, item) : captionTrackIn(wanted, true);
             if (location == null && item == sTappedCaption) {
                 location = findTrack(TrackSelectorManager.RENDERER_INDEX_SUBTITLE, item);
             }
@@ -500,12 +584,13 @@ public class Media3TrackAdapter {
      * MEETUBE(#596): the caption track in {@code code}: the video's own, then auto-generated, then a
      * translation. A track is that language by its code (the SABR route sets it) or by its name,
      * which starts with the language's name in YouTube's hl ("English (auto-generated)*", "English*").
+     * A null {@code code} takes any language; {@code translations} false skips YouTube's translations.
      */
     @Nullable
-    private TrackLocation captionTrackIn(String code) {
-        String want = languageAndRegion(code)[0];
+    private TrackLocation captionTrackIn(@Nullable String code, boolean translations) {
+        String want = code != null ? languageAndRegion(code)[0] : "";
         String hl = com.liskovsoft.googlecommon.common.locale.LocaleManager.instance().getLanguage();
-        String name = java.util.Locale.forLanguageTag(code)
+        String name = code == null ? "" : java.util.Locale.forLanguageTag(code)
                 .getDisplayLanguage(java.util.Locale.forLanguageTag(hl != null ? hl : "en"))
                 .toLowerCase(java.util.Locale.ROOT);
         TrackLocation best = null;
@@ -518,8 +603,9 @@ public class Media3TrackAdapter {
                 String label = Media3FormatConverter.pickLanguage(format);
                 String text = label != null ? label.toLowerCase(java.util.Locale.ROOT) : "";
                 boolean byCode = format.language != null && languageAndRegion(format.language)[0].equals(want);
-                if (!byCode && (name.isEmpty() || !text.startsWith(name))) continue;
+                if (code != null && !byCode && (name.isEmpty() || !text.startsWith(name))) continue;
                 int rank = captionRank(format.id, format.language, text);
+                if (!translations && (rank == 2 || sTranslatedNames.contains(text))) continue;
                 if (rank < bestRank) {
                     best = new TrackLocation(group, i);
                     bestRank = rank;
@@ -527,6 +613,14 @@ public class Media3TrackAdapter {
             }
         }
         return best;
+    }
+
+    /** The open video's caption track in {@code code}, YouTube's translation counted; null: none. */
+    @Nullable
+    FormatItem captionFormatIn(String code) {
+        TrackLocation location = captionTrackIn(code, true);
+        return location == null ? null : toFormatItem(TrackSelectorManager.RENDERER_INDEX_SUBTITLE,
+                location.group, location.trackIndex, location.group.isTrackSelected(location.trackIndex));
     }
 
     /**
@@ -575,7 +669,7 @@ public class Media3TrackAdapter {
                 }
                 if (isOriginalAudio(group.getTrackFormat(i))) {
                     int bitrate = group.getTrackFormat(i).bitrate;
-                    if (bitrate > bestBitrate) {
+                    if (isBetterBitrate(bitrate, bestBitrate)) {
                         bestBitrate = bitrate;
                         best = new TrackLocation(group, i);
                     }
@@ -632,7 +726,7 @@ public class Media3TrackAdapter {
                     continue;
                 }
                 if (rank < bestRank || (rank == bestRank && (kind < bestKind
-                        || (kind == bestKind && format.bitrate > bestBitrate)))) {
+                        || (kind == bestKind && isBetterBitrate(format.bitrate, bestBitrate))))) {
                     best = new TrackLocation(group, i);
                     bestRank = rank;
                     bestKind = kind;
@@ -643,9 +737,17 @@ public class Media3TrackAdapter {
         return best;
     }
 
-    private static final int KIND_ORIGINAL = 0;
+    /**
+     * MEETUBE(#747): HLS audio has no bitrate (NO_VALUE, -1), so "higher than -1" never took the original
+     * and media3 chose the language. With none known the later one wins: YouTube lists 48 kbps first.
+     */
+    private static boolean isBetterBitrate(int bitrate, int best) {
+        return bitrate > best || (bitrate == best && bitrate == androidx.media3.common.Format.NO_VALUE);
+    }
+
+    static final int KIND_ORIGINAL = 0;
     private static final int KIND_DUB = 1;
-    private static final int KIND_AUTO_DUB = 2;
+    static final int KIND_AUTO_DUB = 2;
 
     /** "en (original)" -> original, "es (dubbed)" -> dub, "fr (dubbed-auto)" -> AI dub; -1: never auto-picked. */
     static int audioKind(@Nullable String label, androidx.media3.common.Format format) {

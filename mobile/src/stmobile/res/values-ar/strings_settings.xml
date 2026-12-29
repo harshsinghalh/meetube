@@ -311,10 +311,15 @@
     <string name="mobile_settings_caption_style">النمط</string>
     <string name="mobile_settings_caption_size">الحجم</string>
     <string name="mobile_settings_caption_position">المسافة من أسفل الشاشة</string>
+    <string name="mobile_settings_caption_lines">عدد أسطر الترجمة</string>
+    <string name="mobile_settings_caption_lines_auto">كما هي في الفيديو. عند اختيار رقم تتجمع الأسطر حتى تبلغه ثم تبدأ من جديد</string>
     <string name="mobile_settings_caption_second">لغة الترجمة الثانية</string>
     <string name="mobile_settings_caption_second_off">إيقاف</string>
     <string name="mobile_settings_caption_language">لغة الترجمة</string>
     <string name="mobile_settings_caption_language_last">آخر لغة اخترتها</string>
+    <string name="mobile_settings_caption_always">إظهار الترجمة بلغتي دائمًا</string>
+    <string name="mobile_settings_caption_always_summary">اختر لغة الترجمة أولًا. تظهر الترجمة تلقائيًا، وإذا لم تتوفر لغتك تُترجَم نصوص الفيديو نفسه عبر Google. الفيديوهات التي لا تحتوي على أي نصوص تبقى بلا ترجمة</string>
+    <string name="mobile_settings_caption_cycle">اللغة الثانية لزر الترجمة CC</string>
     <string name="mobile_settings_caption_shorts">الترجمة في Shorts</string>
     <string name="mobile_settings_caption_shorts_summary">إيقاف: تبدأ Shorts بلا ترجمة</string>
     <string name="mobile_settings_caption_per_channel">تذكّر الترجمة لكل قناة</string>
@@ -502,7 +507,7 @@
     <string name="mobile_settings_seek_preview_quality_default">افتراضي</string>
     <string name="mobile_settings_seek_preview_quality_same">نفس جودة الفيديو</string>
     <string name="mobile_settings_background_play">التشغيل في الخلفية</string>
-    <string name="mobile_settings_background_play_summary">يستمر الصوت عند مغادرة MeeTube أو قفل الشاشة أو إزالته من التطبيقات الأخيرة. عند الإيقاف، يتوقف الفيديو مؤقتًا (تستمر أغاني MeeTune)</string>
+    <string name="mobile_settings_background_play_summary">يستمر الصوت عند مغادرة MeeTube أو قفل الشاشة، ويتوقف عند إزالته من التطبيقات الأخيرة. عند الإيقاف، يتوقف الفيديو مؤقتًا (تستمر أغاني MeeTune)</string>
     <string name="mobile_settings_smart_offline">Smart Offline</string>
     <string name="mobile_settings_on">تشغيل</string>
     <string name="mobile_settings_smart_offline_summary">يحفظ عبر Wi-Fi دفعة من الرئيسية أو Shorts أو الاشتراكات أو قوائم التشغيل لمشاهدتها دون اتصال. لا تأتي الدفعة التالية إلا بعد أن تشاهد كل فيديوهات هذه الدفعة أو تحذفها.</string>
@@ -566,9 +571,12 @@
     <string name="mobile_settings_shorts_side_right">يمين</string>
     <string name="mobile_settings_shorts_side_left">يسار (لمستخدمي اليد اليسرى)</string>
     <string name="mobile_settings_shorts_side_gap">المسافة بين الأزرار</string>
+    <string name="mobile_settings_pin_chips">تثبيت فلاتر «التالي»</string>
+    <string name="mobile_settings_pin_chips_summary">تبقى الفلاتر أعلى قائمة «التالي» أسفل المشغّل مباشرةً أثناء التمرير</string>
     <string name="mobile_settings_player_menu">قائمة المشغّل</string>
-    <string name="mobile_settings_player_menu_summary">العناصر التي تظهر في قائمة الترس للفيديوهات وShorts</string>
-    <string name="mobile_settings_player_menu_note">أوقف ما لا تستخدمه في قائمة الترس. يبقى خيار «المزيد» دائمًا، ولا يظهر العنصر إلا حيث ينطبق.</string>
+    <string name="mobile_settings_player_menu_summary">العناصر التي تظهر في قائمة الترس أو ضمن «المزيد» أو تُخفى، للفيديوهات وShorts</string>
+    <string name="mobile_settings_player_menu_note">اختر مكان كل عنصر: قائمة الترس نفسها، أو قسم «المزيد»، أو مخفي. لا يظهر العنصر إلا حيث ينطبق.</string>
+    <string name="mobile_settings_player_menu_main">القائمة الرئيسية</string>
     <string name="mobile_feed_new_uploads">فيديوهات جديدة: %d</string>
     <string name="mobile_settings_romanized_lyrics">كلمات الأغاني بالحروف اللاتينية</string>
     <string name="mobile_settings_romanized_lyrics_summary">تحت كل سطر بالتاميلية أو الهندية أو الكورية وغيرها، الكلمات نفسها بحروف إنجليزية</string>
@@ -1066,6 +1074,7 @@
     <string name="discord_addon_remove">إزالة</string>
     <string name="discord_account">حساب Discord</string>
     <string name="discord_signed_out">لم يتم تسجيل الدخول</string>
+    <string name="discord_signed_out_by">أنهى Discord جلسة الدخول هذه. سجّل الدخول من جديد</string>
     <string name="discord_signed_in">مسجّل الدخول باسم %1$s</string>
     <string name="discord_signed_in_plain">تم تسجيل الدخول</string>
     <string name="discord_signin_title">هل تريد تسجيل الدخول إلى Discord؟</string>
@@ -1095,7 +1104,7 @@
 
     <!-- issue #740 -->
     <string name="mobile_settings_renderer">عارض الفيديو</string>
-    <string name="mobile_settings_renderer_auto_desc">الخيار الأنسب لكل فيديو: SurfaceView لفيديوهات HDR ومعدل الإطارات العالي، وTextureView للبقية</string>
+    <string name="mobile_settings_renderer_auto_desc">الخيار الأنسب لكل فيديو: SurfaceView لفيديوهات HDR و4K ومعدل الإطارات العالي، وTextureView للبقية</string>
     <string name="mobile_settings_renderer_texture_desc">TextureView دائمًا. الأكثر سلاسة مع حركات المشغّل والزجاج، لكن فيديوهات HDR تفقد مظهر HDR</string>
     <string name="mobile_settings_renderer_surface_desc">SurfaceView دائمًا. أخف على الهاتف ويحافظ على HDR، ويبقى Shorts والمشغّل المصغّر على TextureView</string>
     <string name="mobile_settings_solid">إيقاف الشفافية</string>

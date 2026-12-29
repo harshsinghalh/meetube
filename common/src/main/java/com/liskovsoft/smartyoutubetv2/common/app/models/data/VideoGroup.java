@@ -9,6 +9,7 @@ import com.liskovsoft.sharedutils.prefs.GlobalPreferences;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoStateService;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoStateService.State;
 import com.liskovsoft.smartyoutubetv2.common.misc.NetPath;
+import com.liskovsoft.smartyoutubetv2.common.misc.ProfileLimits;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
 
 import java.util.ArrayList;
@@ -489,7 +490,8 @@ public class VideoGroup {
     }
 
     public void add(int idx, Video video) {
-        if (video == null || video.isEmpty() || isChannelBlocked(video) || isWatchedAndRecommended(video)) {
+        if (video == null || video.isEmpty() || isChannelBlocked(video) || isWatchedAndRecommended(video)
+                || ProfileLimits.hides(video, getType())) { // MEETUBE(profiles)
             return;
         }
 
@@ -530,17 +532,11 @@ public class VideoGroup {
         return blockedChannelData.containsChannel(channelId, channelName);
     }
 
+    /**
+     * Autoplay takes the first of Up next, so finished videos stay out of it. Home shows them unless
+     * "Hide watched videos on Home" is on: BaseMediaGroup leaves them out then (issue #773).
+     */
     private boolean isWatchedAndRecommended(Video video) {
-        if (video == null) {
-            return false;
-        }
-
-        int type = getType();
-
-        if (type != MediaGroup.TYPE_HOME && type != MediaGroup.TYPE_SUGGESTIONS) {
-            return false;
-        }
-
-        return video.percentWatched > 95;
+        return video != null && getType() == MediaGroup.TYPE_SUGGESTIONS && video.percentWatched > 95;
     }
 }

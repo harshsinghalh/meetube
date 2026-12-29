@@ -22,6 +22,7 @@
     <string name="mobile_player_zoom_original">Original</string>
     <string name="mobile_player_more">Mai multe opțiuni</string>
     <string name="mobile_menu_more">Mai multe</string>
+    <string name="mobile_menu_customize">Personalizează meniul</string>
     <string name="mobile_menu_watch_regular">Vezi în playerul normal</string>
     <string name="mobile_player_skip_segment">Sari peste</string>
     <string name="mobile_shorts_rest_title">Nu câștigi, fiule??</string>
@@ -114,6 +115,8 @@
     <string name="mobile_comments_show_less">Arată mai puține</string>
     <string name="mobile_comments_open_replies">Deschide răspunsurile</string>
     <string name="mobile_comments_copy">Copiază comentariul</string>
+    <string name="mobile_live_chat_copy_name">Copiază numele</string>
+    <string name="mobile_live_chat_action_failed">Acțiunea nu a reușit. Încearcă din nou.</string>
     <string name="mobile_comments_copied">Comentariul a fost copiat</string>
     <string name="mobile_comments_like">Apreciază comentariului</string>
     <string name="mobile_comments_unlike">Elimină aprecierea</string>
@@ -248,6 +251,8 @@
     <string name="mobile_you_pinned">Fixat</string>
     <string name="mobile_settings_experimental">Experimental</string>
     <string name="mobile_settings_gestures">Gesturi</string>
+    <string name="mobile_settings_gesture_fullscreen">Glisează pentru ecran complet</string>
+    <string name="mobile_settings_gesture_fullscreen_summary">În sus pe videoclip pentru a intra, în jos la mijloc pentru a ieși</string>
     <string name="mobile_settings_gesture_brightness">Glisează pentru luminozitate</string>
     <string name="mobile_settings_gesture_brightness_summary">Sus și jos, în stânga videoclipului afișat pe ecranul complet</string>
     <string name="mobile_settings_gesture_remember_brightness">Ține minte luminozitatea</string>
@@ -347,6 +352,8 @@
     <string name="mobile_dislike_removed">S-a eliminat „Nu-mi place”</string>
     <string name="mobile_rate_not_ready">Se încarcă încă acest videoclip. Încearcă din nou peste câteva momente.</string>
     <string name="mobile_rating_not_saved">Nu s-a putut salva evaluarea ta. Verifică conexiunea și încearcă din nou.</string>
+    <string name="mobile_download_waiting_title">Descărcări în pauză deocamdată</string>
+    <string name="mobile_download_waiting_text">Rămase de descărcat: %1$d. Restul continuă de la sine.</string>
     <string name="mobile_download_started">Descărcarea a început</string>
     <string name="mobile_download_started_size">Descărcarea a început • %1$s</string>
     <string name="mobile_download_done">Descărcat</string>
@@ -367,6 +374,11 @@
     <string name="mobile_download_error_link">Linkul de descărcare a expirat. Atinge pentru a încerca din nou.</string>
     <string name="mobile_download_done_title">Descărcare finalizată</string>
     <string name="mobile_download_retry">Reîncearcă descărcarea</string>
+    <string name="mobile_download_again">Descarcă din nou</string>
+    <string name="mobile_download_keep_both">Păstrează ambele</string>
+    <string name="mobile_download_keep_both_description">Noua descărcare se salvează lângă cea veche</string>
+    <string name="mobile_download_replace">Înlocuiește</string>
+    <string name="mobile_download_replace_description">Descărcarea veche se șterge după ce se termină cea nouă</string>
     <string name="mobile_download_cancel">Anulează descărcarea</string>
     <string name="mobile_download_delete">Șterge descărcarea</string>
     <string name="mobile_download_delete_all">Șterge toate descărcările</string>

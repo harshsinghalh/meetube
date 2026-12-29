@@ -34,6 +34,7 @@ import com.liskovsoft.smartyoutubetv2.tv.R;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 
 /**
@@ -49,6 +50,15 @@ public class LiveChatAdapter extends RecyclerView.Adapter<LiveChatAdapter.VH> {
     private static final int MEMBER_BODY_COLOR = 0xFF0F9D58;
 
     private final List<ChatItem> mItems = new ArrayList<>();
+    private final OnMessageClick mClick;
+
+    interface OnMessageClick {
+        void onMessageClick(ChatItem item);
+    }
+
+    LiveChatAdapter(OnMessageClick click) {
+        mClick = click;
+    }
 
     public void setItems(List<ChatItem> items) {
         mItems.clear();
@@ -71,6 +81,28 @@ public class LiveChatAdapter extends RecyclerView.Adapter<LiveChatAdapter.VH> {
             notifyItemRangeRemoved(0, TRIM_ROWS);
         }
         return mItems.size();
+    }
+
+    /** Whether {@code removed} ({@link ChatItem#TYPE_REMOVED}) takes this message down. */
+    static boolean isTakenDown(ChatItem item, ChatItem removed) {
+        return removed.getId() != null ? removed.getId().equals(item.getId())
+                : removed.getAuthorChannelId() != null && removed.getAuthorChannelId().equals(item.getAuthorChannelId());
+    }
+
+    /** #800: the welcome notice gets a new id each time the chat is opened, so notices go by their text. */
+    static boolean isSame(ChatItem a, ChatItem b) {
+        return a.getType() == ChatItem.TYPE_NOTICE && b.getType() == ChatItem.TYPE_NOTICE
+                ? Objects.equals(a.getMessage(), b.getMessage())
+                : a.getId() != null && a.getId().equals(b.getId());
+    }
+
+    void remove(ChatItem removed) {
+        for (int i = mItems.size() - 1; i >= 0; i--) {
+            if (isTakenDown(mItems.get(i), removed)) {
+                mItems.remove(i);
+                notifyItemRemoved(i);
+            }
+        }
     }
 
     /** The row of the message with this id, -1 when it isn't here. */
@@ -103,7 +135,7 @@ public class LiveChatAdapter extends RecyclerView.Adapter<LiveChatAdapter.VH> {
 
     @Override
     public void onBindViewHolder(@NonNull VH holder, int position) {
-        holder.bind(mItems.get(position));
+        holder.bind(mItems.get(position), mClick);
     }
 
     @Override
@@ -133,10 +165,10 @@ public class LiveChatAdapter extends RecyclerView.Adapter<LiveChatAdapter.VH> {
             }
         }
 
-        void bind(ChatItem item) {
+        void bind(ChatItem item, OnMessageClick click) {
             loadAvatar(mAvatar, item.getAuthorPhoto());
             String name = item.getType() == ChatItem.TYPE_NOTICE ? null : item.getAuthorName();
-            itemView.setOnClickListener(TextUtils.isEmpty(name) ? null : v -> copyName(v.getContext(), name));
+            itemView.setOnClickListener(TextUtils.isEmpty(name) ? null : v -> click.onMessageClick(item));
             itemView.setClickable(!TextUtils.isEmpty(name));
             if (mHeader != null) {
                 bindCard(item);
@@ -182,7 +214,7 @@ public class LiveChatAdapter extends RecyclerView.Adapter<LiveChatAdapter.VH> {
     }
 
     /** #576: a tap on a message copies who wrote it, to answer them. */
-    private static void copyName(Context context, String name) {
+    static void copyName(Context context, String name) {
         android.content.ClipboardManager clipboard =
                 (android.content.ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
         if (clipboard == null) return;
