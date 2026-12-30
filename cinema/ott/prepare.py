@@ -132,6 +132,8 @@ def adapt(root):
     studio.install(code, change)
     import pins
     pins.install(code, change)
+    import streaming
+    streaming.install(code, root / "core/src/main/java/com/euthopiar/core", change)
 
 def prepare(repo):
     ROOT.mkdir(parents=True, exist_ok=True)

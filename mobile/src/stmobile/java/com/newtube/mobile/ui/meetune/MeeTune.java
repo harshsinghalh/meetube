@@ -1928,10 +1928,17 @@ public final class MeeTune {
      * line, in MeeTune and in MeeTube's lyrics. Off by default: whoever reads the script needs none.
      */
     public static boolean romanizedLyrics(Context context) {
+        if (LyricsStudio.linked(context))
+            return context.getSharedPreferences("aether", Context.MODE_PRIVATE).getBoolean("romanise", true);
         return prefs(context).getBoolean("romanized_lyrics", false);
     }
 
     public static void setRomanizedLyrics(Context context, boolean on) {
+        if (LyricsStudio.linked(context)) {
+            android.os.Bundle patch = new android.os.Bundle();
+            patch.putBoolean("roman", on);
+            AetherMode.settings(context, patch);
+        }
         prefs(context).edit().putBoolean("romanized_lyrics", on).apply();
     }
 

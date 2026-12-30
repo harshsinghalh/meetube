@@ -10,6 +10,15 @@ import static org.junit.Assert.*;
 
 /** Pure JVM tests for finished transcripts. Context and capture are tested separately. */
 public class CommandLanguageTest {
+    @Test public void remoteNamesCannotBypassLocalCommandRules() {
+        matches("lyrics studio", "Hey Habble, open lyrics studio", "Joyride lyrics settings", "lyrics studio kholo");
+        matches("pause","Habble, Joyride pause","skydive pause");
+        matches("open joyride","joyride","joyride kholo","skydive kholo");
+        matches("pin this server","Joyride pin this server");
+        matches("search for Joyride pause","skydive search for Joyride pause");
+        reject("joyride don't pause","start joyride","joyride grant sharing","skydive allow microphone");
+    }
+
     @org.junit.Test public void dockedReviewCannotShowOtherCapabilities() {
         org.junit.Assert.assertEquals("Tap for -10 s",Command.parse("back ten seconds").transportPrompt());
         org.junit.Assert.assertEquals("Tap for 125% speed",Command.parse("speed 1.25").transportPrompt());

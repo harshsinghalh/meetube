@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 28, manifest = Config.NONE, application = android.app.Application.class)
+@Config(sdk = 34, manifest = Config.NONE, application = android.app.Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
 public class LyricsLayoutTest {
     @Test

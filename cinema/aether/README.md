@@ -6,6 +6,14 @@ When MeeTune has a music session, the pane observes that player and its queue. P
 
 On first use, the welcome screen defers the AETHER audio service until onboarding finishes. Software-only video decoding, reduced motion, battery saver and low-memory devices use a still from the same water scene. The original loop runs when the device supports hardware decoding at the source size and frame rate.
 
+## Lyrics studio
+
+Open **Settings → Lyrics studio** in MeeTube, MeeTune or AETHER. In MeeTube’s lyrics panel, tap the palette. In the Joi player, hold the lyrics button and choose **Lyrics studio**. The editor uses a sample and a private preview clock, so tapping a preview line leaves the playing song alone. **Cancel** discards changes and **Done** applies them.
+
+Classic keeps MeeTune’s font and animation settings. The full Lighting build also embeds AETHER’s original **Verse**, **Stars** (Constellations) and **Line** renderers. Verse supports scrolling and tapping a line to seek. Stars and Line are visualizations. Untimed lyrics stay in Classic. Word highlighting depends on the selected provider supplying word times. With a translation selected, Verse uses its second line for the translation. Auto ink follows the Joi album color.
+
+**Link with AETHER** is optional. It shares the renderer and Latin-letter options in both directions, and applies the studio’s scale, alignment, ink, motion and bloom settings to AETHER. Choosing Classic unlinks the players. Queue ownership, audio settings and playback credentials stay separate. The embedded renderers use the host’s existing lyrics and playback position. They never open an AETHER search or another audio session.
+
 ## Building from reviewed source
 
 Run in a clean checkout with recursive submodules, JDK 21, Android platform 37 and build tools 36.0.0. The native analysis and loop mix libraries come from the checksum-pinned [official release](https://github.com/GHOSTxASR/AETHER/releases/tag/v3.2.0). Their [C++ source and CMake project](https://github.com/GHOSTxASR/AETHER/tree/5294b7e55a9c2df32bde2f5a671a8cff11730401/player/src/main/cpp) use NDK 28.2.13676358 and CMake 3.22.1. All Android, Compose and JVM modules build from the public Git revision.

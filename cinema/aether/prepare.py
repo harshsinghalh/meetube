@@ -15,6 +15,34 @@ def change(path, old, new):
     if s.count(old) != 1: raise ValueError((path, old))
     path.write_text(s.replace(old,new))
 
+def install_lyrics(here, app):
+    lyrics = app/"ui/lyrics"
+    shutil.copyfile(here/"LightingLyrics.kt", lyrics/"LightingLyrics.kt")
+    change(app/"ui/settings/Settings.kt", '                Choice(\n                    title = "How lyrics are drawn",',
+        """                Way("Lyrics studio", "Preview the three lyric animations and share the look with MeeTune.", "Edit") {
+                    app.aether.LightingPane.command("lyrics")
+                }
+                Choice(
+                    title = "How lyrics are drawn",""")
+    sky = lyrics/"Constellations.kt"
+    change(sky, "private fun Constellations(", "internal fun Constellations(")
+    change(sky, "lines.drop(i + 1).firstOrNull()?.startMs", "lines.getOrNull(i + 1)?.startMs")
+    change(sky, "    Box(Modifier.fillMaxSize().background(Ink.Black)) {",
+        "    LightingLyrics.SharedLook {\n    Box(Modifier.fillMaxSize().background(Ink.Black)) {")
+    change(sky, "}\n\n@Composable\nprivate fun Quiet(", "    }\n}\n\n@Composable\nprivate fun Quiet(")
+    verse = lyrics/"Verse.kt"
+    change(verse, "val glowing = !reduce &&", "val glowing = LocalLyricLook.current.bloom && !reduce &&")
+    change(verse, "val style = Lead.copy(textAlign = if (alignEnd)",
+        "val style = Lead.copy(textAlign = if (!duet && LocalLyricLook.current.center) TextAlign.Center else if (alignEnd)")
+    change(verse, "    if (line.isWordSynced) {\n        // Every timed",
+        "    val ink = LocalLyricLook.current.ink\n    if (line.isWordSynced) {\n        // Every timed")
+    change(verse, "    Box(modifier, contentAlignment = if (alignEnd)",
+        "    val ink = LocalLyricLook.current.ink\n    Box(modifier, contentAlignment = if (alignEnd)")
+    change(verse, "color = { Ink.White.copy(alpha = lit) }", "color = { ink.copy(alpha = lit) }")
+    change(verse, "color = { Ink.White.copy(alpha = dimAlpha()) }", "color = { ink.copy(alpha = dimAlpha()) }")
+    if verse.read_text().count("color = { Ink.White }") != 2: raise ValueError("Verse colours changed upstream")
+    verse.write_text(verse.read_text().replace("color = { Ink.White }", "color = { ink }"))
+
 def prepare(repo, apk):
     root.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory() as td:
@@ -74,6 +102,7 @@ def prepare(repo, apk):
     here=Path(__file__).resolve().parent
     (app/"MainActivity.kt").unlink()
     shutil.copyfile(here/"LightingPane.kt",app/"LightingPane.kt")
+    install_lyrics(here, app)
     shutil.copyfile(here/"LightingWelcome.kt",app/"LightingWelcome.kt")
     change(app/"ui/onboarding/Onboarding.kt", "private fun Water(modifier: Modifier) {",
         """private fun Water(modifier: Modifier) {

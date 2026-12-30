@@ -94,6 +94,20 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
     public static void lockChanged(Activity a) {
         if(instance!=null && instance.dock!=null && instance.dock.a==a) instance.dock.update();
     }
+    private static java.lang.ref.WeakReference<Activity> localTarget;
+    private static long localDeadline;
+
+    static void returnFromJoyride(Activity a) {
+        if (instance==null || blocked(a)) return;
+        if (a instanceof HableSettings) {
+            a.startActivity(new Intent(a,HableEntry.class).putExtra("lighting.type",true));
+            return;
+        }
+        localTarget=new java.lang.ref.WeakReference<>(a);
+        localDeadline=SystemClock.elapsedRealtime()+5000;
+        if(instance.dock!=null && instance.dock.a==a) instance.dock.update();
+    }
+
     @Override public void onActivityResumed(Activity a) {
         if(dock!=null){ dock.close(); dock=null; }
         if(lease!=null){lease.close();lease=null;}
@@ -152,6 +166,16 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
         if(blocked(a) || !Objects.equals(session(a),expected)) return "Screen changed. Try again.";
         if(cmd.kind==Command.Kind.JOYRIDE)
             return JoyrideAccess.open(a) ? "Opening Joyride" : "Unavailable. Joyride needs Android 13 or later on ARM.";
+        if(ott!=null || a instanceof OttPlayer) {
+            // Use the host activity in its own process. Do not initialize
+            // MeeTune playback or read its preferences in the OTT process.
+            if(cmd.kind==Command.Kind.TUNES || cmd.kind==Command.Kind.AETHER) {
+                Intent intent=new Intent(a,MeeTuneActivity.class);
+                if(cmd.kind==Command.Kind.AETHER) intent.putExtra("lighting.mode",true);
+                a.startActivity(intent);
+                return cmd.kind==Command.Kind.AETHER?"Opening AETHER":"Opening MeeTune";
+            }
+        }
         if(a instanceof OttPlayer player)return player.hableCommand(cmd);
         if(ott!=null){
             String reply=ott.command(a,cmd.kind.name(),cmd.amount,cmd.text);
@@ -161,6 +185,10 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
                 return "My OTT settings";
             }
             return "Use the My OTT player controls";
+        }
+        if(cmd.kind==Command.Kind.LYRIC_STYLE){
+            com.newtube.mobile.ui.meetune.LyricsStudio.show(a,null);
+            return "Lyrics studio";
         }
         if(a instanceof MeeTuneActivity){
             String answer=((MeeTuneActivity)a).hableCommand(cmd);
@@ -246,6 +274,14 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
             if(blocked && panel!=null) panel.dismiss();
             if(resting!=null && (blocked || videoScreen()))unpark();
             boolean visible=!blocked && panel==null && a.hasWindowFocus();
+            if(visible && ((localTarget!=null && localTarget.get()==a && SystemClock.elapsedRealtime()<localDeadline)
+                    || (pending && a instanceof HableEntry && a.getIntent().getBooleanExtra("lighting.type",false)))){
+                localTarget=null;
+                pending=false;
+                a.getIntent().removeExtra("lighting.type");
+                open(false,true);
+                return;
+            }
             if(visible && pending){
                 pending=false;
                 open(false);
@@ -316,7 +352,8 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
         void unpark(){
             if(resting!=null){root.removeView(resting);resting=null;}
         }
-        void open(boolean auto){
+        void open(boolean auto){open(auto,false);}
+        void open(boolean auto,boolean type){
             if(closed || panel!=null || profile==null || !a.hasWindowFocus() || blocked(a)) return;
             stop();
             unpark();
@@ -329,7 +366,8 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
                 update();
             });
             panel.show();
-            if(profile.voice) panel.startVoice(auto);
+            if(type) panel.openEditor();
+            else if(profile.voice) panel.startVoice(auto);
             com.newtube.mobile.ui.common.Prism.pulseAll();
         }
         @Override public void onWindowFocusChanged(boolean focus){update();}

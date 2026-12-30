@@ -20,6 +20,12 @@ final class JoiToolIcon extends Drawable {
     static Drawable forTool(String label) {
         String d;
         switch (label) {
+            case "Undo": d="M9 4L3 10L9 16 M3 10H15A5 5 0 0 1 15 20H12"; break;
+            case "Redo": d="M15 4L21 10L15 16 M21 10H9A5 5 0 0 0 9 20H12"; break;
+            case "More design options": d="M4 12h.5 M12 12h.5 M20 12h.5"; break;
+            case "Wrap": d="M3 6H21 M3 12H17a4 4 0 0 1 0 8H10 M13 17L10 20L13 23 M3 18H5"; break;
+            case "Style": d="M6 5H13A3.5 3.5 0 1 1 13 12H6Z M6 12H15A3.5 3.5 0 1 1 15 19H6Z"; break;
+            case "Font": d="M4 9V5H20V9 M12 5V19 M8 19H16"; break;
             case "Artwork": d="M3 5H21V19H3Z M3 16L9 10L15 16L18 13L21 16 M16 8h.5"; break;
             case "Filter": d="M12 12a5 5 0 1 0 0 -10a5 5 0 0 0 0 10 M8 20a5 5 0 1 0 0 -10a5 5 0 0 0 0 10 M16 20a5 5 0 1 0 0 -10a5 5 0 0 0 0 10"; break;
             case "Adjust": d=JoiButton.Icon.TUNE.path; break;
@@ -42,7 +48,9 @@ final class JoiToolIcon extends Drawable {
             case "Zoom": d=JoiButton.Icon.SEARCH.path+" M7 10H13 M10 7V13"; break;
             default: return null;
         }
-        return new JoiToolIcon(d);
+        JoiToolIcon icon=new JoiToolIcon(d);
+        if ("More design options".equals(label)) icon.ink.setStrokeWidth(3f);
+        return icon;
     }
 
     @Override public void draw(Canvas c) {
@@ -55,6 +63,7 @@ final class JoiToolIcon extends Drawable {
         c.drawPath(path,ink);
         c.restoreToCount(save);
     }
+    @Override public void setTint(int color) { ink.setColor(color); invalidateSelf(); }
     @Override public void setAlpha(int alpha) { ink.setAlpha(alpha);invalidateSelf(); }
     @Override public void setColorFilter(ColorFilter filter) { ink.setColorFilter(filter);invalidateSelf(); }
     @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }

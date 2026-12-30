@@ -140,6 +140,10 @@ final class JoiDeck extends FrameLayout {
     private com.newtube.mobile.ui.meetune.JoiStyle design = com.newtube.mobile.ui.meetune.JoiStyle.playing(getContext(),null);
     void design(String id) { design = com.newtube.mobile.ui.meetune.JoiStyle.playing(getContext(), id); }
     int lyricsInk() { return design.lyricsInk(); }
+    void lyricsOptions(Runnable show) {
+        lyrics.setOnLongClickListener(v -> { show.run(); return true; });
+        if (android.os.Build.VERSION.SDK_INT >= 26) lyrics.setTooltipText("Hold for lyrics options");
+    }
     void styleLyrics(TextView line) { design.type(line,3); }
 
     void colour(int colour) {

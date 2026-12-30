@@ -6,13 +6,15 @@ import android.os.Looper
 import com.dokar.quickjs.QuickJs
 import com.dokar.quickjs.binding.function
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.util.UUID
 import java.util.concurrent.Executors
 
 /** A single queue owns the JS heap. The peer can only supply data, never source. */
 internal class SkydiveCalls(
-    context: Context, private val send: (String) -> Unit,
+    context: Context, private val trace: SessionTrace, private val send: (String) -> Unit,
     private val activate: () -> Unit, private val end: (Outcome) -> Unit,
     private val dispatch: (String, JSONObject, (Boolean) -> Unit) -> Unit,
 ) : AutoCloseable {
@@ -22,6 +24,11 @@ internal class SkydiveCalls(
     private val main = Handler(Looper.getMainLooper())
     private val alarms = mutableMapOf<Long, Runnable>()
     private var js: QuickJs? = null
+    // QuickJs.evaluate suspends. Even on one dispatcher a second coroutine
+    // can replace the pending message, or close the engine between jobs.
+    private val evaluating = Mutex()
+    private val initialized = CompletableDeferred<Boolean>()
+    private val installed = CompletableDeferred<Boolean>()
     private lateinit var pump: ByteArray
     private var current = ""
     @Volatile private var closed = false
@@ -34,6 +41,11 @@ internal class SkydiveCalls(
                 engine.function("randomUUID") { UUID.randomUUID().toString() }
                 engine.function("takeMessage") { current }
                 engine.function("utf8Size") { (it[0] as String).toByteArray().size }
+                engine.function("reportValidation") { args ->
+                    if (!closed) trace.validation(args[0] as String, args[1] as String)
+                    Unit
+                }
+                engine.function("protocolReady") { installed.complete(true); Unit }
                 engine.function("activate") { if (!closed) main.post(activate); Unit }
                 engine.function("endCall") { args ->
                     val outcome = when {
@@ -79,30 +91,48 @@ internal class SkydiveCalls(
                 }
                 engine.evaluate<Unit>("const timing = " + asset("skydive/timing.json") + ";\n" + code + "\nvoid 0;")
                 pump = engine.compile("pump()", "message.js")
+                initialized.complete(true)
             } catch (e: Exception) {
+                initialized.complete(false)
+                installed.complete(false)
                 android.util.Log.e("Joyride", "Protocol initialization failed " + e.javaClass.simpleName)
                 main.post { end(Outcome.FAILED) }
             }
         }
     }
 
+    // Remote descriptions can open the channel immediately. Wait for the JS
+    // session to bind this answer before allowing the first packet through.
+    suspend fun prepare(config: JSONObject): Boolean {
+        if (closed) return false
+        post("start", config)
+        return withTimeout(5000) { installed.await() } && !closed
+    }
+
     fun post(type: String, value: Any? = null, id: Long = 0) {
         if (closed) return
         scope.launch {
-            if (closed) return@launch
-            if (type == "alarm") alarms.remove(id)
-            current = JSONObject().put("type", type).put("value", value).put("id", id).toString()
-            try { js?.evaluate<Unit>(pump) }
-            catch (_: Exception) { main.post { end(Outcome.FAILED) } }
-            finally { current = "" }
+            if (!initialized.await() || closed) return@launch
+            evaluating.withLock {
+                if (closed) return@withLock
+                if (type == "alarm") alarms.remove(id)
+                current = JSONObject().put("type", type).put("value", value).put("id", id).toString()
+                try { js?.evaluate<Unit>(pump) }
+                catch (_: Exception) { main.post { end(Outcome.FAILED) } }
+                finally { current = "" }
+            }
         }
     }
 
     override fun close() {
         closed = true
+        installed.complete(false)
         scope.launch {
-            alarms.values.forEach { main.removeCallbacks(it) }
-            js?.close()
+            initialized.await()
+            evaluating.withLock {
+                alarms.values.forEach { main.removeCallbacks(it) }
+                js?.close()
+            }
             worker.close()
         }
     }

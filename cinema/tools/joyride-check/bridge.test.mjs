@@ -155,3 +155,58 @@ test('refusal or mismatched creation before activation stays distinct from netwo
     assert.deepEqual(peer.ended,[[true,false,false,false,code]]);
   }
 });
+
+test('structured refusals beat a queued creation and never reveal server prose', () => {
+  for (const [type, reason, outcome] of [
+    ['session.closed',{error:{code:'invalid_token'}},[true,false,false,false,'SKYDIVE_AUTH']],
+    ['closed','unsupported_platform',[true,false,false,true]],
+    ['session.error',{code:'permission_denied'},[true,true,false,false]],
+    ['session.closed','server_closed',[true,false,false,false,'SKYDIVE_CLOSED']]
+  ]) {
+    const peer = open();
+    assert.equal(peer.installed,1);
+    assert.equal(peer.active,0);
+    peer.event({type,reason,message:'sensitive'});
+    peer.start();
+    assert.deepEqual(peer.ended,[outcome]);
+    assert.deepEqual(peer.calls,[]);
+    assert.deepEqual(peer.sent,[]);
+    assert.equal(peer.alarms.size,0);
+    assert.equal(peer.active,0);
+  }
+});
+
+test('immediate matching packets after install can activate only their own session', () => {
+  for (let i=0; i<200; ++i) {
+    const peer=open(i%2 ? 'test' : '');
+    assert.equal(peer.installed,1);
+    assert.equal(peer.active,0);
+    peer.start();
+    if (i%2) {
+      assert.equal(peer.active,0);
+      peer.acknowledge(peer.sent[0]);
+    }
+    assert.equal(peer.active,1);
+    peer.event({type:'closed',reason:'server_closed'});
+    assert.equal(peer.ended.length,1);
+    assert.equal(peer.alarms.size,0);
+  }
+});
+
+test('201 then one channel validation error cannot enable capture or leak a private param', () => {
+  for (const [param, field, flag] of [
+    ['session.computer.platform','platform','SKYDIVE_PLATFORM'],
+    ['session.computer.keyboard.keys','keyboard','SKYDIVE_SCHEMA'],
+    ['session.computer.command_extensions','command_extensions','SKYDIVE_SCHEMA'],
+    ['session.computer.sensitive-key','other','SKYDIVE_SCHEMA'],
+    [undefined,'other','SKYDIVE_SCHEMA']
+  ]) {
+    const peer = open();
+    peer.event({type:'error',error:{code:'invalid_value',param,message:'sensitive'}});
+    assert.deepEqual(peer.validation,[['invalid_value',field]]);
+    assert.deepEqual(peer.ended,[flag==='SKYDIVE_PLATFORM' ? [true,false,false,true] : [true,false,false,false,flag]]);
+    assert.equal(peer.active,0);
+    assert.equal(peer.sent.length,0);
+    assert.equal(peer.calls.length,0);
+  }
+});

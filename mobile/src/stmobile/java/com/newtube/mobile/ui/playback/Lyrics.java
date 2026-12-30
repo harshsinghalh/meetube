@@ -180,6 +180,12 @@ final class Lyrics {
         return mTranslations.containsKey(language);
     }
 
+    @Nullable
+    String translation(int line, String language) {
+        Map<String, String> byLine = mTranslations.get(language);
+        return byLine == null ? null : byLine.get(lines.get(line));
+    }
+
     /** Fetches the translation to {@code language}; {@code done}, on the main thread, gets whether it is in hand. */
     void translate(String language, Consumer<Boolean> done) {
         if (translated(language)) {
@@ -346,13 +352,12 @@ final class Lyrics {
         Handler main = new Handler(Looper.getMainLooper());
         android.content.Context app = context.getApplicationContext();
         POOL.execute(() -> {
-            // MEETUNE(local music): a file's own lyrics first, with no network; its plain ones only
-            // when no source has timed ones.
+            // A local file with its own words opens offline. Online timed providers remain in the chooser.
             boolean local = LocalLyrics.is(videoId);
             Lyrics own = local ? LocalLyrics.read(app, videoId, fallbackTitle, fallbackArtist) : null;
             int seconds = local ? LocalLyrics.seconds(app, videoId) : 0;
             Song found = null;
-            if (own == null || own.times == null) {
+            if (own == null) {
                 try {
                     found = find(videoId, fallbackTitle, fallbackArtist, seconds);
                 } catch (Exception ignored) {
@@ -360,13 +365,10 @@ final class Lyrics {
                 }
             }
             if (own != null) {
-                Lyrics online = found != null ? found.lyrics(found.shown) : null;
-                if (found == null) {
-                    found = new Song(new LyricsSources.Query(cleanTitle(fallbackTitle, fallbackArtist), fallbackArtist, seconds, null),
-                            false, seconds > 0, null);
-                }
+                found = new Song(new LyricsSources.Query(cleanTitle(fallbackTitle, fallbackArtist), fallbackArtist, seconds, null),
+                        false, seconds > 0, null);
                 found.own = own;
-                if (online == null || online.times == null) found.show(OWN);
+                found.show(OWN);
             }
             if (found != null) {
                 sFound.put(videoId, found);

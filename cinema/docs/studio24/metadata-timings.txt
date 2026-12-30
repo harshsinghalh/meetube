@@ -1,0 +1,4 @@
+multivariant_with_redundant_variants_and_renditions audio=[de] IO-switch-us=31156.598 cold-parse-us=225323.023 warm-p50-us=800.818 warm-p95-us=27744.662
+live_low_latency_multivariant_with_audio_renditions audio=[en, de] IO-switch-us=124500.255 cold-parse-us=1071134.774 warm-p50-us=216.853 warm-p95-us=9207.338
+sample_mpd_labels audio=[] IO-switch-us=168369.021 cold-parse-us=707364.657 warm-p50-us=6329.575 warm-p95-us=27832.094
+sample_mpd_stream_keys audio=[] IO-switch-us=176521.227 cold-parse-us=182460.822 warm-p50-us=3538.28 warm-p95-us=15656.664

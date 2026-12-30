@@ -1,0 +1,9 @@
+bcf904e504d48283f5d110b76b36fb7625ccba97244251b4a9f040f39689cea6  MeeTube-Lighting-1.0.24.apk
+ 49.698 I Choreographer: Skipped 34 frames!  The application may be doing too much work on its main thread.
+ 64.912 I Choreographer: Skipped 34 frames!  The application may be doing too much work on its main thread.
+ 67.710 Drawn("io.github.harshsinghalh.meetube.lighting/com.newtube.mobile.ui.settings.MobileSetupActivity")
+ 68.507 I Choreographer: Skipped 95 frames!  The application may be doing too much work on its main thread.
+ 68.592 Idle("com.newtube.mobile.ui.settings.MobileSetupActivity")
+169.709 jank startup: 56 pictures, ms of work for each: mean 1600.86, half 281.55, 95% 2905.27, worst 40947.13; drawing 139.74; late 56; together 89648 ms; from a touch to the next picture: mean 0.0 ms, worst 0.0; seen 0.0 a second, 0% uneven, 0.0 ms off; for helpers 0 ms; overdue 22, over 50 ms 12, longest 223.6 ms
+174.738 jank sample: 3 pictures, ms of work for each: mean 150.46, half 154.99, 95% 178.81, worst 178.81; drawing 112.63; late 3; together 451 ms; from a touch to the next picture: mean 0.0 ms, worst 0.0; seen 0.0 a second, 0% uneven, 0.0 ms off; for helpers 0 ms; overdue 2, over 50 ms 1, longest 198.0 ms
+TINY-RESULT 0

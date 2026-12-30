@@ -47,6 +47,11 @@ object LightingPane {
             flag("haptic", haptics.value, ::setHaptics)
             flag("artist", artistArt.value, ::setArtistArt)
             flag("words", coverWords.value, ::setCoverWords)
+            flag("roman", romanise.value, ::setRomanise)
+            flag("latin", latinFirst.value, ::setLatinFirst)
+            val style = patch?.getInt("style", lyricsStyle.value) ?: lyricsStyle.value
+            if (style in 0..2 && style != lyricsStyle.value) setLyricsStyle(style)
+            values.putInt("style", lyricsStyle.value)
             flag("light", coverLight.value, ::setCoverLight)
             flag("screen", fullScreen.value, ::setFullScreen)
             flag("data", efficient.value, ::setEfficient)

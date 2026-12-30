@@ -319,6 +319,158 @@ public class JoiEditorTest {
         }
     }
 
+    private static void layout(View root,int width,int height) {
+        root.measure(View.MeasureSpec.EXACTLY|width,View.MeasureSpec.EXACTLY|height);
+        root.layout(0,0,width,height);
+    }
+    private static void capture(View root,String name) throws Exception {
+        String path=System.getenv("JOI_CAPTURES");
+        if (path==null) return;
+        Bitmap frame=Bitmap.createBitmap(root.getWidth(),root.getHeight(),Bitmap.Config.ARGB_8888);
+        root.draw(new Canvas(frame));
+        try(FileOutputStream stream=new FileOutputStream(path+"/"+name+".png")) {
+            frame.compress(Bitmap.CompressFormat.PNG,100,stream);
+        } finally { frame.recycle(); }
+    }
+
+    @Test public void editingSurvivesResizeAppearanceAndComparison() throws Exception {
+        try (var controller=Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a=controller.get();
+            a.setTheme(R.style.Theme_NewTube);
+            Joi.Option.MOTION.set(a,0);
+            MeeTuneAdapter.Host host=(MeeTuneAdapter.Host)Proxy.newProxyInstance(getClass().getClassLoader(),
+                    new Class[]{MeeTuneAdapter.Host.class},(o,m,args)->null);
+            JoiEditor dialog=new JoiEditor(a,host,JoiEditor.defaultsPreview(a),"VLdesign",
+                    logo->fail("Picker opened"),()->fail("Unexpected save"));
+            dialog.show();
+            try {
+                View root=ReflectionHelpers.getField(dialog,"root");
+                View slot=ReflectionHelpers.getField(dialog,"slot");
+                View scroll=ReflectionHelpers.getField(dialog,"toolScroll");
+                View sample=ReflectionHelpers.getField(dialog,"lyricsSample");
+                tap(root,"FONTS");
+                tap(root,"Lyrics");
+                tap(root,"Serif");
+                assertNotNull(label(root,"Lyrics studio"));
+                assertEquals(View.VISIBLE,sample.getVisibility());
+                tap(root,"ARTWORK");
+                assertEquals(View.GONE,sample.getVisibility());
+                tap(root,"FONTS");
+                assertTrue(label(root,"Serif").isSelected());
+                for (int[] size:new int[][]{{280,512},{720,320},{448,280},{900,720},{405,876}}) {
+                    int w=size[0],h=size[1];
+                    layout(root,w,h);
+                    View nav=ReflectionHelpers.getField(dialog,"nav");
+                    View header=ReflectionHelpers.getField(dialog,"header");
+                    assertTrue(header.getTop()>=0 && nav.getBottom()<=h);
+                    assertTrue(header.getBottom()<=scroll.getTop() && scroll.getBottom()<=nav.getTop());
+                    assertTrue(slot.getWidth()>0 && slot.getHeight()>0 && scroll.getHeight()>0);
+                    if (w>h) assertTrue(slot.getRight()<=scroll.getLeft());
+                    else assertTrue(slot.getBottom()<=scroll.getTop());
+                    assertTrue(nav.getLeft()>=0 && nav.getRight()<=w);
+                    capture(root,"joi-lyrics-"+w);
+                }
+                for (String mode:new String[]{"Sky","Midnight","AMOLED"}) {
+                    ReflectionHelpers.callInstanceMethod(dialog,"menu");
+                    android.app.Dialog menu=ReflectionHelpers.getField(dialog,"popup");
+                    tap(menu.getWindow().getDecorView(),"Editor appearance");
+                    android.app.Dialog surface=ReflectionHelpers.getField(dialog,"popup");
+                    tap(surface.getWindow().getDecorView(),mode);
+                    layout(root,405,876);
+                    capture(root,"joi-"+mode);
+                    assertTrue(label(root,"Serif").isSelected());
+                    View compare=(View)label(root,"Joi editor").getParent();
+                    compare.performClick();
+                    assertNotNull(label(root,"Saved"));
+                    compare.performClick();
+                    assertNotNull(label(root,"Joi editor"));
+                }
+                ((View)ReflectionHelpers.getField(dialog,"undo")).performClick();
+                assertFalse(label(root,"Serif").isSelected());
+                ((View)ReflectionHelpers.getField(dialog,"redo")).performClick();
+                assertTrue(label(root,"Serif").isSelected());
+                assertEquals(0,JoiStyle.read(a,"VLdesign").get("f3"));
+            } finally {
+                dialog.cancel();
+            }
+        }
+    }
+
+    @Test public void hexErrorsAreRecoverableAndSavedOnlyOnDone() {
+        try (var controller=Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a=controller.get();
+            a.setTheme(R.style.Theme_NewTube);
+            Joi.Option.MOTION.set(a,0);
+            MeeTuneAdapter.Host host=(MeeTuneAdapter.Host)Proxy.newProxyInstance(getClass().getClassLoader(),
+                    new Class[]{MeeTuneAdapter.Host.class},(o,m,args)->null);
+            JoiEditor dialog=new JoiEditor(a,host,JoiEditor.defaultsPreview(a),"VLcolor",
+                    logo->fail("Picker opened"),()->{});
+            dialog.show();
+            View root=ReflectionHelpers.getField(dialog,"root");
+            tap(root,"COLORS");
+            tap(root,"Lyrics");
+            tap(root,"HEX");
+            android.app.Dialog popup=ReflectionHelpers.getField(dialog,"popup");
+            View form=popup.getWindow().getDecorView();
+            android.widget.EditText input=(android.widget.EditText)label(form,"#FFFFFF");
+            assertNotNull(input);
+            input.setText("#AB");
+            tap(form,"Apply");
+            assertTrue(popup.isShowing());
+            assertNotNull(input.getError());
+            input.setText("#F3A991");
+            tap(form,"Apply");
+            assertFalse(popup.isShowing());
+            TextView sample=ReflectionHelpers.getField(dialog,"lyricsSample");
+            assertEquals(0xfff3a991,sample.getCurrentTextColor());
+            assertEquals(0,JoiStyle.read(a,"VLcolor").get("c3"));
+            tap(root,"Done");
+            assertEquals(0xfff3a991,JoiStyle.read(a,"VLcolor").get("c3"));
+            assertEquals(0,JoiStyle.read(a,null).get("c3"));
+        }
+    }
+
+    @Test public void aContinuousColorDragIsOneUndoStepAndDoesNotCommit() {
+        try (var controller=Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a=controller.get();
+            a.setTheme(R.style.Theme_NewTube);
+            Joi.Option.MOTION.set(a,0);
+            MeeTuneAdapter.Host host=(MeeTuneAdapter.Host)Proxy.newProxyInstance(getClass().getClassLoader(),
+                    new Class[]{MeeTuneAdapter.Host.class},(o,m,args)->null);
+            JoiEditor dialog=new JoiEditor(a,host,JoiEditor.defaultsPreview(a),null,
+                    logo->fail("Picker opened"),()->fail("Unexpected save"));
+            dialog.show();
+            View root=ReflectionHelpers.getField(dialog,"root");
+            tap(root,"COLORS");
+            tap(root,"Lyrics");
+            layout(root,405,876);
+            View picker=ReflectionHelpers.getField(dialog,"picker");
+            assertTrue(picker.getWidth()>100);
+            long down=android.os.SystemClock.uptimeMillis();
+            for (int i=0;i<=240;i++) {
+                int action=i==0?android.view.MotionEvent.ACTION_DOWN:i==240?
+                        android.view.MotionEvent.ACTION_UP:android.view.MotionEvent.ACTION_MOVE;
+                float x=10f+(picker.getWidth()-20f)*i/240f;
+                var e=android.view.MotionEvent.obtain(down,down+8L*i,action,x,16f,0);
+                try { assertTrue(picker.dispatchTouchEvent(e)); }
+                finally { e.recycle(); }
+            }
+            TextView sample=ReflectionHelpers.getField(dialog,"lyricsSample");
+            int color=sample.getCurrentTextColor();
+            assertNotEquals(android.graphics.Color.WHITE,color);
+            View undo=ReflectionHelpers.getField(dialog,"undo");
+            View redo=ReflectionHelpers.getField(dialog,"redo");
+            assertTrue(undo.isEnabled());
+            undo.performClick();
+            assertFalse(undo.isEnabled());
+            assertEquals(android.graphics.Color.WHITE,sample.getCurrentTextColor());
+            redo.performClick();
+            assertEquals(color,sample.getCurrentTextColor());
+            tap(root,"Cancel");
+            assertFalse(MeeTune.prefs(a).contains(JoiStyle.DEFAULT));
+        }
+    }
+
     @Test public void repeatedEditorOpenAndCancelNeverWritesThrough() {
         try (var controller=Robolectric.buildActivity(ComponentActivity.class).setup()) {
             ComponentActivity a=controller.get();

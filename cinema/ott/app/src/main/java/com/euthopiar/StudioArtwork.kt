@@ -191,7 +191,7 @@ internal fun SettingArt(id: String, tint: Color, enabled: Boolean) {
         "studioSystemFont" -> Icons.Rounded.TextFields
         "black" -> Icons.Rounded.DarkMode
         "material","navStyle" -> Icons.Rounded.Layers
-        "blur","spread","falloff" -> Icons.Rounded.BlurOn
+        "liveGlass","blur","spread","falloff" -> Icons.Rounded.BlurOn
         "labels","titles","words" -> Icons.Rounded.TextFields
         "fixed","fixedTop" -> Icons.Rounded.PushPin
         "weather" -> Icons.Rounded.AutoAwesome
@@ -203,9 +203,9 @@ internal fun SettingArt(id: String, tint: Color, enabled: Boolean) {
         "cards" -> Icons.Rounded.ViewModule
         "radius","outlines","corners","buttonShape" -> Icons.Rounded.CropFree
         "ratings","badges","years" -> Icons.Rounded.Star
-        "Pinned audio language","audioFirst" -> Icons.Rounded.GraphicEq
+        "checkAudio","Pinned audio language","audioFirst" -> Icons.Rounded.GraphicEq
         "Pinned caption language","subsFirst","alwaysCaption" -> Icons.Rounded.ClosedCaption
-        "Pinned server","sourceFirst" -> Icons.Rounded.Dns
+        "showUnchecked","Pinned server","sourceFirst" -> Icons.Rounded.Dns
         "qualityFirst","precision" -> Icons.Rounded.HighQuality
         "tuningFirst","tempo","smooth" -> Icons.Rounded.Speed
         "episodesFirst" -> Icons.Rounded.VideoLibrary

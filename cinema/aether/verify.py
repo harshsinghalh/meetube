@@ -56,6 +56,9 @@ def verify(apk):
                 continue
             require(hashlib.sha256(z.read("assets/"+model)).hexdigest()==digest, "Unexpected Automix model")
         need = {s.encode() for s in ("Lapp/aether/AetherApp;", "Lapp/aether/LightingPane;", "Lapp/aether/LightingWelcomeKt;",
+                "Lapp/aether/ui/lyrics/LightingLyrics;", "Lapp/aether/ui/lyrics/VerseKt;",
+                "Lapp/aether/ui/lyrics/ConstellationsKt;", "Lapp/aether/ui/lyrics/line/ContinuousLineKt;",
+                "Lcom/newtube/mobile/ui/playback/LyricStage;", "Lcom/newtube/mobile/ui/meetune/LyricsStudio;",
                 "Lapp/aether/player/PlaybackService;", "Lcom/newtube/mobile/ui/meetune/AetherMode;", "Lcom/euthopiar/PlaybackPins;",
                 "Lcom/newtube/mobile/ui/meetune/JoiEditor;", "Lcom/newtube/mobile/ott/UpdateActivity;",
                 "Lcom/euthopiar/StudioActivity;", "Lcom/newtube/mobile/ui/playback/LockPanel;")}

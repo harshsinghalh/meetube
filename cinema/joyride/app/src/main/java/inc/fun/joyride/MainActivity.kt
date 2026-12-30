@@ -231,6 +231,9 @@ class MainActivity : ComponentActivity() {
             }
             is HomeView -> {
                 val last = history.current
+                val idle = !live && !pendingStart && !signing && last?.cleaned != false
+                view.alternatives(if (idle && !accessDenied && !awaitingLogin && login.signedIn) ::textSession else null,
+                    if (idle && localReceiver() != null) ::localHabble else null)
                 view.details(if (!live && !signing && !pendingStart && last?.hasError == true)
                     ({ showDiagnostics(last) }) else null)
                 if ((accessDenied || awaitingLogin) && !live) {
@@ -459,6 +462,15 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (history.current?.cleaned == false) return
+        val basic = setup.getBoolean("basic_request", false)
+        options.menu.add(if (basic) "Use full Android request" else "Use basic Android request")
+            .setOnMenuItemClickListener {
+                setup.edit().putBoolean("basic_request", !basic).apply()
+                message = if (basic) "Full request selected. Optional controls and drawing enabled."
+                    else "Basic request selected. Optional controls and drawing off. Tap Start for a new session."
+                refresh()
+                true
+            }
         val hidden = setup.getBoolean(HomeView.HIDE_SHARE_TIP, false)
         options.menu.add(if (hidden) "Show screen sharing tip" else "Hide screen sharing tip").setOnMenuItemClickListener {
             setup.edit().putBoolean(HomeView.HIDE_SHARE_TIP, !hidden).apply()
@@ -505,10 +517,28 @@ class MainActivity : ComponentActivity() {
         options.show()
     }
 
-    private fun startVoice(quick: Boolean = false) {
+    private fun localReceiver() = intent.getParcelableExtra("lighting.habble.return", android.os.ResultReceiver::class.java)
+
+    private fun localHabble() {
+        if (live || pendingStart || history.current?.cleaned == false || isFinishing) return
+        // Empty one-shot callback to the originating screen. No remote command,
+        // account, task or captured content can cross this boundary.
+        localReceiver()?.send(1, null)
+        intent.removeExtra("lighting.habble.return")
+        finish()
+    }
+
+    private fun textSession() {
+        if (dialog != null || live || pendingStart || signing || isFinishing) return
+        dialog = SessionDetails.compose(this, { text ->
+            if (!isFinishing && visible.value === this) startVoice(task = text)
+        }) { dialog = null }
+    }
+
+    private fun startVoice(quick: Boolean = false, task: String = "") {
         if (page != Page.HOME || accessDenied || signing || live || pendingStart) return
         if (!login.signedIn) return show(Page.SIGN_IN)
-        val trace = history.begin(login.revision) ?: return
+        val trace = history.begin(login.revision, task, setup.getBoolean("basic_request", false)) ?: return
         startAttempt = trace
         trace.mark(Stage.CONTROLS)
         quickStart = quick
@@ -534,7 +564,8 @@ class MainActivity : ComponentActivity() {
     private fun requestVoicePermissions() {
         val attempt = startAttempt ?: return
         if (!attempt.mark(Stage.PERMISSIONS)) return
-        val missing = listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+        val missing = listOfNotNull(Manifest.permission.RECORD_AUDIO.takeIf { attempt.voice },
+            Manifest.permission.POST_NOTIFICATIONS)
             .filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isEmpty()) share(attempt)
         else try {
@@ -546,7 +577,7 @@ class MainActivity : ComponentActivity() {
 
     private fun share(attempt: SessionTrace) {
         if (attempt !== startAttempt || !attempt.mark(Stage.CONSENT)) return
-        SkydiveForeground.blocker(this)?.let {
+        SkydiveForeground.blocker(this, voice = attempt.voice)?.let {
             cancelStart(it)
             return
         }
@@ -566,7 +597,7 @@ class MainActivity : ComponentActivity() {
         val attempt = startAttempt ?: return
         if (code != requestCode(MICROPHONE, attempt) || !pendingStart || attempt.reached(Stage.CONSENT)) return
         if (grants.isNotEmpty() && grants.all { it == PackageManager.PERMISSION_GRANTED }) share(attempt)
-        else cancelStart(SkydiveForeground.blocker(this) ?: Failure.CANCELLED)
+        else cancelStart(SkydiveForeground.blocker(this, voice = attempt.voice) ?: Failure.CANCELLED)
         refresh()
     }
 
@@ -575,7 +606,7 @@ class MainActivity : ComponentActivity() {
         val attempt = startAttempt ?: return
         if (code != requestCode(SCREEN, attempt) || !pendingStart || !attempt.reached(Stage.CONSENT) ||
             attempt.reached(Stage.GRANTED)) return
-        val blocker = SkydiveForeground.blocker(this)
+        val blocker = SkydiveForeground.blocker(this, voice = attempt.voice)
         when {
             result != RESULT_OK || data == null -> cancelStart(Failure.CANCELLED)
             !login.signedIn || login.revision != attempt.revision -> cancelStart(Failure.ACCOUNT)
@@ -583,7 +614,7 @@ class MainActivity : ComponentActivity() {
             blocker != null -> cancelStart(blocker)
             !live && attempt.mark(Stage.GRANTED) -> try {
                 startForegroundService(Intent(this, SkydiveForeground::class.java)
-                    .putExtra("projection", data).putExtra("task", "").putExtra("home", !quickStart)
+                    .putExtra("projection", data).putExtra("home", !quickStart)
                     .putExtra("attempt", attempt.number))
                 startAttempt = null
                 pendingStart = false
@@ -606,7 +637,7 @@ class MainActivity : ComponentActivity() {
                 getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
                     ClipData.newPlainText("Joyride session details", diagnostic))
             }
-        }, { finish() }) { dialog = null }
+        }, ::localHabble) { dialog = null }
     }
 
     // Only the private widget alias may request Start. Recents and ordinary launches just open the UI.
@@ -653,6 +684,7 @@ class MainActivity : ComponentActivity() {
 
         private const val MICROPHONE = 1
         private const val SCREEN = 2
+        internal val inFront get() = visible.value != null
         private val visible = MutableStateFlow<MainActivity?>(null)
         private val loginScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineName("ChatGPT sign-in"))
         private const val RETURN_TIMEOUT_MS = 180_000L

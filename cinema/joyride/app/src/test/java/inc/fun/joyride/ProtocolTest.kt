@@ -96,6 +96,12 @@ class ProtocolTest {
         val offer = SkydiveSignaling.offer("sdp")
         assertEquals("skydive", offer.getJSONObject("session").getString("type"))
         assertEquals(0, offer.getJSONObject("transport").getInt("dcid"))
+        val basic = SkydiveSignaling.offer("sdp", true, true)
+        val caps = basic.getJSONObject("session").getJSONObject("computer")
+        assertEquals("android", caps.getString("platform"))
+        assertTrue(caps.getJSONObject("timing").getBoolean("client_action_freshness"))
+        assertEquals(2, caps.length())
+        assertEquals(0, basic.getJSONObject("transport").getInt("dcid"))
         val ink = SkydiveSignaling.offer("sdp", true)
         for (request in listOf(offer, ink)) {
             assertEquals("android", request.getJSONObject("session").getJSONObject("computer").getString("platform"))

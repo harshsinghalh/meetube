@@ -1,0 +1,38 @@
+2734 paths verified against the linked resource table.
+3020 entries match the optimized resources in the unsigned APK byte for byte.
+package: name='io.github.harshsinghalh.meetube.lighting' versionCode='10024' versionName='1.0.24 Lighting'
+sdkVersion:'29'
+native-code: 'arm64-v8a'
+Signer #1 certificate SHA-256 digest: 32fdbc9099baba6726b2e3d133d611d3539445df5e9d6eb71f86b6384d425055
+Verified using v3 scheme (APK Signature Scheme v3): true
+Final Joyride request, protocol, lyrics engine and OTT settings present.
+arm64-v8a verified 17 native libraries (load segments after ELF header) and 3276 byte-identical non-native entries, including all DEX, media and resources.
+MeeTube-Lighting-1.0.24.apk 104628638 bytes bcf904e504d48283f5d110b76b36fb7625ccba97244251b4a9f040f39689cea6
+Joyride packaged manifest, API gate, backup exclusions, runtime, ABI and DEX checks passed.
+zipalign OK arm64-v8a
+package: name='io.github.harshsinghalh.meetube.lighting' versionCode='10024' versionName='1.0.24 Lighting'
+sdkVersion:'29'
+native-code: 'armeabi-v7a'
+Signer #1 certificate SHA-256 digest: 32fdbc9099baba6726b2e3d133d611d3539445df5e9d6eb71f86b6384d425055
+Verified using v3 scheme (APK Signature Scheme v3): true
+Final Joyride request, protocol, lyrics engine and OTT settings present.
+armeabi-v7a verified 17 native libraries (load segments after ELF header) and 3276 byte-identical non-native entries, including all DEX, media and resources.
+MeeTube-Lighting-1.0.24-armeabi-v7a.apk 99283392 bytes a5e6cf7ec21a679c9147cb716f45958fcff4711bd1eb88e03f447054a3047573
+Joyride packaged manifest, API gate, backup exclusions, runtime, ABI and DEX checks passed.
+zipalign OK armeabi-v7a
+package: name='io.github.harshsinghalh.meetube.lighting' versionCode='10024' versionName='1.0.24 Lighting'
+sdkVersion:'29'
+native-code: 'x86_64'
+Signer #1 certificate SHA-256 digest: 32fdbc9099baba6726b2e3d133d611d3539445df5e9d6eb71f86b6384d425055
+Verified using v3 scheme (APK Signature Scheme v3): true
+Final Joyride request, protocol, lyrics engine and OTT settings present.
+x86_64 verified 15 native libraries (load segments after ELF header) and 3276 byte-identical non-native entries, including all DEX, media and resources.
+MeeTube-Lighting-1.0.24-x86_64.apk 96522377 bytes eff5f69f50c96c32b500165fd103dfd2d16ba80930091fcc8428da69ffb787e4
+Joyride packaged manifest, API gate, backup exclusions, runtime, ABI and DEX checks passed.
+zipalign OK x86_64
+arm64-v8a verified 17 native libraries at 16384 byte page size and 3276 byte-identical non-native entries
+arm64-v8a native and payload checks passed
+armeabi-v7a verified 17 native libraries at 4096 byte page size and 3276 byte-identical non-native entries
+armeabi-v7a native and payload checks passed
+x86_64 verified 15 native libraries at 4096 byte page size and 3276 byte-identical non-native entries
+x86_64 native and payload checks passed

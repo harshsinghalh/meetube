@@ -27,10 +27,10 @@ class SkydiveForeground : android.app.Service() {
         private const val CHANNEL = "joyride_session"
         internal fun permitted(context: Context, running: Boolean = false): Boolean = blocker(context, running) == null
 
-        internal fun blocker(context: Context, running: Boolean = false): Failure? {
+        internal fun blocker(context: Context, running: Boolean = false, voice: Boolean = true): Failure? {
             if (context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false ||
                 context.getSystemService(PowerManager::class.java)?.isInteractive != true) return Failure.LOCKED
-            if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+            if (voice && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
                 return Failure.MICROPHONE
             val manager = context.getSystemService(NotificationManager::class.java) ?: return Failure.NOTIFICATIONS
             if (!manager.areNotificationsEnabled() ||
@@ -79,7 +79,7 @@ class SkydiveForeground : android.app.Service() {
     private val locked = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Intent.ACTION_SCREEN_OFF) fail(Failure.LOCKED)
-            else blocker(context, running = true)?.let { fail(it) }
+            else blocker(context, running = true, voice = trace.voice)?.let { fail(it) }
         }
     }
     override fun onBind(intent: Intent?) = null
@@ -101,7 +101,7 @@ class SkydiveForeground : android.app.Service() {
         }
         trace = checkNotNull(attempts.current)
         val projection = intent?.getParcelableExtra("projection", Intent::class.java)
-        val task = intent?.getStringExtra("task")
+        val task = trace.takeTask()
         val access = SkydiveWindows.instance
         fun refuse(cause: Failure): Int {
             trace.finish(cause)
@@ -122,7 +122,7 @@ class SkydiveForeground : android.app.Service() {
             .setContentTitle(getString(R.string.jr_session_active)).setContentText("Tap to stop sharing and control")
             .setContentIntent(stop).setOngoing(true).build()
         val audio = if (task.isEmpty()) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
-        blocker(this, running = true)?.let { return refuse(it) }
+        blocker(this, running = true, voice = trace.voice)?.let { return refuse(it) }
         try {
             startForeground(43183, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or audio)
         } catch (_: Exception) { return refuse(Failure.SERVICE) }
@@ -142,7 +142,7 @@ class SkydiveForeground : android.app.Service() {
             sharing = RandomAccessFile(noBackupFilesDir.resolve("joyride-sharing.lock"), "rw")
             checkNotNull(sharing?.channel?.tryLock())
             System.setProperty("lighting.joyride.active", "true")
-            input = RandomAccessFile(noBackupFilesDir.resolve("hable-input.lock"), "rw")
+            if (trace.voice) input = RandomAccessFile(noBackupFilesDir.resolve("hable-input.lock"), "rw")
             awaitInput(task, projection, intent.getBooleanExtra("home", true), SystemClock.elapsedRealtime() + 1800)
         } catch (_: Exception) { fail(Failure.BUSY) }
         return START_NOT_STICKY
@@ -152,9 +152,9 @@ class SkydiveForeground : android.app.Service() {
     // flag changes. Give it time to yield without blocking the main thread.
     private fun awaitInput(task: String, projection: Intent, home: Boolean, until: Long) {
         if (active !== this || !trace.active) return
-        blocker(this, running = true)?.let { return fail(it) }
+        blocker(this, running = true, voice = trace.voice)?.let { return fail(it) }
         if (SkydiveWindows.instance !== ax) return fail(Failure.CONTROLS)
-        val taken = try { input?.channel?.tryLock() != null }
+        val taken = try { !trace.voice || input?.channel?.tryLock() != null }
         catch (_: java.nio.channels.OverlappingFileLockException) { false }
         catch (_: Exception) { return fail(Failure.BUSY) }
         if (!taken) {
@@ -166,12 +166,28 @@ class SkydiveForeground : android.app.Service() {
             screen = ax.getSystemService(WindowManager::class.java)!!.maximumWindowMetrics.bounds
             controls = SkydiveOverlays(ax, timing.getJSONObject("overlay").getLong("announcementMs"))
             gesture = SkydiveGesture(ax, screen, controls!!, timing.getJSONObject("input").getLong("skydiveHoldMs"))
-            if (home) check(ax.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME))
+            startAtHome = home
             peer = SkydivePeer(this, task, projection, captureSize(), trace).also { it.start() }
             main.postDelayed(deadline, handshake.toLong())
             main.postDelayed({ end(getString(R.string.jr_pill_timeout), timedOut = true) },
                 SessionLimit(this).timeoutMs)
         } catch (_: Exception) { fail(Failure.SERVICE) }
+    }
+
+    private var startAtHome = false
+    private var movedHome = false
+
+    // Stay on the consent page through signaling. Never take the user away
+    // from another app if they switched while waiting for the remote peer.
+    fun prepareCapture(): Boolean {
+        if (active !== this || !trace.active) return false
+        blocker(this, running = true, voice = trace.voice)?.let { fail(it); return false }
+        if (SkydiveWindows.instance !== ax) { fail(Failure.CONTROLS); return false }
+        if (startAtHome && MainActivity.inFront) {
+            movedHome = runCatching { ax.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME) }.getOrDefault(false)
+            if (!movedHome) { fail(Failure.CONTROLS); return false }
+        }
+        return true
     }
 
     fun connected(voice: Boolean) {
@@ -305,7 +321,7 @@ class SkydiveForeground : android.app.Service() {
         StartWidget.refresh(this)
         if (reason == null && count > 0) StartWidget.sessionCompleted(this)
         if (cause == Failure.ACCESS) MainActivity.skydiveDenied() else MainActivity.update(reason.orEmpty())
-        if (ended.hasError && !ended.reached(Stage.LIVE) && cause != Failure.LOCKED) {
+        if (movedHome && ended.hasError && !ended.reached(Stage.LIVE) && cause != Failure.LOCKED) {
             // We sent the user home for startup. Don't interrupt another app
             // if they moved on while waiting for the server.
             runCatching {

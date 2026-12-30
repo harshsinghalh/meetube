@@ -136,6 +136,7 @@ final class AetherMode {
                     case "next": MiniPlayerBridge.next(); break;
                     case "previous": MiniPlayerBridge.previous(); break;
                     case "back": close(true); break;
+                    case "lyrics": LyricsStudio.show(activity, null); break;
                     case "settings": close(true); show(activity); break;
                 }
             };

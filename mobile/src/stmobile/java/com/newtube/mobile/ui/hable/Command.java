@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 public final class Command {
     public enum Kind {
         PAUSE, PLAY, NEXT, PREVIOUS, SEEK, ABSOLUTE, SPEED, CAPTIONS, QUALITY, CHAPTERS,
-        LYRICS, QUEUE, HOME, LIBRARY, SEARCH, FIND, TUNES, AETHER, EDITOR, JOI, OTT,
+        LYRICS, LYRIC_STYLE, QUEUE, HOME, LIBRARY, SEARCH, FIND, TUNES, AETHER, EDITOR, JOI, OTT,
         STUDIO, AUDIO, SOURCES, PIN_AUDIO, PIN_CAPTION, PIN_SERVER, SETTINGS, LIGHTS, SPARKS, CANCEL, STOP, HELP, JOYRIDE, UNKNOWN
     }
 
@@ -105,6 +105,9 @@ public final class Command {
         return false;
     }
 
+    private static final Pattern OPEN_HINDI = Pattern.compile("(?i)^(?:joyride|skydive) +kholo[.!]?$");
+    private static final Pattern LOCAL_PREFIX = Pattern.compile(
+            "(?i)^(?:joyride|skydive|joi ride|sky dive)[ ,!।]+(?=\\S)");
     private static final Pattern WAKE = Pattern.compile(
             "(?i)^(?:(?:hey|हे|है|ए)[ ,]+)?(?:hable|habble|hubble|hay bull|हेबल|हैबल|हबल|हैब्बल|हैबिल)[ ,!।]+");
     private static final Pattern POLITE = Pattern.compile("(?i)^(?:please|कृपया|प्लीज़|प्लीज)[ ,]+");
@@ -138,6 +141,10 @@ public final class Command {
         String line = raw.trim();
         line = WAKE.matcher(line).replaceFirst("");
         line = POLITE.matcher(line).replaceFirst("");
+        // A named assistant prefix never grants remote control. The remainder
+        // must still pass the local grammar, including all confirmation gates.
+        if (!OPEN_HINDI.matcher(line).matches())
+            line = LOCAL_PREFIX.matcher(line).replaceFirst("");
         // Parse the search envelope before case folding, punctuation removal or
         // splitting compounds. Song titles can themselves be commands.
         Matcher start = FIND_START.matcher(line);
@@ -370,6 +377,8 @@ public final class Command {
             case "sources": case "show servers": return of(Kind.SOURCES);
             case "quality": case "change quality": case "video quality": case "show quality": return of(Kind.QUALITY);
             case "chapters": case "show chapters": return of(Kind.CHAPTERS);
+            case "lyrics studio": case "open lyrics studio": case "lyrics settings":
+            case "lyrics studio kholo": case "lyrics ki settings kholo": return of(Kind.LYRIC_STYLE);
             case "lyrics": case "show lyrics": case "open lyrics": return of(Kind.LYRICS);
             case "queue": case "show queue": case "open queue": case "open the queue": case "up next": return of(Kind.QUEUE);
             case "open home": case "home": case "home kholo": return of(Kind.HOME);

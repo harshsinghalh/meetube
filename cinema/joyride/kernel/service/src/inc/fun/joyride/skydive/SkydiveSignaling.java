@@ -87,6 +87,8 @@ final class SkydiveSignaling implements AutoCloseable {
                 if (field instanceof String param &&
                     ("missing_required_parameter".equals(error.opt("code")) ||
                      "invalid_value".equals(error.opt("code")) || "invalid_parameter".equals(error.opt("code")))) {
+                    if ("invalid_value".equals(error.opt("code")) && ("session.computer.platform".equals(param)
+                            || "computer.platform".equals(param) || "platform".equals(param))) return "platform";
                     if ("transport".equals(param) || "transport.sdp".equals(param) ||
                         "transport.type".equals(param) || "transport.dcid".equals(param)) return "transport";
                     return "schema";
@@ -136,6 +138,10 @@ final class SkydiveSignaling implements AutoCloseable {
     }
 
     static JSONObject offer(String sdp, boolean ink) throws Exception {
+        return offer(sdp, ink, false);
+    }
+
+    static JSONObject offer(String sdp, boolean ink, boolean basic) throws Exception {
         // The foreground overlay renders annotations in both input modes.
         var drawing = new JSONArray();
         if (ink) {
@@ -150,6 +156,13 @@ final class SkydiveSignaling implements AutoCloseable {
                 .put("symbolic_hotkeys", new JSONArray()))
             .put("drawing", new JSONObject().put("supported", drawing))
             .put("previews", new JSONArray());
+        // Optional capability negotiation differs across service versions.
+        // Basic mode is a user choice, never an automatic retry. Always retain
+        // the Android platform, transport binding and input freshness policy.
+        if (basic) {
+            for (String key : new String[] {"reasoning_effort", "command_extensions", "keyboard", "drawing", "previews"})
+                computer.remove(key);
+        }
         return new JSONObject()
             .put("session", new JSONObject().put("type", "skydive").put("computer", computer).put("input", new JSONArray()))
             .put("transport", new JSONObject().put("type", "webrtc").put("dcid", 0).put("sdp", sdp));
@@ -171,9 +184,9 @@ final class SkydiveSignaling implements AutoCloseable {
         return (int) ms;
     }
 
-    public Answer answer(String sdp, boolean ink) throws Exception {
+    public Answer answer(String sdp, boolean ink, boolean basic) throws Exception {
         long deadline = clock.getAsLong() + budget;
-        byte[] body = offer(sdp, ink).toString().getBytes(StandardCharsets.UTF_8);
+        byte[] body = offer(sdp, ink, basic).toString().getBytes(StandardCharsets.UTF_8);
         ChatCredentials credential = login.current(remaining(deadline));
         HttpsURLConnection request = (HttpsURLConnection) new URL("https://chatgpt.com/realtime/sd").openConnection();
         pending = request;

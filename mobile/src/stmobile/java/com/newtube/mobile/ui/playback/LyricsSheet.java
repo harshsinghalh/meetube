@@ -2,6 +2,8 @@ package com.newtube.mobile.ui.playback;
 
 import android.app.Activity;
 import android.os.SystemClock;
+import android.os.Bundle;
+import android.graphics.Color;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
@@ -30,6 +32,9 @@ import com.newtube.mobile.ui.common.Haptics;
 
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
+import java.util.function.LongConsumer;
+import com.newtube.mobile.ui.meetune.LyricsStudio;
+import com.newtube.mobile.ui.meetune.MeeTune;
 import java.util.function.Predicate;
 
 /**
@@ -48,6 +53,18 @@ final class LyricsSheet {
     /** The soonest the next word is looked for, so a paused song is not polled every frame. */
     private static final long WORD_MIN_MS = 40;
 
+    static final class Transport {
+        final LongSupplier position;
+        final BooleanSupplier playing;
+        final LongConsumer seek;
+
+        Transport(LongSupplier position, BooleanSupplier playing, LongConsumer seek) {
+            this.position = position;
+            this.playing = playing;
+            this.seek = seek;
+        }
+    }
+
     private LyricsSheet() {
     }
 
@@ -58,7 +75,7 @@ final class LyricsSheet {
      * the song): true when it did. It is also the chooser's last row.
      */
     static BottomSheetDialog create(@NonNull Activity activity, @NonNull String videoId, String title, String channel,
-                                    @Nullable View video, @NonNull LongSupplier position,
+                                    @Nullable View video, @NonNull Transport transport,
                                     @NonNull Consumer<BottomSheetDialog> showSheet,
                                     @Nullable Predicate<Boolean> transcript) {
         BottomSheetDialog dialog = Haptics.watch(new BottomSheetDialog(activity));
@@ -76,13 +93,13 @@ final class LyricsSheet {
         } else {
             dialog.setCanceledOnTouchOutside(false); // fullscreen: a tap on the video keeps them too
         }
-        bind(activity, content, dialog::dismiss, dialog::isShowing, videoId, title, channel, position, showSheet, transcript);
+        bind(activity, content, dialog::dismiss, dialog::isShowing, videoId, title, channel, transport, showSheet, transcript);
         return dialog;
     }
 
     // MEETUBE(lyrics-panel): fresh content resets the scroll and releases the previous follow loop.
     static Runnable bindPanel(@NonNull Activity activity, @NonNull CommentsPanelLayout panel, @NonNull String videoId,
-                              String title, String channel, @NonNull LongSupplier position,
+                              String title, String channel, @NonNull Transport transport,
                               @NonNull Consumer<BottomSheetDialog> showSheet, @Nullable Predicate<Boolean> transcript) {
         ViewGroup sheet = (ViewGroup) panel.getSheet();
         View body = sheet.findViewById(R.id.lyrics_sheet_body);
@@ -91,17 +108,19 @@ final class LyricsSheet {
         sheet.removeView(body);
         View fresh = LayoutInflater.from(panel.getContext()).inflate(R.layout.mobile_lyrics_body, sheet, false);
         sheet.addView(fresh, index, params);
-        return bind(activity, panel, panel::close, panel::isOpen, videoId, title, channel, position, showSheet, transcript);
+        return bind(activity, panel, panel::close, panel::isOpen, videoId, title, channel, transport, showSheet, transcript);
     }
 
     private static Runnable bind(Activity activity, View content, Runnable dismiss, BooleanSupplier showing,
-                                 String videoId, String title, String channel, LongSupplier position,
+                                 String videoId, String title, String channel, Transport transport,
                                  Consumer<BottomSheetDialog> showSheet, @Nullable Predicate<Boolean> transcript) {
         boolean[] bound = {true};
         BooleanSupplier active = () -> bound[0] && showing.getAsBoolean();
         Runnable[] stopFollowing = {null};
         Chooser[] chooser = {null};
         View close = content.findViewById(R.id.lyrics_sheet_close);
+        View studio = content.findViewById(R.id.lyrics_sheet_studio);
+        studio.setOnClickListener(v -> LyricsStudio.show(activity, null));
         View provider = content.findViewById(R.id.lyrics_sheet_provider);
         close.setOnClickListener(v -> dismiss.run());
         provider.setVisibility(View.GONE);
@@ -118,6 +137,7 @@ final class LyricsSheet {
                 chooser[0].close();
             }
             close.setOnClickListener(null);
+            studio.setOnClickListener(null);
             provider.setOnClickListener(null);
         });
         Lyrics.fetch(activity, videoId, title != null ? title : "", channel != null ? channel : "", song -> {
@@ -140,13 +160,14 @@ final class LyricsSheet {
                 if (stopFollowing[0] != null) {
                     stopFollowing[0].run();
                 }
-                stopFollowing[0] = show(content, song, position, active);
+                stopFollowing[0] = show(content, song, transport, active);
             };
             Runnable showTranscript = transcript == null ? null : () -> {
                 if (active.getAsBoolean() && transcript.test(false)) {
                     dismiss.run();
                 }
             };
+            studio.setOnClickListener(v -> LyricsStudio.show(activity, showLyrics));
             chooser[0] = new Chooser(activity, song, showSheet, showLyrics, showTranscript);
             provider.setVisibility(View.VISIBLE);
             provider.setOnClickListener(v -> chooser[0].open());
@@ -223,7 +244,7 @@ final class LyricsSheet {
     }
 
     /** The lyrics of the provider the song {@link Lyrics.Song#shown shows}, in place of any shown before. */
-    private static Runnable show(View content, Lyrics.Song song, LongSupplier position, BooleanSupplier showing) {
+    private static Runnable show(View content, Lyrics.Song song, Transport transport, BooleanSupplier showing) {
         Lyrics lyrics = song.lyrics(song.shown); // never null: only a provider with lyrics is shown
         String provider = song.name(song.shown);
         ((TextView) content.findViewById(R.id.lyrics_sheet_provider_name)).setText(provider);
@@ -239,21 +260,36 @@ final class LyricsSheet {
         LinearLayout lines = content.findViewById(R.id.lyrics_sheet_lines);
         lines.removeAllViews();
         lines.setTag(lyrics.times); // the follow() of lyrics shown before stops
-        boolean romanized = com.newtube.mobile.ui.meetune.MeeTune.romanizedLyrics(content.getContext());
+        Bundle look = LyricsStudio.read(content.getContext());
+        View stage = LyricStage.create(content.getContext(), look, lyrics, null, Color.WHITE,
+                0, transport.position, transport.playing, time -> {
+                    if (showing.getAsBoolean()) transport.seek.accept(time);
+                });
+        if (stage != null) {
+            ViewGroup body = content.findViewById(R.id.lyrics_sheet_body);
+            scroll.setVisibility(View.GONE);
+            stage.setBackgroundColor(Color.BLACK);
+            body.addView(stage, -1, -1);
+            return () -> body.removeView(stage);
+        }
+        boolean romanized = look.getBoolean("roman");
         if (lyrics.times == null) {
-            TextView text = line(lines, lyrics.text(romanized), 16, R.color.mobile_color_on_surface);
+            TextView text = line(lines, lyrics.text(romanized), 16, R.color.mobile_color_on_surface, look);
             text.setLineSpacing(0, 1.3f);
             text.setTextIsSelectable(true);
             lines.addView(text);
             return () -> {};
         }
         for (int i = 0; i < lyrics.lines.size(); i++) {
-            TextView line = line(lines, lyrics.text(i, romanized), 22, R.color.mobile_color_on_surface_secondary);
-            line.setTypeface(com.newtube.mobile.ui.common.AppFont.bold(line.getContext()));
+            TextView line = line(lines, lyrics.text(i, romanized), 22, R.color.mobile_color_on_surface_secondary, look);
+            long at = Math.max(0, lyrics.times[i]);
+            line.setOnClickListener(v -> {
+                if (showing.getAsBoolean()) transport.seek.accept(at);
+            });
             line.setPadding(0, 0, 0, Math.round(14 * content.getResources().getDisplayMetrics().density));
             lines.addView(line);
         }
-        return follow(scroll, lines, lyrics, romanized, position, showing);
+        return follow(scroll, lines, lyrics, romanized, transport.position, showing, look);
     }
 
     /**
@@ -261,11 +297,13 @@ final class LyricsSheet {
      * the way down, until the sheet closes or other lyrics take the lines' place.
      */
     private static Runnable follow(NestedScrollView scroll, LinearLayout lines, Lyrics lyrics, boolean romanized,
-                                   LongSupplier position, BooleanSupplier showing) {
+                                   LongSupplier position, BooleanSupplier showing, Bundle look) {
         long[] times = lyrics.times;
-        boolean words = com.newtube.mobile.ui.meetune.MeeTune.wordLyrics(scroll.getContext()); // the setting, line by line when off
+        boolean words = look.getBoolean("word");
         int dim = ContextCompat.getColor(scroll.getContext(), R.color.mobile_color_on_surface_secondary);
-        int lit = ContextCompat.getColor(scroll.getContext(), R.color.mobile_color_on_surface);
+        int foreground = ContextCompat.getColor(scroll.getContext(), R.color.mobile_color_on_surface);
+        // Studio swatches are light. Keep the theme's own ink on a light watch page.
+        int lit = look.getInt("ink") != 0 && Color.red(foreground) > 128 ? look.getInt("ink") : foreground;
         long[] touchedAt = {-HANDS_OFF_MS};
         scroll.setOnTouchListener((v, event) -> {
             if (event.getActionMasked() != MotionEvent.ACTION_CANCEL) {
@@ -301,7 +339,8 @@ final class LyricsSheet {
                         ((TextView) line).setTextColor(words && lyrics.sung(sung, now, lit, romanized) != null ? dim : lit);
                         if (SystemClock.uptimeMillis() - touchedAt[0] > HANDS_OFF_MS) {
                             int y = lines.getTop() + line.getTop() - scroll.getHeight() / 3;
-                            scroll.smoothScrollTo(0, Math.max(0, y));
+                            if (look.getBoolean("reduced")) scroll.scrollTo(0, Math.max(0, y));
+                            else scroll.smoothScrollTo(0, Math.max(0, y));
                         }
                     }
                 }
@@ -320,10 +359,12 @@ final class LyricsSheet {
         };
     }
 
-    private static TextView line(View parent, CharSequence text, int sp, int color) {
+    private static TextView line(View parent, CharSequence text, int sp, int color, Bundle look) {
         TextView view = new TextView(parent.getContext());
         view.setText(text);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * look.getInt("scale", 100) / 100f);
+        view.setTypeface(MeeTune.lyricsTypeface(parent.getContext()));
+        if (look.getBoolean("center")) view.setGravity(Gravity.CENTER_HORIZONTAL);
         view.setTextColor(ContextCompat.getColor(parent.getContext(), color));
         LyricsLayout.matchParentWidth(view);
         return view;

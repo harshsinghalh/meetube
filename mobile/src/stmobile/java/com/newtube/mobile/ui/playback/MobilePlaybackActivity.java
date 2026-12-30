@@ -16002,6 +16002,14 @@ public class MobilePlaybackActivity extends MobileActivity
         if (video == null || TextUtils.isEmpty(video.videoId) || isFinishing()) {
             return;
         }
+        LyricsSheet.Transport transport = new LyricsSheet.Transport(
+                () -> mExoPlayerController != null ? mExoPlayerController.getPositionMs() : -1,
+                () -> mExoPlayerController != null && mExoPlayerController.isPlaying(),
+                time -> {
+                    Video current = getVideo();
+                    if (mExoPlayerController != null && current != null && video.videoId.equals(current.videoId))
+                        mExoPlayerController.setPositionMs(time);
+                });
         // MEETUBE(lyrics-panel): portrait shares the description panel's place and motion.
         if (canShowSidePanel()) {
             if (!prepareSidePanel(lyricsPanel())) {
@@ -16009,14 +16017,14 @@ public class MobilePlaybackActivity extends MobileActivity
             }
             mSidePanelBindings.put(mLyricsPanel, LyricsSheet.bindPanel(this, mLyricsPanel,
                     video.videoId, video.getTitle(), video.getAuthor(),
-                    () -> mExoPlayerController != null ? mExoPlayerController.getPositionMs() : -1,
+                    transport,
                     this::showPlayerSheet, transcriptTrack() != null ? this::showTranscriptSheet : null));
             mLyricsPanel.open();
             return;
         }
         mLyricsSheet = LyricsSheet.create(this, video.videoId, video.getTitle(), video.getAuthor(),
                 isLandscape() ? null : mVideoArea,
-                () -> mExoPlayerController != null ? mExoPlayerController.getPositionMs() : -1,
+                transport,
                 this::showPlayerSheet,
                 transcriptTrack() != null ? this::showTranscriptSheet : null);
         showPlayerSheet(mLyricsSheet);
@@ -17525,6 +17533,11 @@ public class MobilePlaybackActivity extends MobileActivity
             case LYRICS: case QUEUE:
                 if (mMeeTune != null && mMeeTune.assistantPage(action.kind == com.newtube.mobile.ui.hable.Command.Kind.LYRICS))
                     return "Opened music panel";
+                if (action.kind == com.newtube.mobile.ui.hable.Command.Kind.LYRICS &&
+                        getVideo() != null && !TextUtils.isEmpty(getVideo().videoId)) {
+                    showLyricsSheet();
+                    return "Opening lyrics";
+                }
                 return "Open a song first";
             default: return null;
         }

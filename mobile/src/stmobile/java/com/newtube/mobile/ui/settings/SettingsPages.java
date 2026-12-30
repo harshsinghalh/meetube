@@ -241,6 +241,9 @@ public final class SettingsPages {
         if ("io.github.harshsinghalh.meetube.lighting".equals(context.getPackageName()))
             rows.add(SettingsRow.action(R.drawable.ic_settings_about, "Lighting updates", null,
                     page -> com.newtube.mobile.ott.UpdateActivity.open(page.requireActivity())));
+        rows.add(SettingsRow.action(R.drawable.ic_meetune_lyrics, "Lyrics studio",
+                () -> "Lyrics for MeeTube, MeeTune and AETHER",
+                page -> com.newtube.mobile.ui.meetune.LyricsStudio.show(page.requireActivity(), null)));
         rows.add(SettingsRow.action(android.R.drawable.ic_menu_gallery, "MeeVision", () -> "Color grading, reference match and LUTs",
                 page -> com.newtube.mobile.ui.vision.Vision.open(page.requireActivity())));
         if (!com.newtube.mobile.Profiles.isKids()) {

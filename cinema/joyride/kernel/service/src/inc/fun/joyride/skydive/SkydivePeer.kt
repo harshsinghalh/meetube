@@ -45,7 +45,7 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
     private val scope = CoroutineScope(worker + SupervisorJob())
     private val login = ChatLogin(owner)
     private val voice = task.isEmpty()
-    private val ink = true
+    private val ink = !trace.basic
     private var egl: EglBase? = null
     private var factory: PeerConnectionFactory? = null
     private var pc: PeerConnection? = null
@@ -66,7 +66,7 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
         { ms, task -> main.postDelayed(task, ms) }, { main.removeCallbacks(it) },
         ::activate, { reason -> finish(reason, Stage.CHANNEL) }
     )
-    private val calls = SkydiveCalls(owner, ::send, {
+    private val calls = SkydiveCalls(owner, trace, ::send, {
         if (!closed && trace.mark(Stage.CREATED)) startup.accepted()
     }, { outcome ->
         when (outcome) {
@@ -230,12 +230,12 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
                     }, SystemClock::elapsedRealtime, owner.handshake, Dispatchers.IO.asExecutor()).also { exchange = it }
                     if (closed) error("Stopped")
                     try {
-                        try { signal.answer(sdp, ink) }
+                        try { signal.answer(sdp, ink, trace.basic) }
                         catch (e: SkydiveSignaling.Status) {
                             if (e.code != 401 || closed || login.revision != expected) throw e
                             trace.http(e.code)
                             refresh = true
-                            signal.answer(sdp, ink)
+                            signal.answer(sdp, ink, trace.basic)
                         }
                     } finally {
                         trace.http(signal.httpStatus())
@@ -244,7 +244,11 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
                 }
                 if (closed) return@launch
                 step(Stage.ANSWER)
-                calls.post("start", JSONObject().put("id", answer.id()).put("task", task).put("ink", ink))
+                if (!calls.prepare(JSONObject().put("id", answer.id()).put("task", task).put("ink", ink))) {
+                    if (!closed) finish(Failure.PROTOCOL, Stage.PROTOCOL)
+                    return@launch
+                }
+                step(Stage.PROTOCOL)
                 Description().also { peer.setRemoteDescription(it,
                     SessionDescription(SessionDescription.Type.ANSWER, answer.sdp())) }.await()
                 step(Stage.REMOTE_DESCRIPTION)
@@ -267,7 +271,8 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
                     e is java.net.UnknownHostException -> Failure.DNS
                     e is javax.net.ssl.SSLException -> Failure.TLS
                     e is java.net.SocketTimeoutException || e is TimeoutCancellationException -> Failure.TIMEOUT
-                    e is SkydiveSignaling.InvalidAnswer || stage == Stage.ANSWER -> Failure.ANSWER
+                    e is SkydiveSignaling.InvalidAnswer || stage == Stage.PROTOCOL -> Failure.ANSWER
+                    stage == Stage.ANSWER -> Failure.PROTOCOL
                     e is ChatLogin.ExchangeFailed && e.status >= 500 -> Failure.PROVIDER
                     stage == Stage.CREDENTIAL || stage == Stage.REFRESH -> Failure.AUTH
                     stage == Stage.CODEC -> Failure.CODEC
@@ -308,6 +313,7 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
     private fun activate() {
         if (closed || !trace.active || !trace.reached(Stage.CREATED) || !trace.mark(Stage.CAPTURE)) return
         // SkydiveCalls activates on main. Queue any resize before starting capture.
+        if (!owner.prepareCapture()) return
         owner.observe()
         scope.launch {
             try {

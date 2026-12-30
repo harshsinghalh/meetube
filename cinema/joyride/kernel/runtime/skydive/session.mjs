@@ -27,9 +27,9 @@ function validate(instruction) {
 // The service can echo the entire offer. Read only structured codes, never
 // copy remote prose into an error, and never infer platform from its presence.
 function serviceError(event, beforeCreation) {
-  const {code, type, param} = event.error ?? event;
+  const {code, type, param} = event.error ?? event.reason?.error ?? event.reason ?? event;
   const error = Error('Skydive service error');
-  for (const id of [code, type]) {
+  for (const id of [code, type, event.code, event.reason]) {
     switch (id) {
       case 'usage_limit_reached': error.code = 'SKYDIVE_LIMIT'; break;
       case 'rate_limit_exceeded': error.code = 'SKYDIVE_THROTTLE'; break;
@@ -40,16 +40,23 @@ function serviceError(event, beforeCreation) {
       case 'skydive_not_enabled': case 'skydive_access_required':
         if (beforeCreation) error.code = 'SKYDIVE_ACCESS';
         break;
-      case 'invalid_access_token': case 'authentication_error':
+      case 'invalid_token': case 'unauthorized': case 'invalid_access_token': case 'authentication_error':
         if (beforeCreation) error.code = 'SKYDIVE_AUTH';
         break;
       case 'invalid_sdp': if (beforeCreation) error.code = 'SKYDIVE_TRANSPORT'; break;
     }
     if (error.code) return error;
   }
-  if (beforeCreation && ['missing_required_parameter','invalid_value','invalid_parameter'].includes(code)
-      && typeof param === 'string') {
-    error.code = ['transport','transport.sdp','transport.type','transport.dcid'].includes(param)
+  if (beforeCreation && ['missing_required_parameter','invalid_value','invalid_parameter','unknown_parameter'].includes(code)) {
+    // Do not infer account eligibility or parse provider prose. Only publish
+    // known field names. No URLs, credentials, SDP or task text cross the bridge.
+    const field = typeof param === 'string' ? param.replace(/^session\./,'').replace(/^computer\./,'') : '';
+    const name = field.split('.')[0];
+    const known = ['session','type','input','computer','platform','timing','keyboard','drawing','previews',
+      'reasoning_effort','command_extensions','transport','sdp','dcid'].includes(name) ? name : 'other';
+    if (typeof reportValidation === 'function') reportValidation(code, known);
+    if (name === 'platform' && code === 'invalid_value') error.code = 'SKYDIVE_PLATFORM';
+    else error.code = ['transport','transport.sdp','transport.type','transport.dcid'].includes(param)
       ? 'SKYDIVE_TRANSPORT' : 'SKYDIVE_SCHEMA';
   }
   return error;
@@ -155,8 +162,10 @@ export function typedSession({instruction, voice = false, send, ready, close, co
       if (typeof data !== 'string' || Buffer.byteLength(data) > 65536) throw Error('Invalid Skydive event');
       let event;
       try { event = JSON.parse(data); } catch { throw Error('Invalid Skydive JSON'); }
-      if (event?.type === 'error') throw serviceError(event, !active && !receipt);
-      if (event?.type === 'closed') {
+      if (event?.type === 'error' || event?.type === 'session.error') throw serviceError(event, !active && !receipt);
+      if (event?.type === 'closed' || event?.type === 'session.closed') {
+        const rejection = serviceError(event, !active && !receipt);
+        if (rejection.code) throw rejection;
         if (!active) throw Object.assign(Error('Unexpected Skydive closure'), {code:'SKYDIVE_CLOSED'});
         if (event.reason !== 'server_closed') throw Error('Unexpected Skydive closure');
         stop();

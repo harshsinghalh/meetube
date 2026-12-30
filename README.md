@@ -7,6 +7,12 @@
 
 ---
 
+### Lighting 1.0.24 · Joi editor, Lyrics studio and My OTT playback
+
+[Download ARM64 for Android 10+](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.24-1/MeeTube-Lighting-1.0.24.apk) · [Other builds and checksums](https://github.com/harshsinghalh/meetube/releases/tag/lighting-1.0.24-1) · [Controls, tests and limits](cinema/docs/studio24/README.md)
+
+Use **Settings → Lyrics studio** to choose a renderer or link with AETHER. My OTT now checks audio tracks on details pages. Joyride adds typed tasks, local Habble, field diagnostics and a basic Android request option. Live service acceptance and physical display performance remain unverified.
+
 ### Lighting 1.0.23 · MeeTube 3.9.5 Epic preview
 
 [Download for Android 10+ ARM64](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.23-1/MeeTube-Lighting-1.0.23.apk) · [More devices and checksums](https://github.com/harshsinghalh/meetube/releases/tag/lighting-1.0.23-1) · [Integration and test results](cinema/docs/update23/README.md) · [How updates work](cinema/lighting/UPDATES.md)

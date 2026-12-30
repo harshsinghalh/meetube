@@ -5,6 +5,56 @@ import org.junit.Test
 import kotlin.random.Random
 
 class SessionTraceTest {
+    @Test fun channel201RejectionRecordsOnlySafeFieldNamesAndNeverMarksLive() {
+        for (field in listOf("platform", "keyboard", "sensitive/private")) {
+            val history = SessionAttempts { 3330L }
+            val t = checkNotNull(history.begin(4, basic = true))
+            t.http(201)
+            t.mark(Stage.ANSWER)
+            t.mark(Stage.PROTOCOL)
+            t.mark(Stage.CHANNEL)
+            t.received(false)
+            t.validation("invalid_value", field)
+            assertTrue(t.finish(Failure.SCHEMA))
+            t.released()
+            val report = t.snapshot()
+            assertTrue(report.contains("session_created=no active=no"))
+            assertTrue(report.contains("request=basic input=voice"))
+            assertTrue(report.contains("http=201"))
+            assertFalse(report.contains("sensitive"))
+            assertTrue(report.contains("field=" + if ('/' in field) "other" else field))
+        }
+    }
+
+    @Test fun textIsSingleUseAndNeverLeaksAcrossCallbacksOrAccounts() {
+        val history = SessionAttempts { 100L }
+        repeat(1000) { index ->
+            val text = "Private task $index"
+            val trace = checkNotNull(history.begin(1, text))
+            assertFalse(trace.voice)
+            assertNull(trace.takeTask())
+            assertFalse(trace.snapshot().contains(text))
+            trace.mark(Stage.GRANTED)
+            when (index % 3) {
+                0 -> assertFalse(history.claim(trace.number, 2))
+                1 -> trace.finish(Failure.CANCELLED)
+                2 -> {
+                    assertTrue(history.claim(trace.number, 1))
+                    assertEquals(text, trace.takeTask())
+                    trace.finish(Failure.STOPPED)
+                }
+            }
+            assertNull(trace.takeTask())
+            assertFalse(trace.snapshot().contains(text))
+            trace.released()
+        }
+        val voice = checkNotNull(history.begin(1))
+        assertTrue(voice.voice)
+        voice.mark(Stage.GRANTED)
+        assertTrue(history.claim(voice.number, 1))
+        assertEquals("", voice.takeTask())
+    }
+
     @Test fun staleCallbacksCannotActivateOrTerminateReplacementAndOneStopWins() {
         var time = 0L
         val history = SessionAttempts { time++ }

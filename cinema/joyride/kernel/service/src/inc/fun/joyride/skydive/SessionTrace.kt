@@ -5,7 +5,7 @@ import android.os.SystemClock
 /** Closed sets only. No provider text, credential, device ID or screen/audio data can enter the report. */
 internal enum class Stage {
     START, CONTROLS, PERMISSIONS, CONSENT, GRANTED, SERVICE, LEASE, WEBRTC, CODEC, OFFER, ICE,
-    CREDENTIAL, SIGNALING, REFRESH, ANSWER, REMOTE_DESCRIPTION, CHANNEL, CREATED, CAPTURE, LIVE,
+    CREDENTIAL, SIGNALING, REFRESH, ANSWER, PROTOCOL, REMOTE_DESCRIPTION, CHANNEL, CREATED, CAPTURE, LIVE,
     MIC, VIDEO, ACTION
 }
 
@@ -24,13 +24,14 @@ internal enum class Failure(val message: String) {
     LIMIT("Skydive usage limit reached. Check your allowance before retrying."),
     THROTTLED("Too many requests. Wait before starting another session."),
     TRANSPORT("The service rejected the connection details. Review session details."),
-    SCHEMA("The service rejected a session field. Review session details."),
+    SCHEMA("Skydive rejected a request field. Check Session details. You can switch request mode in More options."),
     PROVIDER("The service is temporarily unavailable. Try again later."),
     DNS("Skydive could not be reached. Check the network and try again."),
     TLS("A secure connection could not be established."),
     TIMEOUT("The session timed out. Check your connection and try again."),
     ANSWER("The service returned an invalid connection response."),
-    CHANNEL("The data channel closed before session confirmation. Check your connection and tap Start to retry."),
+    PROTOCOL("The local session handler could not start. Reopen Joyride and try again."),
+    CHANNEL("The connection opened but closed before Skydive confirmed the session. No screen was shared."),
     PEER_FAILED("The WebRTC connection ended before confirmation. Check your network and try again."),
     LINK_LOST("The network connection did not recover. Reconnect, then tap Start."),
     PEER_CLOSED("Skydive ended the request before confirming a session. Try again later."),
@@ -49,6 +50,39 @@ internal enum class Failure(val message: String) {
  * and the interval while WebRTC releases its native objects. Synchronized since
  * callbacks arrive independently from the service, transport and JS worker. */
 internal class SessionTrace(val number: Long, val revision: Long, private val clock: () -> Long) {
+    // One attempt owns the instruction. Never put it in saved state, a service
+    // intent, diagnostics or a queue that a subsequent login could consume.
+    private var pending: String? = ""
+    var basic = false
+        private set
+    private var problem: String? = null
+
+    // The provider may echo the entire offer. Accept only exact local names
+    // supplied by the embedded protocol, never the server's raw message.
+    @Synchronized fun validation(kind: String, field: String) {
+        if (!active || problem != null || reached(Stage.CREATED)) return
+        if (kind !in setOf("invalid_value", "invalid_parameter", "missing_required_parameter", "unknown_parameter")) return
+        val safe = when (field) {
+            "platform", "session", "type", "input", "computer", "timing", "keyboard", "previews",
+            "reasoning_effort", "command_extensions", "drawing", "transport", "sdp", "dcid" -> field
+            else -> "other"
+        }
+        problem = "validation=$kind field=$safe"
+    }
+    var voice = true
+        private set
+    @Synchronized fun setTask(text: String, basicRequest: Boolean) {
+        check(stages.size == 1 && active)
+        require(text.isEmpty() || (text.isNotBlank() && text.length <= 8192))
+        basic = basicRequest
+        voice = text.isEmpty()
+        pending = text
+    }
+
+    @Synchronized fun takeTask(): String? {
+        if (!active || Stage.SERVICE !in stages) return null
+        return pending.also { pending = null }
+    }
     private val started = clock()
     private val stages = linkedMapOf(Stage.START to 0L)
     private var status = 0
@@ -96,6 +130,7 @@ internal class SessionTrace(val number: Long, val revision: Long, private val cl
         if (!active) return false
         failedAt = at ?: stages.keys.last()
         elapsedMs = clock() - started
+        pending = null
         failure = why
         return true
     }
@@ -121,6 +156,8 @@ internal class SessionTrace(val number: Long, val revision: Long, private val cl
             "session_created=${seen(Stage.CREATED)} active=${seen(Stage.LIVE)}",
             "cleanup=$cleanup",
             "messages=$frames binary=$binaryFrames",
+            "request=" + (if (basic) "basic" else "full") + " input=" + (if (voice) "voice" else "text"),
+            problem ?: "validation=none",
             "link_loss=$losses recovered=$restores",
             stages.entries.joinToString("\n") { "${it.key.name.lowercase()} +${it.value}ms" }
         ).joinToString("\n")
@@ -136,9 +173,9 @@ internal class SessionAttempts(private val clock: () -> Long) {
         if (current?.cleaned == true) current = null
     }
 
-    @Synchronized fun begin(revision: Long): SessionTrace? {
+    @Synchronized fun begin(revision: Long, task: String = "", basic: Boolean = false): SessionTrace? {
         if (current?.cleaned == false) return null
-        return SessionTrace(++serial, revision, clock).also { current = it }
+        return SessionTrace(++serial, revision, clock).also { it.setTask(task, basic); current = it }
     }
 
     @Synchronized fun claim(id: Long, revision: Long): Boolean {

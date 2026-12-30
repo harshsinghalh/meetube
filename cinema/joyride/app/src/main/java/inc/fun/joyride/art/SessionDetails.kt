@@ -46,6 +46,74 @@ internal object SessionDetails {
         setOnClickListener { click() }
     }
 
+    fun compose(host: Activity, submit: (String) -> Unit, closed: () -> Unit): AlertDialog {
+        val dialog = AlertDialog.Builder(host).create()
+        val input = android.widget.EditText(host).apply {
+            hint = "Describe a task for Skydive"
+            setHintTextColor(0xffafafb8.toInt())
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            minLines = 2
+            maxLines = 5
+            gravity = Gravity.TOP or Gravity.START
+            isSaveEnabled = false
+            importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+            filters = arrayOf(android.text.InputFilter.LengthFilter(8192))
+            background = host.rim(0xff141418.toInt(), 18)
+            setPadding(host.dp(14), host.dp(14), host.dp(14), host.dp(14))
+        }
+        val column = LinearLayout(host).apply {
+            orientation = LinearLayout.VERTICAL
+            background = host.rim(0xff0a0a0d.toInt(), 28)
+            setPadding(host.dp(20), host.dp(20), host.dp(20), host.dp(16))
+            fun row(view: android.view.View, gap: Int = 12) =
+                addView(view, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = host.dp(gap) })
+            row(TextView(host).apply {
+                text = "Start with text"
+                textSize = 22f
+                setTextColor(Color.WHITE)
+                isAccessibilityHeading = true
+            }, 0)
+            row(TextView(host).apply {
+                text = "After you approve sharing, Skydive receives your task and can see and control your screen. Your microphone stays off."
+                textSize = 15f
+                setTextColor(0xffc4c4ce.toInt())
+            })
+            row(input)
+            val proceed = action(host, "Review screen sharing", true) {
+                val task = input.text.toString().trim()
+                if (task.isNotEmpty()) {
+                    dialog.dismiss()
+                    submit(task)
+                }
+            }
+            fun update() {
+                proceed.isEnabled = input.text.isNotBlank()
+                proceed.alpha = if (proceed.isEnabled) 1f else .46f
+            }
+            input.addTextChangedListener(object : android.text.TextWatcher {
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = update()
+                override fun afterTextChanged(s: android.text.Editable?) {}
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            })
+            update()
+            row(proceed)
+            row(action(host, "Cancel", false) { dialog.dismiss() }, 8)
+        }
+        dialog.setView(ScrollView(host).apply { addView(column, MATCH_PARENT, WRAP_CONTENT) }, 0, 0, 0, 0)
+        dialog.setOnDismissListener { input.text.clear(); closed() }
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
+        dialog.show()
+        input.requestFocus()
+        return dialog
+    }
+
     fun sheet(context: Context, message: String, preview: String,
         copy: () -> Unit, local: () -> Unit, close: () -> Unit): ScrollView {
         val column = LinearLayout(context).apply {

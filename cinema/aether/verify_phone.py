@@ -57,7 +57,10 @@ def verify(source, signed, abi, page_size):
                     if (not name.startswith("lib/") or name.startswith(f"lib/{abi}/"))
                     and name not in WEIGHTS}
         require(len(set(apk.namelist())) == len(apk.namelist()), "Duplicate entries")
-        require(set(apk.namelist()) == expected | SIGNATURE_FILES, "Unexpected files or omissions")
+        # V2/V3-only builds have no legacy JAR signature entries. All three
+        # files must appear together on older packages. The distribution gate
+        # separately verifies the signing block and exact signer with apksigner.
+        require(set(apk.namelist()) in (expected, expected | SIGNATURE_FILES), "Unexpected files or omissions")
         native_count = 0
         for name in sorted(expected):
             before, after = original.read(name), apk.read(name)

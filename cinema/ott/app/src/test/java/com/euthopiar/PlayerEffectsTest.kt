@@ -106,9 +106,10 @@ class PlayerEffectsTest {
             assertTrue(setter(.54f))
             pump()
             fun press(label: String, settle: Boolean = true) {
-                val action = nodes().mapNotNull { it.config.getOrNull(SemanticsActions.OnClick) }
-                    .first { it.label == label }
-                assertTrue(action.action!!.invoke())
+                val actions = nodes().mapNotNull { it.config.getOrNull(SemanticsActions.OnClick) }
+                val matches = actions.filter { it.label == label }
+                assertEquals("Action $label in ${actions.map { it.label }}", 1, matches.size)
+                assertTrue(matches.single().action!!.invoke())
                 if (settle) pump()
             }
             // Only the tested UI fills the export. Leave the test activity's title and
@@ -297,6 +298,81 @@ class PlayerEffectsTopBarTest {
             }
         } finally {
             HostHooks.hable = previous
+        }
+    }
+}
+
+// Keep the 120 Hz virtual display separate from the 50 Hz accessibility
+// test. Each guest test class owns one Activity and paused Choreographer.
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w860dp-h390dp-land-xhdpi")
+class RollingPlaybackControlsTest {
+    @Test fun visibleControlsTrackFastPlaybackAndStayInteractive() {
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofNanos(8_333_333))
+        Robolectric.buildActivity(ComponentActivity::class.java).setup().use { controller ->
+            val activity = controller.get()
+            val root = activity.window.decorView as ViewGroup
+            val clock = mutableStateOf(PlaybackProgressState(0L, 90_000L, 100_000L))
+            var audioClicks = 0
+            var committed = -1L
+            var parentPasses = 0
+            activity.setContent {
+                CompositionLocalProvider(LocalEffects provides Effects(mapOf("audioFirst" to true, "clock" to true))) {
+                    Column(Modifier.fillMaxSize().background(Color(0xff111524)).padding(24.dp),
+                        verticalArrangement = Arrangement.Bottom) {
+                        SideEffect { parentPasses++ }
+                        PlayerBottomControls(
+                            visible = true, isScrubbing = false,
+                            currentPositionMs = 0L, durationMs = 100_000L, bufferedPositionMs = 90_000L,
+                            scrubPositionMs = 0L, playbackSpeed = 2f, isTvSeries = true, hasNextEpisode = true,
+                            mediaTitle = "Playback check", episodeTitle = "Controls",
+                            onScrubStart = {}, onScrubProgress = {}, onScrubEnd = { committed = it },
+                            onOpenSpeed = {}, onOpenAudioSubtitles = { audioClicks++ },
+                            onOpenSettings = {}, onNextEpisode = {}, progressClock = clock
+                        )
+                    }
+                }
+            }
+            fun advance(ms: Long) = Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+            fun nodes() = root.descendants.filterIsInstance<RootForTest>().flatMap {
+                it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true)
+            }.toList()
+            val audio = activity.getString(R.string.myott_player_audio_tracks_desc)
+            advance(600)
+            val startPasses = parentPasses
+            // 120 synthetic updates per second at double playback speed. This measures state handling,
+            // not hardware frame timing. Read both leaves and invoke a real action after each second.
+            repeat(3) { second ->
+                repeat(120) { sample ->
+                    val position = (second * 120 + sample + 1) * 2000L / 120
+                    clock.value = PlaybackProgressState(position, 90_000, 100_000)
+                    advance(if (sample % 3 == 2) 9 else 8)
+                }
+                advance(40)
+                val current = nodes()
+                val expected = (second + 1) * 2000L
+                val range = current.firstNotNullOf { it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo) }
+                assertEquals(expected / 100_000f, range.current, .0001f)
+                val labels = current.flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }
+                assertTrue("Expected elapsed time, got $labels", labels.any { it.text == formatTimecode(expected) })
+                val action = current.mapNotNull { it.config.getOrNull(SemanticsActions.OnClick) }.single { it.label == audio }
+                assertTrue(action.action!!.invoke())
+                assertEquals(second + 1, audioClicks)
+            }
+            assertEquals("Progress leaked into the parent controls", startPasses, parentPasses)
+            val seek = nodes().firstNotNullOf { it.config.getOrNull(SemanticsActions.SetProgress)?.action }
+            assertTrue(seek(.75f))
+            assertEquals(75_000L, committed)
+            System.getenv("JOI_CAPTURES")?.let { folder ->
+                val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+                root.draw(Canvas(bitmap))
+                File(folder, "ott-visible-controls.png").outputStream().use {
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                }
+                bitmap.recycle()
+            }
         }
     }
 }

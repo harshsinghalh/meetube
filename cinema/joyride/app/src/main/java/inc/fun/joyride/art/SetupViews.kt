@@ -476,6 +476,25 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
         const val HIDE_SHARE_TIP = "hide_share_tip"
     }
 
+    private val modes = LinearLayout(context).apply {
+        gravity = Gravity.CENTER
+        visibility = GONE
+    }
+
+    fun alternatives(text: (() -> Unit)?, local: (() -> Unit)?) {
+        modes.removeAllViews()
+        fun choice(label: String, click: () -> Unit) {
+            modes.addView(SessionDetails.action(context, label, false, click).apply {
+                textSize = 15f
+            }, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f).apply {
+                if (modes.childCount > 0) marginStart = context.dp(8)
+            })
+        }
+        if (text != null) choice("Start with text", text)
+        if (local != null) choice("Local Habble", local)
+        modes.visibility = if (modes.childCount == 0) GONE else VISIBLE
+    }
+
     private val details = SessionDetails.action(context, "Session details", false) { openDetails?.invoke() }
         .apply { visibility = GONE }
 
@@ -538,6 +557,7 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
             gravity = Gravity.CENTER_HORIZONTAL
             setPagePadding()
             addView(reminder, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = context.dp(8) })
+            addView(modes, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = context.dp(8) })
             addView(details, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = context.dp(8) })
             addView(context.label("Join our Discord", color = ink, weight = 600).apply {
                 setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.jr_external, 0)

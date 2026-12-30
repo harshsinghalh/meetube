@@ -34,6 +34,8 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/mobile_lyrics"
+            android:singleLine="true"
+            android:ellipsize="end"
             android:textColor="@color/mobile_color_on_surface"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -55,6 +57,8 @@
 
             <TextView
                 android:id="@+id/lyrics_sheet_provider_name"
+            android:maxWidth="105dp"
+            android:ellipsize="end"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="?attr/appFontMedium"
@@ -71,6 +75,15 @@
                 android:src="@drawable/ic_watch_expand" />
 
         </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/lyrics_sheet_studio"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/mobile_lyrics_studio"
+            android:src="@drawable/ic_settings_customize"
+            android:tint="@color/mobile_color_on_surface" />
 
         <ImageButton
             android:id="@+id/lyrics_sheet_close"

@@ -36,6 +36,51 @@ class JoyrideScreenTest {
         if (view is ViewGroup) for (i in 0 until view.childCount) collect(view.getChildAt(i), list)
     }
 
+    @Test fun localAndTextActionsAreIndependentAndNeverStartVoice() {
+        val app = RuntimeEnvironment.getApplication()
+        var voice = 0
+        var text = 0
+        var local = 0
+        val home = HomeView(app, { voice++ }, {}, {})
+        home.alternatives({ text++ }, { local++ })
+        home.show(false, false, "")
+        for ((width, height) in listOf(320 to 600, 720 to 360)) {
+            home.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+            home.layout(0, 0, width, home.measuredHeight)
+            val labels = mutableListOf<View>().apply { collect(home, this) }.filterIsInstance<TextView>()
+            for (title in listOf("Local Habble", "Start with text")) {
+                val button = labels.single { it.text == title }
+                assertTrue(button.height >= 48)
+                assertTrue(button.filterTouchesWhenObscured)
+                button.performClick()
+            }
+        }
+        assertEquals(2, local)
+        assertEquals(2, text)
+        assertEquals(0, voice)
+    }
+
+    @Test fun typedTaskDoesNotPersistOrStartWithoutExplicitReview() {
+        Robolectric.buildActivity(android.app.Activity::class.java).setup().use { host ->
+            val sent = mutableListOf<String>()
+            val dialog = SessionDetails.compose(host.get(), { sent.add(it) }, {})
+            val views = mutableListOf<View>().apply { collect(dialog.window!!.decorView, this) }
+            val input = views.filterIsInstance<EditText>().single()
+            val review = views.filterIsInstance<TextView>().single { it.text == "Review screen sharing" }
+            assertFalse(input.isSaveEnabled)
+            assertFalse(review.isEnabled)
+            input.setText("    ")
+            assertFalse(review.isEnabled)
+            input.setText("  one task  ")
+            assertTrue(sent.isEmpty())
+            assertTrue(review.isEnabled)
+            review.performClick()
+            assertEquals(listOf("one task"), sent)
+            assertFalse(dialog.isShowing)
+        }
+    }
+
     @Test fun privateLandingShowsConsentAndBrowserButtonWithoutInlineCredentials() {
         val app = RuntimeEnvironment.getApplication()
         app.getSharedPreferences("joyride_setup", Context.MODE_PRIVATE).edit().putBoolean("welcomed", true).commit()
@@ -121,7 +166,10 @@ class JoyrideScreenTest {
         val prefs = app.getSharedPreferences("joyride_setup", Context.MODE_PRIVATE)
         prefs.edit().remove(HomeView.HIDE_SHARE_TIP).commit()
         var starts = 0
-        fun home() = HomeView(app, { starts++ }, {}, {}).apply { show(false,false,"") }
+        fun home() = HomeView(app, { starts++ }, {}, {}).apply {
+            alternatives({}, {})
+            show(false,false,"")
+        }
         fun labels(view: View) = mutableListOf<View>().apply { collect(view,this) }.filterIsInstance<TextView>()
         for (w in listOf(280, 360, 411)) {
             val root = home()

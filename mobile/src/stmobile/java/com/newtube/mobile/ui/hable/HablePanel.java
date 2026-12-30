@@ -214,7 +214,7 @@ final class HablePanel extends androidx.activity.ComponentDialog {
         send.setEnabled(ready);
         send.setVisibility(ready ? View.VISIBLE : View.INVISIBLE);
     }
-    private void openEditor(){
+    void openEditor(){
         if(!isShowing() || Hable.blocked(host)){dismiss();return;}
         if(field.getVisibility()!=View.VISIBLE){
             cancelTurn();begin();typing(true);

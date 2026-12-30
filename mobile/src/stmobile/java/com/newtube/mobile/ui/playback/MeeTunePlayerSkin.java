@@ -42,6 +42,7 @@ import com.newtube.mobile.ui.common.GlassView;
 import com.newtube.mobile.ui.common.GlowProgressBar;
 import com.newtube.mobile.ui.common.Haptics;
 import com.newtube.mobile.ui.meetune.MeeTune;
+import com.newtube.mobile.ui.meetune.LyricsStudio;
 import com.newtube.mobile.ui.meetune.Joi;
 import com.newtube.mobile.ui.meetune.JoiStage;
 import com.newtube.mobile.ui.meetune.JoiButton;
@@ -163,6 +164,8 @@ public final class MeeTunePlayerSkin {
     private final View mLineRow;
     private final TextView mLine;
     private final ScrollView mLyricsScroll;
+    @Nullable private View mLyricStage;
+    private android.os.Bundle mLyricLook = new android.os.Bundle();
     private final LinearLayout mLyricLines;
     private final ImageView mHeadLike;
     private final ImageView mHeadMore;
@@ -660,6 +663,7 @@ public final class MeeTunePlayerSkin {
             mJoi = new JoiDeck(context, controls, this::playPrevious, this::playNext, this::like,
                     add, () -> setMode(mMode == LYRICS ? NORMAL : LYRICS),
                     () -> setMode(mMode == QUEUE ? NORMAL : QUEUE));
+            mJoi.lyricsOptions(this::openLyricsOptions);
             mJoiCard = Joi.card(context);
             mJoiFormat = Joi.Option.FORMAT.on(context);
             mJoiExpanded = Joi.Option.START.value(context) == 1;
@@ -2480,7 +2484,7 @@ public final class MeeTunePlayerSkin {
         android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         Lyrics.POOL.execute(() -> {
             Lyrics own = LocalLyrics.is(id) ? LocalLyrics.read(app, id, title, artist) : null;
-            if (own != null && own.times != null) { // the song file's own come first
+            if (own != null) { // the song file's own come first
                 main.post(usual);
                 return;
             }
@@ -2572,17 +2576,75 @@ public final class MeeTunePlayerSkin {
         }
     }
 
+    private void detachLyricStage() {
+        if (mLyricStage == null) return;
+        ((ViewGroup) mPage).removeView(mLyricStage);
+        mLyricStage = null;
+        mLyricsScroll.setVisibility(mMode == QUEUE || mMode == GAMES ? View.GONE : View.VISIBLE);
+        mSung = -2;
+    }
+
+    private View lyricSurface() {
+        return mLyricStage != null ? mLyricStage : mLyricsScroll;
+    }
+
+    private int lyricInk() {
+        int ink = mLyricLook.getInt("ink");
+        return ink != 0 ? ink : mJoi == null ? Color.WHITE : mJoi.lyricsInk();
+    }
+
+    private long lyricClock() {
+        long position = mControls.position();
+        if (mLyricsHeld && position >= 1500 && android.os.SystemClock.uptimeMillis() - mLyricsHeldAt < 4000) return 0;
+        mLyricsHeld = false;
+        return Math.max(0, position + mLyricsOffset);
+    }
+
+    private boolean useLyricStage() {
+        if (mLyricLook.getInt("style", LyricsStudio.CLASSIC) == LyricsStudio.CLASSIC) return false;
+        // Until the page is opened only the sung-line label is needed. Avoid inflating a
+        // second, hidden tree of TextViews and doing duplicate word-by-word animations.
+        if (mMode != LYRICS && mMode != FULL) return true;
+        mLyricStage = LyricStage.create(mRoot.getContext(), mLyricLook, mLyrics, mTranslation,
+                lyricInk(), mControls.duration(), this::lyricClock, mControls::playing, time -> {
+                    if (mMode == FULL) {
+                        setMode(LYRICS);
+                        return;
+                    }
+                    mControls.seek(Math.max(0, time - mLyricsOffset));
+                    mLyricsHeld = false;
+                    if (!mControls.playing()) mControls.playPause();
+                });
+        if (mLyricStage == null) return false;
+        mRoot.removeCallbacks(mFollowNow);
+        mLyricStage.setOnClickListener(v -> setMode(mMode == FULL ? LYRICS : FULL));
+        ViewGroup parent = (ViewGroup) mPage;
+        mLyricsScroll.setVisibility(View.GONE);
+        parent.addView(mLyricStage, parent.indexOfChild(mLyricsScroll), new LinearLayout.LayoutParams(-1, 0, 1f));
+        return true;
+    }
+
+    private boolean lyricSettingsChanged() {
+        android.os.Bundle next = LyricsStudio.read(mRoot.getContext());
+        for (String key : next.keySet()) {
+            if (!java.util.Objects.equals(next.get(key), mLyricLook.get(key))) return true;
+        }
+        return false;
+    }
+
     /** The lines into the lyrics page; the line over the bar shows only for timed lyrics. */
     private void showLyrics() {
         Context context = mRoot.getContext();
         float density = context.getResources().getDisplayMetrics().density;
+        detachLyricStage();
+        mLyricLook = LyricsStudio.read(context);
         mLyricLines.removeAllViews();
         mSung = -2;
         mInBreak = false;
         mWordLyrics = MeeTune.wordLyrics(context);
         mLyricsFont = MeeTune.lyricsFont(context);
         mLine.setTypeface(MeeTune.lyricsTypeface(context)); // the sung line over the bar too (issue #614)
-        mLyricsMotion = MeeTune.lyricsMotion(context);
+        mLyricsMotion = mLyricLook.getBoolean("reduced") ? MeeTune.LYRICS_CLASSIC : MeeTune.lyricsMotion(context);
         mRomanized = MeeTune.romanizedLyrics(context);
         mTranslation = MeeTune.lyricsTranslation(context);
         if (mLyrics == null || mLyrics.lines.isEmpty()) {
@@ -2592,7 +2654,7 @@ public final class MeeTunePlayerSkin {
             TextView text = lyricLine(mLyrics.text(mRomanized, mTranslation), 22, 0xE6FFFFFF);
             text.setLineSpacing(0, 1.25f);
             mLyricLines.addView(text);
-        } else {
+        } else if (!useLyricStage()) {
             int space = mJoi == null ? 20 : new int[]{14,32,46}[Joi.Option.VERSE.value(context)];
             for (int i = 0; i < mLyrics.lines.size(); i++) {
                 TextView line = lyricLine(mLyrics.text(i, mRomanized, mTranslation), 30, dimWords());
@@ -2718,6 +2780,10 @@ public final class MeeTunePlayerSkin {
 
     /** The lines on the page again, romanized and translated as the settings say now. */
     private void retextLyrics() {
+        if (mLyricStage != null) {
+            showLyrics();
+            return;
+        }
         setLyricTexts();
         dimLine(mSung);
         mSung = -2; // lit again, and scrolled to where it is now
@@ -2752,6 +2818,22 @@ public final class MeeTunePlayerSkin {
         sheet.setContentView(content);
         ((TextView) content.findViewById(R.id.quality_sheet_quality_title)).setText(R.string.meetune_lyrics_options);
         LinearLayout list = content.findViewById(R.id.quality_sheet_quality_list);
+        View studio = optionRow(list, "Lyrics studio", "Animation, size, color and AETHER");
+        studio.findViewById(R.id.quality_row_check).setVisibility(View.GONE);
+        studio.setOnClickListener(v -> {
+            sheet.dismiss();
+            LyricsStudio.show(host, this::showLyrics);
+        });
+        // Joi's transport replaces the original provider row. Keep the same chooser reachable.
+        if (mJoi != null && mLyrics != null && !mLyrics.lines.isEmpty()) {
+            View provider = optionRow(list, host.getString(R.string.mobile_lyrics_provider_choose), mLyrics.source);
+            provider.findViewById(R.id.quality_row_check).setVisibility(View.GONE);
+            provider.setOnClickListener(v -> {
+                sheet.dismiss();
+                if (mMode != LYRICS) setMode(LYRICS);
+                chooseLyrics();
+            });
+        }
         if (Romanizer.AVAILABLE) {
             LinearLayout row = optionRow(list, host.getString(R.string.mobile_settings_romanized_lyrics),
                     host.getString(R.string.mobile_settings_romanized_lyrics_summary));
@@ -2948,13 +3030,14 @@ public final class MeeTunePlayerSkin {
             int scale = Joi.Option.LYRICS.value(line.getContext());
             sp = Math.round(sp * (scale == 0 ? .86f : scale == 1 ? 1.08f : 1.26f));
         }
-        line.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp);
+        line.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp * mLyricLook.getInt("scale", 100) / 100f);
         line.setTextColor(color);
         line.setTypeface(lyricsFace(line.getContext()));
         if (mJoi != null) {
             mJoi.styleLyrics(line);
-            if (color == 0xE6FFFFFF) line.setTextColor(Joi.alpha(mJoi.lyricsInk(),230));
         }
+        if (mLyricLook.getBoolean("center")) line.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        if (color == 0xE6FFFFFF) line.setTextColor(Joi.alpha(lyricInk(), 230));
         LyricsLayout.matchParentWidth(line);
         return line;
     }
@@ -2977,7 +3060,7 @@ public final class MeeTunePlayerSkin {
     /** Back from Customize with another font or animation: these lyrics take them at the next line. */
     private void lyricsLook() {
         Context context = mRoot.getContext();
-        int motion = MeeTune.lyricsMotion(context);
+        int motion = mLyricLook.getBoolean("reduced") ? MeeTune.LYRICS_CLASSIC : MeeTune.lyricsMotion(context);
         if (motion != mLyricsMotion) {
             for (int i = 0; i < mLyricLines.getChildCount(); i++) {
                 if (i != mSung) dimLine(i);
@@ -2999,7 +3082,7 @@ public final class MeeTunePlayerSkin {
     private void lightLine(int index, boolean color) {
         TextView line = (TextView) mLyricLines.getChildAt(index);
         float dp = mRoot.getResources().getDisplayMetrics().density;
-        int ink=mJoi==null ? Color.WHITE : mJoi.lyricsInk();
+        int ink = lyricInk();
         if (mLyricsMotion == MeeTune.LYRICS_FADE && color) fadeLine(line, ink);
         else if (color) line.setTextColor(ink);
         if (mLyricsMotion == MeeTune.LYRICS_GROW) {
@@ -3047,7 +3130,7 @@ public final class MeeTunePlayerSkin {
     private long mLyricsHeldAt;
 
     private void followLyrics(long position) {
-        if (!timed()) return;
+        if (!timed() || mLyricStage != null) return;
         if (mLyricsHeld) { // the new song's start (or 4 s, for a song resumed midway) lets them follow
             if (position >= 1500 && android.os.SystemClock.uptimeMillis() - mLyricsHeldAt < 4000) return;
             mLyricsHeld = false;
@@ -3060,7 +3143,7 @@ public final class MeeTunePlayerSkin {
         // The next line, or word, lights on its own time, not up to a tick late.
         mRoot.removeCallbacks(mFollowNow);
         long next = sung + 1 < times.length ? times[sung + 1] - at : -1;
-        long word = mWordLyrics ? mLyrics.nextWordIn(sung, now) : -1;
+        long word = mWordLyrics && mLyricLines.getChildCount() > 0 ? mLyrics.nextWordIn(sung, now) : -1;
         if (word >= 0 && (next < 0 || word < next)) next = word;
         if (next >= 0 && mControls.playing() && next <= TICK_MS) {
             mRoot.postDelayed(mFollowNow, Math.max(0, next));
@@ -3075,7 +3158,7 @@ public final class MeeTunePlayerSkin {
             mSung = sung;
             return;
         }
-        CharSequence karaoke = mWordLyrics && sung < mLyricLines.getChildCount() ? mLyrics.sung(sung, now, 0xFFFFFFFF, mRomanized, mTranslation) : null;
+        CharSequence karaoke = mWordLyrics && sung < mLyricLines.getChildCount() ? mLyrics.sung(sung, now, lyricInk(), mRomanized, mTranslation) : null;
         if (karaoke != null) ((TextView) mLyricLines.getChildAt(sung)).setText(karaoke);
         if (sung == mSung && !mInBreak) return;
         lyricsLook();
@@ -3087,14 +3170,18 @@ public final class MeeTunePlayerSkin {
         View line = mLyricLines.getChildAt(sung);
         lightLine(sung, karaoke == null); // without word timing the whole line lights, else its words one by one
         if ((mMode == LYRICS || mMode == FULL) && android.os.SystemClock.uptimeMillis() - mTouchedAt > HANDS_OFF_MS) {
-            mLyricsScroll.post(() -> mLyricsScroll.smoothScrollTo(0,
-                    Math.max(0, mLyricLines.getTop() + line.getTop() - ((LyricsScroll) mLyricsScroll).room() / 3)));
+            mLyricsScroll.post(() -> {
+                if (line.getParent() != mLyricLines || mLyricStage != null) return;
+                int y = Math.max(0, mLyricLines.getTop() + line.getTop() - ((LyricsScroll) mLyricsScroll).room() / 3);
+                if (mLyricLook.getBoolean("reduced")) mLyricsScroll.scrollTo(0, y);
+                else mLyricsScroll.smoothScrollTo(0, y);
+            });
         }
     }
 
     /** Line {@code index} back to unsung, its lit words with it. */
     private int dimWords() {
-        return mJoi == null ? 0x59ffffff : Joi.alpha(mJoi.lyricsInk(),Joi.Option.CONTRAST.on(mRoot.getContext()) ? 217 : 145);
+        return Joi.alpha(lyricInk(), mJoi == null ? 89 : Joi.Option.CONTRAST.on(mRoot.getContext()) ? 217 : 145);
     }
 
     private void dimLine(int index) {
@@ -3250,7 +3337,13 @@ public final class MeeTunePlayerSkin {
             setFocus(false); // each page's focus lays out differently: undo it in the old one
         }
         mMode = mode;
-        if (mode != NORMAL && mRomanized != MeeTune.romanizedLyrics(mRoot.getContext())) showLyrics(); // switched since
+        if (mode == LYRICS || mode == FULL) {
+            if ((from != LYRICS && from != FULL) && (lyricSettingsChanged()
+                    || (timed() && mLyricLook.getInt("style", LyricsStudio.CLASSIC) != LyricsStudio.CLASSIC))) showLyrics();
+        } else if (mLyricStage != null) {
+            detachLyricStage();
+            followLyrics(mControls.position());
+        }
         setBare(false); // Focus's layout is the player page's alone
         if (mode == NORMAL) mControlsColumn.post(this::showExtras); // back there: bare again if both are off
         View bestPart = mRoot.findViewById(R.id.meetune_player_best_part); // the player page's alone too
@@ -3287,7 +3380,7 @@ public final class MeeTunePlayerSkin {
                 : mLyricsButtonBg);
         mLyricsButton.setPadding(pad, pad, pad, pad);
         if (subpage || wasSubpage || from == NORMAL) {
-            mLyricsScroll.setVisibility(subpage ? View.GONE : View.VISIBLE);
+            mLyricsScroll.setVisibility(subpage || mLyricStage != null ? View.GONE : View.VISIBLE);
             mQueuePage.setVisibility(queue ? View.VISIBLE : View.GONE);
             if (mGamesPage != null) mGamesPage.setVisibility(games ? View.VISIBLE : View.GONE);
             mRoot.findViewById(R.id.meetune_player_handle).setVisibility(subpage ? View.GONE : View.VISIBLE);
@@ -3309,10 +3402,10 @@ public final class MeeTunePlayerSkin {
             }
             if (mJoi != null) {
                 settleJoi();
-                if (lyrics && !games) revealJoi(queue ? mQueuePage : mLyricsScroll, queue ? 14 : -10);
+                if (lyrics && !games) revealJoi(queue ? mQueuePage : lyricSurface(), queue ? 14 : -10);
             }
             if (lyrics && (mJoi == null || (games && Joi.animate(mRoot.getContext())))) {
-                com.newtube.mobile.ui.common.Motion.frostIn(games ? mGamesPage : queue ? mQueuePage : mLyricsScroll);
+                com.newtube.mobile.ui.common.Motion.frostIn(games ? mGamesPage : queue ? mQueuePage : lyricSurface());
             }
             padPageTop();
         }
@@ -3805,6 +3898,14 @@ public final class MeeTunePlayerSkin {
     /** Every frame: the lines fade out where the controls' top is now, even mid-slide. */
     private void footLyrics() {
         if (mPage.getVisibility() != View.VISIBLE) return;
+        if (mLyricStage != null) {
+            // Keep the singing line and touch targets inside the visible area. Only resize
+            // when the deck's bounds change, not on every frame of its translation.
+            int edge = mJoi != null ? mJoi.lyricsFoot() : mControlsColumn.getTop();
+            int room = edge - mPage.getTop() - mLyricStage.getTop();
+            int inset = mLand || mMode == FULL || room <= 0 ? 0 : Math.max(0, mLyricStage.getHeight() - room);
+            if (inset != mLyricStage.getPaddingBottom()) mLyricStage.setPadding(0, 0, 0, inset);
+        }
         if (mLand) { // the controls are beside the lines, not over them
             ((LyricsScroll) mLyricsScroll).setFoot(-1);
             ((QueueList) mQueueList).setFoot(-1);
@@ -4678,6 +4779,8 @@ public final class MeeTunePlayerSkin {
             return scrollsBack(mGamesPage.findViewById(R.id.game_picker), rawX, rawY);
         }
         if (mMode == QUEUE) return scrollsBack(mQueueList, rawX, rawY);
+        if (mLyricStage != null && mLyricLook.getInt("style") == LyricsStudio.VERSE)
+            return isOver(mLyricStage, mLyricStage.getHeight() - mLyricStage.getPaddingBottom(), rawX, rawY);
         return (mMode == LYRICS || mMode == FULL) && scrollsBack(mLyricsScroll, rawX, rawY);
     }
 
@@ -4775,6 +4878,7 @@ public final class MeeTunePlayerSkin {
         if (mJoi != null && isShown()) Joi.refresh(mRoot.getContext(), true);
         if (isShown() && mStage != null) mStage.updateDestination();
         if (isShown()) { // back from Customize: its switches show at once
+            if (mLyrics != null && lyricSettingsChanged()) showLyrics();
             showExtras();
             mLineRow.setVisibility(lineRowVisibility(mMode));
         }

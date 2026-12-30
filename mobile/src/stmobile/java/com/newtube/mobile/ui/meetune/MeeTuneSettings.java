@@ -364,6 +364,8 @@ final class MeeTuneSettings {
                     v -> MeeTune.setStartOver(mActivity, !MeeTune.startOver(mActivity))); // issue #497
         }
         playback.addView(divider());
+        studio(playback);
+        playback.addView(divider());
         tip(playback, R.drawable.ic_meetune_lyrics, getString(R.string.meetune_word_lyrics),
                 getString(R.string.meetune_word_lyrics_summary), MeeTune.wordLyrics(mActivity), false,
                 v -> MeeTune.setWordLyrics(mActivity, !MeeTune.wordLyrics(mActivity)));
@@ -1082,7 +1084,14 @@ final class MeeTuneSettings {
                 null, true, v -> mHost.open(JOI_EDITOR));
     }
 
+    private void studio(LinearLayout card) {
+        row(card, R.drawable.ic_meetune_lyrics, "Lyrics studio",
+                "Preview lyrics and share a look across players", null, true,
+                v -> LyricsStudio.show(mActivity, this::rebuild));
+    }
+
     private void musicStyle(LinearLayout card) {
+        studio(card);
         row(card, R.drawable.ic_meetune_appearance, "MeeVision",
                 "Video looks and LUTs shared with MeeTube and My OTT", null, true,
                 v -> com.newtube.mobile.ui.vision.Vision.open(mActivity));
@@ -1113,6 +1122,7 @@ final class MeeTuneSettings {
         aetherToggle(visuals, values, "haptic", "Haptics", null, true);
         aetherToggle(visuals, values, "screen", "Full screen", "Swipe from the edge to reveal system bars", false);
         aetherToggle(visuals, values, "artist", "Artist artwork", null, true);
+        studio(visuals);
         aetherToggle(visuals, values, "words", "Text on cover", null, true);
         aetherToggle(visuals, values, "light", "Cover lighting", null, true);
         header(R.string.meetune_set_group_music);

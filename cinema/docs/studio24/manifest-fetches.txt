@@ -1,0 +1,13 @@
+2026-12-30T03:59:18Z
+https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8
+HTTP 000 bytes 0 time 0.026718 seconds
+
+Cloud returned 403 on Apple developer test playlist.
+https://raw.githubusercontent.com/androidx/media/release/libraries/test_data/src/test/assets/media/m3u8/multivariant_with_redundant_variants_and_renditions
+HTTP 206 bytes 1436 time 0.659613 seconds
+https://raw.githubusercontent.com/androidx/media/release/libraries/test_data/src/test/assets/media/m3u8/live_low_latency_multivariant_with_audio_renditions
+HTTP 206 bytes 498 time 0.558716 seconds
+https://raw.githubusercontent.com/androidx/media/release/libraries/test_data/src/test/assets/media/mpd/sample_mpd_labels
+HTTP 206 bytes 854 time 0.574189 seconds
+https://raw.githubusercontent.com/androidx/media/release/libraries/test_data/src/test/assets/media/mpd/sample_mpd_stream_keys
+HTTP 206 bytes 3849 time 0.390515 seconds

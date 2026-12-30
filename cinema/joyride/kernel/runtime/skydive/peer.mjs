@@ -69,10 +69,20 @@ async function start(config) {
     commands:stream.receive, onLabel:stream.announce,
   });
   session.answer({session:{id:config.id},transport:{type:'webrtc',sdp:'native'}});
+  if (typeof protocolReady === 'function') protocolReady();
 }
+let installing;
 async function receiveNative({type, value, id}) {
   if (finished) return;
-  if (type === 'start') return start(value);
+  if (type === 'start') {
+    if (installing) throw Error('Session already bound');
+    installing = start(value);
+    return installing;
+  }
+  if (type === 'event') {
+    await installing;
+    if (finished) return;
+  }
   if (type === 'alarm') {
     const fn = alarms.get(id);
     alarms.delete(id);

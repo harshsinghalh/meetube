@@ -17,6 +17,9 @@ def replay(case, messages):
     runtime = quickjs.Context()
     activated, ended, sent, actions = [], [], [], []
     alarms = set()
+    ready, fields = [], []
+    runtime.add_callable("protocolReady", lambda: ready.append(True))
+    runtime.add_callable("reportValidation", lambda kind, field: fields.append((kind, field)))
     runtime.add_callable("takeMessage", lambda: current)
     runtime.add_callable("randomUUID", lambda: str(uuid.uuid4()))
     runtime.add_callable("utf8Size", lambda value: len(value.encode()))
@@ -37,6 +40,7 @@ def replay(case, messages):
 
     current = ""
     post("start", dict(id="fixture", task="", ink=True))
+    assert ready == [True] and not activated
     for data in messages:
         assert not activated and not ended
         post("event", data)
@@ -51,6 +55,13 @@ def replay(case, messages):
         assert not activated and len(ended) == 1 and not alarms
         if case == "mismatch":
             assert ended[0][4] == "SKYDIVE_MISMATCH"
+        elif case in ("schema", "unlisted", "platform"):
+            assert len(messages) == 1
+            assert fields == [("invalid_value", {"schema": "drawing", "unlisted": "other", "platform": "platform"}[case])]
+            if case == "platform":
+                assert ended[0][3] is True
+            else:
+                assert ended[0][4] == "SKYDIVE_SCHEMA"
         elif case == "rejected":
             assert ended[0][1] is True
         else:

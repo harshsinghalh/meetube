@@ -17,7 +17,7 @@ const pump = new Script('pump()');
 export function open(task = '') {
   let current;
   const peer = {
-    active:0, calls:[], sent:[], ended:[], alarms:new Map(),
+    validation:[], installed:0, active:0, calls:[], sent:[], ended:[], alarms:new Map(),
     event: value => post('event', JSON.stringify(value)),
     frame(frame_id, input_window = 1) {
       const [width,height] = input_window % 2 ? [540,1212] : [1212,540];
@@ -36,6 +36,8 @@ export function open(task = '') {
   };
   const context = createContext({
     randomUUID, utf8Size: str => Buffer.byteLength(str), takeMessage: () => current,
+    protocolReady: () => { peer.installed++; },
+    reportValidation: (kind,field) => peer.validation.push([kind,field]),
     activate: () => { peer.active++; },
     sendMessage: str => peer.sent.push(JSON.parse(str)),
     dispatch: (id, method, params) => peer.calls.push({id,method,params:JSON.parse(params)}),

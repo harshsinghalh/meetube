@@ -32,7 +32,16 @@ final class JoyrideAccess {
     static boolean open(Activity host){
         if(!supported() || Hable.blocked(host))return false;
         try{
-            host.startActivity(new Intent().setClassName(host,ACTIVITY));
+            var origin=new java.lang.ref.WeakReference<>(host);
+            var reply=new android.os.ResultReceiver(new android.os.Handler(android.os.Looper.getMainLooper())) {
+                @Override protected void onReceiveResult(int code, android.os.Bundle ignored){
+                    Activity activity=origin.get();
+                    origin.clear();
+                    if(code==1 && activity!=null && !Hable.blocked(activity))
+                        Hable.returnFromJoyride(activity);
+                }
+            };
+            host.startActivity(new Intent().setClassName(host,ACTIVITY).putExtra("lighting.habble.return",reply));
             return true;
         }catch(android.content.ActivityNotFoundException | SecurityException unavailable){
             Toast.makeText(host,"Joyride is unavailable on this device",Toast.LENGTH_SHORT).show();

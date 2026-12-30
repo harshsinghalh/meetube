@@ -32,6 +32,14 @@ async def one(case):
         if case=="text": packets.append(created)
         if case=="binary": packets.append(created.encode())
         if case=="rejected": packets.append(b'{"type":"error","error":{"code":"access_denied"}}')
+        # One text message immediately after opening, with no telemetry.
+        # The old device report did not include a field, so exercise both
+        # a known optional field and a value outside the diagnostic allowlist.
+        if case in ("schema", "unlisted", "platform"):
+            field = {"schema": "drawing", "unlisted": "private-fixture", "platform": "platform"}[case]
+            packets = [json.dumps({"type": "error", "error": {
+                "code": "invalid_value", "param": "session.computer." + field, "message": "private-fixture"
+            }})]
         if case=="mismatch": packets.append(b'{"type":"session.created","session":{"id":"other"}}')
         if case=="invalid": packets.append(b'{\xff}')
         for item in packets:
@@ -53,7 +61,7 @@ async def one(case):
         await b.close()
 
 async def main():
-    for case in ("text","binary","rejected","mismatch","invalid"):
+    for case in ("text","binary","rejected","mismatch","invalid","schema","unlisted","platform"):
         await asyncio.wait_for(one(case),timeout=60)
 
 if __name__ == "__main__":
