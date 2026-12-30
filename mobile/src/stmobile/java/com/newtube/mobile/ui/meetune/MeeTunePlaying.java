@@ -35,7 +35,9 @@ final class MeeTunePlaying extends Drawable {
     private final float[] mLevel = {REST, REST, REST};
     private final MeeTuneBars mBars = new MeeTuneBars(3);
     private long mLast;
-    private final Runnable mTick = this::invalidateSelf;
+    private long mDue;
+    private boolean mCurrent;
+    private final Runnable mTick = this::poll;
 
     private MeeTunePlaying(Context context, String videoId) {
         mContext = context.getApplicationContext();
@@ -53,14 +55,50 @@ final class MeeTunePlaying extends Drawable {
         return videoId == null ? null : new MeeTunePlaying(context, videoId);
     }
 
+    private boolean current(PlaybackPresenter player) {
+        Video video = player.getVideo();
+        // The last song remains in the presenter after the player closes.
+        return video != null && mVideoId.equals(video.videoId)
+                && player.getView() != null && MeeTune.isMusic(video);
+    }
+
+    private void poll() {
+        mDue = 0;
+        Callback callback = getCallback();
+        if (!isVisible() || callback == null) return;
+        if (callback instanceof android.view.View && !((android.view.View) callback).isShown()) return;
+        // A dormant cover needs only a model check. Invalidating every song's
+        // view every second also made the glass background recapture the list.
+        if (mCurrent || current(PlaybackPresenter.instance(mContext))) invalidateSelf();
+        else wakeAt(SystemClock.uptimeMillis(), 1000);
+    }
+
+    private void wakeAt(long now, int delay) {
+        if (mDue > now && mDue <= now + delay) return;
+        if (mDue != 0) unscheduleSelf(mTick);
+        mDue = now + delay;
+        scheduleSelf(mTick, mDue);
+    }
+
+    @Override public boolean setVisible(boolean visible, boolean restart) {
+        boolean changed = super.setVisible(visible, restart);
+        if (!visible && mDue != 0) {
+            unscheduleSelf(mTick);
+            mDue = 0;
+        }
+        return changed;
+    }
+
     @Override
     public void draw(@NonNull Canvas canvas) {
         PlaybackPresenter player = PlaybackPresenter.instance(mContext);
-        Video video = player.getVideo();
-        // The last song stays the player's video after it closes: no player, no mark (the cover kept it).
-        boolean current = video != null && player.getView() != null && mVideoId.equals(video.videoId) && MeeTune.isMusic(video);
-        boolean playing = current && player.isPlaying();
+        mCurrent = current(player);
         long now = SystemClock.uptimeMillis();
+        if (!mCurrent) {
+            wakeAt(now, 1000);
+            return;
+        }
+        boolean playing = player.isPlaying();
         boolean settling = false;
         if (playing) mBars.update(); // eased already; only a pause is eased here
         float ease = playing ? 1f : Math.min(1f, (now - mLast) / 120f);
@@ -70,9 +108,7 @@ final class MeeTunePlaying extends Drawable {
             mLevel[i] += (target - mLevel[i]) * ease;
             settling |= Math.abs(target - mLevel[i]) > 0.005f;
         }
-        unscheduleSelf(mTick);
-        scheduleSelf(mTick, now + (playing || settling ? 16 : current ? 300 : 1000));
-        if (!current) return;
+        wakeAt(now, playing || settling ? 16 : 300);
 
         Rect b = getBounds();
         canvas.drawRect(b, mVeil);

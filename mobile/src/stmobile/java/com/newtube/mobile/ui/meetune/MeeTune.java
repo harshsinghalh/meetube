@@ -31,6 +31,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 /**
  * MEETUNE: the music side of MeeTube. Its own settings (prefs "meetune"), its worker, and the
@@ -49,8 +52,8 @@ public final class MeeTune {
      * behind the Home load that waits for them, two of them only started once others gave up, and
      * Home took up to half a minute to show.
      */
-    private static final ExecutorService HOME_EXTRAS = Executors.newCachedThreadPool();
-    /** How long, from the start of a Home load, its side rows may hold it back; late ones are left out. */
+    private static final ExecutorService HOME_EXTRAS = Executors.newFixedThreadPool(4);
+    /** Single deadline for all optional shelves. They never delay a nonempty first page. */
     private static final long HOME_EXTRAS_WAIT_MS = 1_500;
     /** Songs MeeTune handed the player as its radio's next: music, even with no playlist in common. */
     private static final java.util.Set<String> RADIO_NEXT = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
@@ -373,7 +376,7 @@ public final class MeeTune {
      * to refresh or another account asks YouTube Music for a new one.
      */
     @Nullable
-    private static List<MeeTuneAdapter.Row> sHome;
+    private static volatile List<MeeTuneAdapter.Row> sHome;
     private static String sHomeAccount = "";
     private static boolean sHomeLoading;
     private static final List<Runnable> sHomeWaiting = new ArrayList<>();
@@ -438,27 +441,71 @@ public final class MeeTune {
         if (sHomeLoading || sHome != null && account.equals(sHomeAccount)) return;
         sHomeLoading = true;
         WORKER.execute(() -> {
-            List<MeeTuneAdapter.Row> rows = null;
-            MusicApi.HomePage[] first = {null};
+            long deadline = android.os.SystemClock.elapsedRealtime() + HOME_EXTRAS_WAIT_MS;
+            Future<List<MusicApi.Shelf>> moods = HOME_EXTRAS.submit(
+                    () -> MusicApi.browse(app, "FEmusic_moods_and_genres", null));
+            List<Future<MusicApi.Shelf>> because = new ArrayList<>();
             try {
-                rows = MeeTuneAdapter.rows(home(app, first), false, true);
-            } catch (Exception ignored) {
-                // the page shows its retry
+                becauseYouPlayed(app, because);
+                MusicApi.HomePage page = MusicApi.home(app, null, null);
+                List<MeeTuneAdapter.Row> home = new ArrayList<>();
+                // Both deliveries use the same handler, so even an instant extras response
+                // cannot overtake the primary rows. A failed optional query is not a retry.
+                deliverHome(page.shelves, () -> extraShelves(app, moods, because, deadline),
+                        rows -> {
+                            home.addAll(rows);
+                            MAIN.post(() -> publishHome(account, page, home));
+                        }, rows -> MAIN.post(() -> {
+                            if (sHome != home || !account.equals(account(app))) return;
+                            appendHome(home, rows);
+                            more(app, home, page.next);
+                        }));
+            } catch (Exception failure) {
+                MAIN.post(() -> publishHome(account, null, null));
+            } finally {
+                moods.cancel(true);
+                for (Future<?> task : because) task.cancel(true);
             }
-            List<MeeTuneAdapter.Row> loaded = rows;
-            MAIN.post(() -> {
-                sHomeLoading = false;
-                if (loaded != null) {
-                    sHome = loaded;
-                    sHomeAccount = account;
-                    sHomeChips = first[0].chips;
-                }
-                List<Runnable> waiting = new ArrayList<>(sHomeWaiting);
-                sHomeWaiting.clear();
-                for (Runnable then : waiting) then.run();
-                if (loaded != null) more(app, loaded, first[0].next);
-            });
         });
+    }
+
+    private static void publishHome(String account, @Nullable MusicApi.HomePage first,
+                                    @Nullable List<MeeTuneAdapter.Row> loaded) {
+        sHomeLoading = false;
+        if (first != null && loaded != null) {
+            sHome = loaded;
+            sHomeAccount = account;
+            sHomeChips = first.chips;
+        }
+        List<Runnable> waiting = new ArrayList<>(sHomeWaiting);
+        sHomeWaiting.clear();
+        for (Runnable then : waiting) then.run();
+    }
+
+    /** Call from a worker. Keep the first usable page even if every optional provider fails. */
+    static void deliverHome(List<MusicApi.Shelf> shelves, Task<List<MusicApi.Shelf>> extras,
+                            Consumer<List<MeeTuneAdapter.Row>> first, Consumer<List<MeeTuneAdapter.Row>> next) {
+        shuffle(shelves);
+        List<MeeTuneAdapter.Row> initial = MeeTuneAdapter.rows(shelves, false, true);
+        if (!initial.isEmpty()) first.accept(initial);
+        List<MeeTuneAdapter.Row> optional;
+        try {
+            optional = MeeTuneAdapter.rows(extras.run(), false, initial.isEmpty());
+        } catch (Exception ignored) {
+            optional = new ArrayList<>();
+        }
+        if (initial.isEmpty()) {
+            first.accept(optional);
+            next.accept(java.util.Collections.emptyList());
+        } else {
+            next.accept(optional);
+        }
+    }
+
+    private static void appendHome(List<MeeTuneAdapter.Row> home, List<MeeTuneAdapter.Row> rows) {
+        if (sHome != home || rows.isEmpty()) return;
+        home.addAll(rows);
+        if (sHomeMore != null) sHomeMore.accept(rows);
     }
 
     /** Home's top chips (Podcasts, Relax, Feel good...), from the last Home loaded. */
@@ -488,11 +535,7 @@ public final class MeeTune {
                 } catch (Exception e) {
                     return; // Home keeps what it has
                 }
-                MAIN.post(() -> {
-                    if (sHome != home || rows.isEmpty()) return;
-                    home.addAll(rows);
-                    if (sHomeMore != null) sHomeMore.accept(rows);
-                });
+                MAIN.post(() -> appendHome(home, rows));
             }
         });
     }
@@ -538,16 +581,11 @@ public final class MeeTune {
         if (sHome == null && !off(context) && prefs(context).getBoolean("used", false)) prefetch(context);
     }
 
-    /** YouTube Music's Home, then a "Find Your Mood" row from its moods page, both asked at once. */
-    private static List<MusicApi.Shelf> home(Context context, MusicApi.HomePage[] first) throws Exception {
-        long deadline = System.currentTimeMillis() + HOME_EXTRAS_WAIT_MS;
-        java.util.concurrent.Future<List<MusicApi.Shelf>> moods =
-                HOME_EXTRAS.submit(() -> MusicApi.browse(context, "FEmusic_moods_and_genres", null));
-        List<java.util.concurrent.Future<MusicApi.Shelf>> because = becauseYouPlayed(context);
-        first[0] = MusicApi.home(context, null, null);
-        List<MusicApi.Shelf> shelves = first[0].shelves;
+    private static List<MusicApi.Shelf> extraShelves(Context context, Future<List<MusicApi.Shelf>> moods,
+                                                     List<Future<MusicApi.Shelf>> because, long deadline) {
+        List<MusicApi.Shelf> shelves = new ArrayList<>();
         try {
-            for (MusicApi.Shelf shelf : moods.get(left(deadline), java.util.concurrent.TimeUnit.MILLISECONDS)) {
+            for (MusicApi.Shelf shelf : moods.get(left(deadline), TimeUnit.MILLISECONDS)) {
                 if (shelf.allMoods()) {
                     shelf.title = context.getString(R.string.meetune_mood);
                     shelf.moreBrowseId = "FEmusic_moods_and_genres";
@@ -564,7 +602,7 @@ public final class MeeTune {
         int at = !shelves.isEmpty() && shelves.get(shelves.size() - 1).allMoods() ? shelves.size() - 1 : shelves.size();
         for (java.util.concurrent.Future<MusicApi.Shelf> row : because) {
             try {
-                MusicApi.Shelf shelf = row.get(left(deadline), java.util.concurrent.TimeUnit.MILLISECONDS);
+                MusicApi.Shelf shelf = row.get(left(deadline), TimeUnit.MILLISECONDS);
                 if (shelf != null) shelves.add(at++, shelf);
             } catch (Exception ignored) {
                 row.cancel(true); // Home stands without that row.
@@ -574,17 +612,16 @@ public final class MeeTune {
     }
 
     private static long left(long deadline) {
-        return Math.max(0, deadline - System.currentTimeMillis());
+        return Math.max(0, deadline - android.os.SystemClock.elapsedRealtime());
     }
 
     /**
      * Issue #372: rows from MeeTune's own History, no account needed: the radio of the last few songs
      * played (one per artist), the songs already in History left out. Asked at once, read after Home.
      */
-    private static List<java.util.concurrent.Future<MusicApi.Shelf>> becauseYouPlayed(Context context) {
-        List<java.util.concurrent.Future<MusicApi.Shelf>> rows = new ArrayList<>();
+    private static void becauseYouPlayed(Context context, List<Future<MusicApi.Shelf>> rows) {
         List<MusicApi.Shelf> history = history(context);
-        if (history.isEmpty()) return rows;
+        if (history.isEmpty()) return;
         List<MusicApi.Item> played = history.get(0).items;
         java.util.Set<String> heard = new java.util.HashSet<>();
         for (MusicApi.Item item : played) heard.add(item.videoId);
@@ -603,7 +640,6 @@ public final class MeeTune {
                 return shelf.items.size() >= 4 ? shelf : null;
             }));
         }
-        return rows;
     }
 
     /** "The Weeknd - Blinding Lights (Official Video)" -> "Blinding Lights": a row title that fits. */

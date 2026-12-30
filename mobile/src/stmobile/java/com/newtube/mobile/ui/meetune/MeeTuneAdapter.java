@@ -1,6 +1,5 @@
 package com.newtube.mobile.ui.meetune;
 
-import android.app.Activity;
 import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -71,6 +70,9 @@ final class MeeTuneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
     static final int COLUMNS = 3;
     /** The Library's cards: all of them, three a row, instead of one sideways row. */
     static final int GRID = 4;
+    // Two lines per nested grid. A full wrap_content grid inside a vertical
+    // RecyclerView measures, inflates and starts Glide for the entire library.
+    private static final int GRID_WINDOW = 6;
     /** A shelf YouTube sent one card for (Listen together, often): that card across the row, not a lone tile. */
     static final int WIDE = 6;
     /** The Library's Downloads, History, Cached songs and Phone music: small icon tiles, two a row. */
@@ -82,6 +84,7 @@ final class MeeTuneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
         MusicApi.Item item;
         List<MusicApi.Item> siblings;
         int style;
+        int gridStart;
         View view;
 
         Row(int type) {
@@ -134,9 +137,9 @@ final class MeeTuneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
     void setTail(List<Row> rows) {
         int old = mRows.size();
         mRows.clear();
-        mRows.addAll(rows);
+        appendWindows(rows);
         if (old > 1) notifyItemRangeRemoved(1, old - 1);
-        if (rows.size() > 1) notifyItemRangeInserted(1, rows.size() - 1);
+        if (mRows.size() > 1) notifyItemRangeInserted(1, mRows.size() - 1);
     }
 
     /** Hairlines between a list's songs, from under their titles. */
@@ -172,15 +175,49 @@ final class MeeTuneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
     /** More rows under the last one (Home's later shelves). */
     void append(List<Row> rows) {
         int at = mRows.size();
-        mRows.addAll(rows);
-        notifyItemRangeInserted(at, rows.size());
+        appendWindows(rows);
+        notifyItemRangeInserted(at, mRows.size() - at);
     }
 
     void setRows(List<Row> rows) {
         mRows.clear();
-        mRows.addAll(rows);
+        appendWindows(rows);
         notifyDataSetChanged();
     }
+
+    // Keep the original shelf and its complete sibling list for Play, Select
+    // and long presses. Only the outer vertical list sees these windows.
+    private void appendWindows(List<Row> rows) {
+        for (Row row : rows) {
+            mRows.add(row);
+            if (row.type != CAROUSEL || row.style != GRID || row.shelf.dial) continue;
+            for (int offset = GRID_WINDOW; offset < row.shelf.items.size(); offset += GRID_WINDOW) {
+                Row next = new Row(CAROUSEL);
+                next.shelf = row.shelf;
+                next.siblings = row.siblings;
+                next.style = GRID;
+                next.gridStart = offset;
+                mRows.add(next);
+            }
+        }
+    }
+
+    void refreshDownloads(java.util.Set<MusicApi.Item> changed) {
+        if (changed.isEmpty()) return;
+        for (int i = 0; i < mRows.size(); i++) {
+            Row row = mRows.get(i);
+            if (row.type == SONG && changed.contains(row.item)) notifyItemChanged(i, PROGRESS);
+        }
+    }
+
+    void refreshShortcuts() {
+        for (int i = 0; i < mRows.size(); i++) {
+            Row row = mRows.get(i);
+            if (row.type == CAROUSEL && row.style == SHORTCUTS) notifyItemChanged(i, SHORTCUT_TEXT);
+        }
+    }
+
+    private static final Object SHORTCUT_TEXT = new Object();
 
     /** Shelves to rows. {@code vertical}: songs list down the page (album, playlist, search). */
     static List<Row> rows(List<MusicApi.Shelf> shelves, boolean vertical, boolean bigFirst) {
@@ -387,6 +424,11 @@ final class MeeTuneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
 
     @Override
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position, @NonNull List<Object> payloads) {
+        if (payloads.contains(SHORTCUT_TEXT) && holder.itemView instanceof RecyclerView) {
+            RecyclerView.Adapter<?> adapter = ((RecyclerView) holder.itemView).getAdapter();
+            if (adapter != null) adapter.notifyItemRangeChanged(0, adapter.getItemCount(), SHORTCUT_TEXT);
+            return;
+        }
         if (payloads.contains(PROGRESS)) { // MeeTune's Downloads ticking: no cover reload, no flicker
             Row row = mRows.get(position);
             if (row.type == SONG && row.item != null) {
@@ -470,6 +512,10 @@ final class MeeTuneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
                 break;
             default:
                 RecyclerView list = (RecyclerView) view;
+                // Clearing only the fling listener leaks the previous helper's
+                // OnScrollListener on every recycled shelf (including grids).
+                RecyclerView.OnFlingListener previous = list.getOnFlingListener();
+                if (previous instanceof PagerSnapHelper) ((PagerSnapHelper) previous).attachToRecyclerView(null);
                 boolean grid = row.style == GRID || row.style == SHORTCUTS;
                 int span = row.style == SHORTCUTS ? 2 : 3;
                 RecyclerView.LayoutManager now = list.getLayoutManager();
@@ -484,8 +530,11 @@ final class MeeTuneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
                 boolean dial = row.shelf.dial && MeeTune.speedDial(view.getContext());
                 CoverGlow.attach(list);
                 list.swapAdapter(new Carousel(row, dial), true); // its cards go back to the pool, not away
-                list.setOnFlingListener(null);
-                if (row.style == COLUMNS || dial) new PagerSnapHelper().attachToRecyclerView(list);
+                if (row.style == COLUMNS || dial) {
+                    PagerSnapHelper snap = previous instanceof PagerSnapHelper
+                            ? (PagerSnapHelper) previous : new PagerSnapHelper();
+                    snap.attachToRecyclerView(list);
+                }
         }
     }
 
@@ -514,7 +563,7 @@ final class MeeTuneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
     private void bindHead(View view, Row row) {
         MusicApi.Item head = row.item;
         ImageView hero = view.findViewById(R.id.meetune_hero);
-        Glide.with(hero).load(head.art).placeholder(new MeeTuneCover(head.title)).into(hero);
+        Glide.with(hero).load(head.art).disallowHardwareConfig().placeholder(new MeeTuneCover(head.title)).into(hero);
         RecyclerView.LayoutParams lp = (RecyclerView.LayoutParams) view.getLayoutParams();
         lp.topMargin = mList != null ? -mList.getPaddingTop() : 0;
         ((TextView) view.findViewById(R.id.meetune_title)).setText(head.title);
@@ -662,48 +711,60 @@ final class MeeTuneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
             if (cover.getTag() == null) cover.setTag(cover.getRadius());
             // A grid tile is MATCH_PARENT wide (-1): its height is its side, or the radius went negative (square).
             ViewGroup.LayoutParams lp = card.getLayoutParams();
-            cover.setRadius(item.round ? Math.max(lp.width, lp.height) / 2f : (Float) cover.getTag());
+            float radius = item.round ? Math.max(lp.width, lp.height) / 2f : (Float) cover.getTag();
+            if (cover.getRadius() != radius) cover.setRadius(radius);
         }
         if (art != null) {
-            android.graphics.drawable.Drawable cover = new MeeTuneCover(item.title);
-            if (item.icon != 0) cover = new MeeTuneGlyphCard(art.getContext(), item.icon); // issue #411: its line icon on glass
+            android.graphics.drawable.Drawable cover = item.icon == 0 ? new MeeTuneCover(item.title)
+                    : new MeeTuneGlyphCard(art.getContext(), item.icon); // issue #411: its line icon on glass
             // Art comes at 544px for the big cards and the player; a song row's 48dp cover asked at its
             // own size is a tenth of the bytes, so lists and Quick picks fill in far sooner.
             int side = card != null ? card.getLayoutParams().width : 0;
             String url = item.art != null && side > 0 && side < dp(art.getContext(), 120)
                     ? MusicApi.sized(item.art, side) : item.art;
-            com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable> request =
-                    Glide.with(art).load(url).placeholder(cover); // no art: its own cover
-            int[] fixed = fixedSize(art);
-            if (fixed != null) request = request.override(fixed[0], fixed[1]);
-            request.listener(new com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable>() {
-                        @Override
-                        public boolean onLoadFailed(@androidx.annotation.Nullable com.bumptech.glide.load.engine.GlideException e,
-                                Object model, @NonNull com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> target,
-                                boolean first) {
-                            return false;
-                        }
-
-                        @Override
-                        public boolean onResourceReady(@NonNull android.graphics.drawable.Drawable resource, @NonNull Object model,
-                                com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> target,
-                                @NonNull com.bumptech.glide.load.DataSource source, boolean first) {
-                            art.post(() -> { // the list redraws its glow in the new cover's colour
-                                for (android.view.ViewParent p = art.getParent(); p != null; p = p.getParent()) {
-                                    if (p instanceof RecyclerView) {
-                                        ((RecyclerView) p).invalidate();
-                                        break;
-                                    }
-                                }
-                            });
-                            return false;
-                        }
-                    })
-                    .into(art);
+            if (url == null || url.isEmpty()) {
+                Glide.with(art).clear(art);
+                art.setImageDrawable(cover);
+            } else {
+                // CoverGlow samples these pixels. Hardware bitmaps cannot be
+                // sampled without an expensive readback from the GPU.
+                var request = Glide.with(art).load(url).disallowHardwareConfig().placeholder(cover);
+                int[] fixed = fixedSize(art);
+                if (fixed != null) request = request.override(fixed[0], fixed[1]);
+                request.listener(COVER_READY).into(art);
+            }
             art.setForeground(MeeTunePlaying.on(art.getContext(), item.videoId)); // bars while it plays
         }
         bindDownload(view, item);
     }
+
+    private static final com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable> COVER_READY =
+            new com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable>() {
+                @Override
+                public boolean onLoadFailed(@Nullable com.bumptech.glide.load.engine.GlideException e, Object model,
+                        @NonNull com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> target,
+                        boolean first) {
+                    return false;
+                }
+
+                @Override
+                public boolean onResourceReady(@NonNull android.graphics.drawable.Drawable resource, @NonNull Object model,
+                        com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> target,
+                        @NonNull com.bumptech.glide.load.DataSource source, boolean first) {
+                    // The ImageView target is delivered on main. One invalidate
+                    // requests the next draw, no posted runnable per image.
+                    if (target instanceof com.bumptech.glide.request.target.ViewTarget) {
+                        View art = ((com.bumptech.glide.request.target.ViewTarget<?, ?>) target).getView();
+                        for (android.view.ViewParent p = art.getParent(); p != null; p = p.getParent()) {
+                            if (p instanceof RecyclerView) {
+                                ((RecyclerView) p).invalidate();
+                                break;
+                            }
+                        }
+                    }
+                    return false;
+                }
+            };
 
     /** Rebinds only a row's download progress (its subtitle and cover), not its cover image. */
     static final Object PROGRESS = new Object();
@@ -736,9 +797,10 @@ final class MeeTuneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
         ImageView art = view.findViewById(R.id.meetune_art);
         if (progress == null || bar == null || art == null) return;
         boolean on = item.downloadPercent >= 0;
+        boolean toggled = on != (progress.getVisibility() == View.VISIBLE);
         progress.setVisibility(on ? View.VISIBLE : View.GONE);
         bar.setVisibility(on ? View.VISIBLE : View.GONE);
-        if (android.os.Build.VERSION.SDK_INT >= 31) {
+        if (toggled && android.os.Build.VERSION.SDK_INT >= 31) {
             float r = dp(art.getContext(), 6);
             art.setRenderEffect(on ? android.graphics.RenderEffect.createBlurEffect(r, r,
                     android.graphics.Shader.TileMode.CLAMP) : null);
@@ -784,6 +846,9 @@ final class MeeTuneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
 
         @Override
         public int getItemCount() {
+            if (mRow.style == GRID && !mRow.shelf.dial) {
+                return Math.max(0, Math.min(GRID_WINDOW, mItems.size() - mRow.gridStart));
+            }
             return mDial ? (mItems.size() + 8) / 9 : mRow.style == COLUMNS ? (mItems.size() + 3) / 4 : mItems.size();
         }
 
@@ -934,7 +999,7 @@ final class MeeTuneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
                 }
                 return;
             }
-            MusicApi.Item item = mItems.get(position);
+            MusicApi.Item item = mItems.get(mRow.gridStart + position);
             if (mRow.style == MOODS) {
                 ((TextView) view.findViewById(R.id.meetune_title)).setText(item.title);
                 bindStack(view, item, moodColor(item, position));
@@ -974,37 +1039,28 @@ final class MeeTuneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
         }
         /** An Explore card's front cover and the two behind it: its first three songs' covers. */
         private void bindStack(View view, MusicApi.Item item, int color) {
-            int[] cards = {R.id.meetune_mood_card, R.id.meetune_mood_back1, R.id.meetune_mood_back2};
-            int[] arts = {R.id.meetune_mood_art, R.id.meetune_mood_art_back1, R.id.meetune_mood_art_back2};
-            String key = item.browseId + "|" + item.params;
-            List<String> covers = STACK_COVERS.get(key);
-            for (int i = 0; i < 3; i++) {
-                ((MaterialCardView) view.findViewById(cards[i])).setCardBackgroundColor(color);
-                ImageView art = view.findViewById(arts[i]);
-                String cover = covers == null || covers.isEmpty() ? null : covers.get(Math.min(i, covers.size() - 1));
-                Glide.with(art).load(cover).placeholder(new MeeTuneCover(item.title + i, color)).into(art);
+            for (int i = 0; i < STACK_ART.length; i++) {
+                ((MaterialCardView) view.findViewById(STACK_CARDS[i])).setCardBackgroundColor(color);
+                ImageView art = view.findViewById(STACK_ART[i]);
+                Glide.with(art).clear(art);
+                art.setImageDrawable(new MeeTuneCover(item.title + i, color));
             }
-            if (covers != null || item.browseId == null || !STACK_LOADING.add(key)) return;
-            MeeTune.run((Activity) mHost, () -> {
-                List<String> found = new ArrayList<>(); // ponytail: one browse per card, cached for the process
-                for (MusicApi.Shelf shelf : MusicApi.browse(view.getContext(), item.browseId, item.params)) {
-                    if (shelf.header) continue;
-                    for (MusicApi.Item song : shelf.items) {
-                        if (song.art != null && found.size() < 3 && !found.contains(song.art)) found.add(song.art);
-                    }
-                }
-                return found;
-            }, (found, error) -> {
-                STACK_LOADING.remove(key);
-                if (found == null) return; // offline: keeps its lights, tries again next time
-                STACK_COVERS.put(key, found);
-                notifyDataSetChanged();
-            });
+            mStacks.bind(view, item, MeeTune.account(view.getContext()));
         }
     }
 
-    private static final java.util.Map<String, List<String>> STACK_COVERS = new java.util.HashMap<>();
-    private static final java.util.Set<String> STACK_LOADING = new java.util.HashSet<>();
+    private static final int[] STACK_CARDS = {R.id.meetune_mood_card, R.id.meetune_mood_back1, R.id.meetune_mood_back2};
+    private static final int[] STACK_ART = {R.id.meetune_mood_art, R.id.meetune_mood_art_back1, R.id.meetune_mood_art_back2};
+    private final MeeTuneStackArt mStacks = new MeeTuneStackArt(MeeTuneAdapter::paintStack);
+
+    private static void paintStack(View view, List<String> covers) {
+        if (covers.isEmpty()) return;
+        for (int i = 0; i < STACK_ART.length; i++) {
+            ImageView art = view.findViewById(STACK_ART[i]);
+            Glide.with(art).load(covers.get(Math.min(i, covers.size() - 1)))
+                    .disallowHardwareConfig().placeholder(art.getDrawable()).into(art);
+        }
+    }
 
     private static final int[] MOOD_COLORS = {0xFF1DB954, 0xFF2D9CDB, 0xFF3F51B5, 0xFFE91E63, 0xFFFF9800, 0xFF9C27B0};
 

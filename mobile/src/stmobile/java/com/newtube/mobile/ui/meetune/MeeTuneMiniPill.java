@@ -54,7 +54,6 @@ public final class MeeTuneMiniPill {
             mTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
             mPlay.setImageTintList(originalPlay);
             ((ImageView)mNext).setImageTintList(originalNext);
-            mNext.setContentDescription(mActivity.getString(R.string.meetune_like));
             ((com.newtube.mobile.ui.common.GlassView)mPill).setTint(originalTint);
             mPlay.setBackground(mRing);
         }
@@ -67,6 +66,7 @@ public final class MeeTuneMiniPill {
             Joi.marquee(mTitle);
         }
         showLike();
+        scheduleRing();
         place();
         padList();
     }
@@ -118,8 +118,7 @@ public final class MeeTuneMiniPill {
     private final Runnable mTick = new Runnable() {
         @Override
         public void run() {
-            ExoPlayer player = MiniPlayerBridge.getPlayer();
-            if (asleep || !mPill.isShown()) return;
+            if (asleep || dock != null || mResuming || !mPill.isShown()) return;
             if (remote != null) {
                 android.os.Bundle state = AetherMode.mini();
                 if (state == null) return;
@@ -128,6 +127,7 @@ public final class MeeTuneMiniPill {
                 if (state.getBoolean("playing")) mPill.postDelayed(this, 250);
                 return;
             }
+            ExoPlayer player = MiniPlayerBridge.getPlayer();
             if (player == null) return;
             long duration = player.getDuration();
             // Live: a full ring, as the player's bar (its window grows each refresh: a ring crept and snapped back).
@@ -136,16 +136,32 @@ public final class MeeTuneMiniPill {
             if (player.isPlaying()) mPill.postDelayed(this, 250);
         }
     };
+    private void scheduleRing() {
+        mPill.removeCallbacks(mTick);
+        // Joi replaces the ring background. Do not poll AETHER or the local
+        // media clock four times a second for an invisible drawable.
+        if (!asleep && dock == null && !mResuming) mPill.post(mTick);
+    }
+
     /** The link's song never came (offline, or gone back from): the last one after all. */
     private final Runnable mAfterLink = this::refresh;
     /** When the docked player last had a song. */
     private long mSongAt;
     @Nullable
     private android.graphics.drawable.Drawable mRingArt;
+    private boolean mUpdateQueued;
+    private final Runnable mUpdate = () -> {
+        mUpdateQueued = false;
+        refresh();
+    };
     private final Player.Listener mListener = new Player.Listener() {
         @Override
         public void onEvents(Player player, Player.Events events) {
-            refresh();
+            // A track transition can emit several batches before the next frame.
+            if (!asleep && !mUpdateQueued) {
+                mUpdateQueued = true;
+                mPill.postOnAnimation(mUpdate);
+            }
         }
     };
     @Nullable
@@ -170,7 +186,13 @@ public final class MeeTuneMiniPill {
     private Video mVideo; // the heart keeps a signed-out like on the phone, title and cover with it
     /** MEETUNE(video song): the song's picture plays over the pill's cover. */
     private final android.view.TextureView mArtVideo;
-    private boolean mVideoOn;
+    private boolean mVideoOn, mRebindVideo;
+    private final android.graphics.Matrix mVideoCrop = new android.graphics.Matrix();
+    private int mCropWidth, mCropHeight;
+    private float mCropAspect;
+    private final int[] mScreenAt = new int[2];
+    private final android.graphics.Rect mArtTarget = new android.graphics.Rect();
+    private final android.graphics.Rect mTextTarget = new android.graphics.Rect();
 
     MeeTuneMiniPill(Activity activity, View navGlass, BottomNavigationView nav, RecyclerView list, Runnable search) {
         mActivity = activity;
@@ -330,15 +352,18 @@ public final class MeeTuneMiniPill {
             mPlayer = player;
             if (player != null) player.addListener(mListener);
         }
-        mVideoOn = false; // back on top: MeeTune's player may have taken the picture meanwhile
+        // The full player may have taken the picture. Keep mVideoOn
+        // accurate so showVideo(false) can still clear the old surface.
+        mRebindVideo = true;
         return refresh();
     }
 
     /** The video song's picture over the cover, cropped to its square; off for any other song. */
     private void showVideo(@Nullable ExoPlayer player, boolean on) {
         if (on && player != null) {
-            if (!mVideoOn) {
+            if (!mVideoOn || mRebindVideo) {
                 player.setVideoTextureView(mArtVideo);
+                mRebindVideo = false;
                 mVideoOn = true;
                 mArtVideo.setVisibility(View.VISIBLE);
             }
@@ -346,10 +371,13 @@ public final class MeeTuneMiniPill {
             int w = mArtVideo.getWidth(), h = mArtVideo.getHeight();
             if (size.width > 0 && size.height > 0 && w > 0 && h > 0) {
                 float video = size.width * size.pixelWidthHeightRatio / size.height, box = w / (float) h;
-                android.graphics.Matrix crop = new android.graphics.Matrix();
-                if (video > box) crop.setScale(video / box, 1f, w / 2f, h / 2f);
-                else crop.setScale(1f, box / video, w / 2f, h / 2f);
-                mArtVideo.setTransform(crop);
+                if (mCropWidth == w && mCropHeight == h && video == mCropAspect) return;
+                mCropWidth = w;
+                mCropHeight = h;
+                mCropAspect = video;
+                if (video > box) mVideoCrop.setScale(video / box, 1f, w / 2f, h / 2f);
+                else mVideoCrop.setScale(1f, box / video, w / 2f, h / 2f);
+                mArtVideo.setTransform(mVideoCrop);
             }
         } else if (mVideoOn) {
             if (mPlayer != null) mPlayer.clearVideoTextureView(mArtVideo); // nothing when another view has it now
@@ -360,6 +388,8 @@ public final class MeeTuneMiniPill {
 
     void sleep() {
         asleep = true;
+        mPill.removeCallbacks(mUpdate);
+        mUpdateQueued = false;
         if (cancelObserver != null) cancelObserver.run();
         cancelObserver = null;
         mPill.removeCallbacks(mTick);
@@ -368,8 +398,8 @@ public final class MeeTuneMiniPill {
 
     void release() {
         sleep();
-        mPill.removeCallbacks(mTick);
-        mPill.removeCallbacks(mAfterLink);
+        if (mMorph != null) mMorph.cancel();
+        if (mFolding != null) mFolding.cancel();
         MeeTune.setPill(null, null, null);
         if (mPlayer != null) mPlayer.removeListener(mListener);
         mPlayer = null;
@@ -446,15 +476,16 @@ public final class MeeTuneMiniPill {
         ((View) mTitle.getParent()).setAlpha(1f);
     }
 
+    private int mActionIcon;
+
     private void showLike() {
-        if (remote != null || dock != null && !mResuming) {
-            ((ImageView)mNext).setImageResource(R.drawable.ic_meetune_forward);
-            mNext.setContentDescription("Next track");
-            return;
-        }
-        mNext.setContentDescription(mActivity.getString(R.string.meetune_like));
-        ((ImageView) mNext).setImageResource(MeeTune.liked(mVideoId)
-                ? R.drawable.ic_meetune_heart_filled : R.drawable.ic_meetune_heart);
+        boolean forward = remote != null || dock != null && !mResuming;
+        int icon = forward ? R.drawable.ic_meetune_forward : MeeTune.liked(mVideoId)
+                ? R.drawable.ic_meetune_heart_filled : R.drawable.ic_meetune_heart;
+        if (mActionIcon == icon) return;
+        mActionIcon = icon;
+        ((ImageView)mNext).setImageResource(icon);
+        mNext.setContentDescription(forward ? "Next track" : mActivity.getString(R.string.meetune_like));
     }
 
     void refreshLike() {
@@ -463,17 +494,20 @@ public final class MeeTuneMiniPill {
 
     private void fill(Video video, boolean playing) {
         if (!Objects.equals(video.videoId, mVideoId)) {
-            if (mVideoId != null && mPill.isShown()) mRing.lap();
+            if (dock == null && mVideoId != null && mPill.isShown()) mRing.lap();
             mVideoId = video.videoId;
-            mVideo = video;
             if (remote == null && MeeTune.miniLike(mActivity)) MeeTune.checkLike(mActivity, mVideoId, this::showLike);
         }
+        mVideo = video; // retain title and artwork updates for the current song too
         showLike();
-        if ((dock != null || MeeTune.miniLike(mActivity)) == (mNext.getVisibility() == View.GONE)) place(); // the switch in Settings flipped
-        boolean changed = !android.text.TextUtils.equals(mTitle.getText(), video.title);
-        mTitle.setText(video.title);
-        if (changed && mSwipe != null) mSwipe.songChanged();
-        mArtist.setText(video.author);
+        if ((remote != null || dock != null || MeeTune.miniLike(mActivity)) == (mNext.getVisibility() == View.GONE)) place();
+        if (!android.text.TextUtils.equals(mTitle.getText(), video.title == null ? "" : video.title)) {
+            mTitle.setText(video.title);
+            if (mSwipe != null) mSwipe.songChanged();
+        }
+        if (!android.text.TextUtils.equals(mArtist.getText(), video.author == null ? "" : video.author)) {
+            mArtist.setText(video.author);
+        }
         String picked = remote != null ? null : Joi.cover(mActivity, video.videoId);
         String art = remote != null ? remote.getString("art") : picked == null ? MeeTune.art(video) : picked;
         if (!Objects.equals(art, mArtUrl)) {
@@ -496,8 +530,7 @@ public final class MeeTuneMiniPill {
             browseTint();
             mRing.setColor(accent == 0xFFF2F2F2 ? 0 : accent); // a grey cover: the theme's own ink
         }
-        mPill.removeCallbacks(mTick);
-        mPill.post(mTick);
+        scheduleRing();
     }
 
     /**
@@ -517,7 +550,7 @@ public final class MeeTuneMiniPill {
     /** Play/pause: the icon fades down small, swaps, and grows back while the ring's glow blooms. */
     private void morph(boolean playing) {
         if (mMorph != null) mMorph.cancel();
-        mRing.pulse(playing);
+        if (dock == null) mRing.pulse(playing);
         boolean[] swapped = {false};
         mMorph = android.animation.ValueAnimator.ofFloat(0f, 1f);
         mMorph.setDuration(380);
@@ -718,8 +751,8 @@ public final class MeeTuneMiniPill {
                 mPill.setTranslationX(0f);
                 mPill.setVisibility(View.VISIBLE);
                 padList();
+                place();
             }
-            place();
             return true;
         }
 
@@ -859,15 +892,14 @@ public final class MeeTuneMiniPill {
         int pillMarginRight = Math.round(right + (search ? size + gap : 0) * f);
         margins(mPill, pillMarginLeft, pillMarginRight, Math.round(openBottom + (rowBottom - openBottom) * f));
         // Where the music player's cover and name land as it minimizes: this pill's, open bar or folded.
-        int[] at = new int[2];
-        parent.getLocationOnScreen(at);
-        int pillLeft = at[0] + pillMarginLeft;
-        int pillTop = at[1] + parent.getHeight() - Math.round(openBottom + (rowBottom - openBottom) * f) - size;
+        parent.getLocationOnScreen(mScreenAt);
+        int pillLeft = mScreenAt[0] + pillMarginLeft;
+        int pillTop = mScreenAt[1] + parent.getHeight() - Math.round(openBottom + (rowBottom - openBottom) * f) - size;
         int pillWidth = parent.getWidth() - pillMarginLeft - pillMarginRight;
         int textRight = pillLeft + pillWidth - Math.round((6 + 44 + 44 * (1f - f)) * mDp);
-        MeeTune.setPill(this,
-                new android.graphics.Rect(pillLeft + 8 * mDp, pillTop + 8 * mDp, pillLeft + 48 * mDp, pillTop + 48 * mDp),
-                new android.graphics.Rect(pillLeft + 58 * mDp, pillTop, Math.max(pillLeft + 58 * mDp, textRight), pillTop + size));
+        mArtTarget.set(pillLeft + 8 * mDp, pillTop + 8 * mDp, pillLeft + 48 * mDp, pillTop + 48 * mDp);
+        mTextTarget.set(pillLeft + 58 * mDp, pillTop, Math.max(pillLeft + 58 * mDp, textRight), pillTop + size);
+        MeeTune.setPill(this, mArtTarget, mTextTarget);
 
         // The bar splits into its two ends: each half shrinks, still glass, into a circle at its side
         // (the open tab's and Search's), the labels fading off as the icons come in.
@@ -885,10 +917,10 @@ public final class MeeTuneMiniPill {
         mNavGlass.setAlpha(1f - swap);
         mNavGlass.setVisibility(dock != null || swap >= 1f ? View.INVISIBLE : View.VISIBLE);
         float icon = Math.max(0f, Math.min(1f, (f - 0.35f) / 0.5f));
-        for (View dot : new View[] {mTab, mSearch}) {
-            dot.setAlpha(swap);
-            dot.setVisibility(f > 0f && (dot == mTab ? tab : search) ? View.VISIBLE : View.GONE);
-        }
+        mTab.setAlpha(swap);
+        mSearch.setAlpha(swap);
+        mTab.setVisibility(f > 0f && tab ? View.VISIBLE : View.GONE);
+        mSearch.setVisibility(f > 0f && search ? View.VISIBLE : View.GONE);
         mTabIcon.setAlpha(icon);
         mSearchIcon.setAlpha(icon);
         // Next only on the open bar's wide pill; folded between the circles it's pause alone. It blurs

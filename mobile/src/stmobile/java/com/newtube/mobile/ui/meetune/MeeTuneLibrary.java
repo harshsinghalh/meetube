@@ -56,9 +56,61 @@ public final class MeeTuneLibrary {
 
     // ------------------------------------------------------------------------------ store
 
+    // Binding a card needs only a handful of ids. Re-parsing all the songs on
+    // every scroll and long-press check can dominate the frame for big libraries.
+    // Snapshot the metadata, never the mutable JSON or a reference to an Activity.
+    // Preference identity also catches imports/restores made outside this class.
+    private static volatile Index lastIndex;
+
+    static final class Index {
+        private final java.lang.ref.WeakReference<String> source;
+        private final java.util.Map<String, String> names = new java.util.HashMap<>();
+        private final java.util.Set<String> saved = new java.util.HashSet<>();
+        private final java.util.Set<String> pinned = new java.util.HashSet<>();
+
+        Index(String raw, JSONObject library) {
+            source = new java.lang.ref.WeakReference<>(raw);
+            JSONArray lists = library.optJSONArray("playlists");
+            for (int i = 0; lists != null && i < lists.length(); i++) {
+                JSONObject entry = lists.optJSONObject(i);
+                if (entry == null) continue;
+                String id = PLAYLIST + entry.optString("id");
+                if (names.containsKey(id)) continue;
+                names.put(id, entry.optString("name", null));
+                if (entry.optBoolean("pinned")) pinned.add(id);
+            }
+            JSONArray cards = library.optJSONArray("saved");
+            for (int i = 0; cards != null && i < cards.length(); i++) {
+                JSONObject entry = cards.optJSONObject(i);
+                if (entry == null) continue;
+                String id = entry.optString("b");
+                if (saved.add(id) && entry.optBoolean("pinned")) pinned.add(id);
+            }
+        }
+    }
+
+    static void warmIndex(Context c) {
+        Context app = c.getApplicationContext();
+        IMPORTS.execute(() -> index(app));
+    }
+
+    static Index index(Context c) {
+        String raw = MeeTune.prefs(c).getString(KEY, "{}");
+        Index index = lastIndex;
+        if (index == null || index.source.get() != raw) {
+            index = new Index(raw, parse(raw));
+            lastIndex = index;
+        }
+        return index;
+    }
+
     private static synchronized JSONObject load(Context c) {
+        return parse(MeeTune.prefs(c).getString(KEY, "{}"));
+    }
+
+    private static JSONObject parse(String raw) {
         try {
-            JSONObject o = new JSONObject(MeeTune.prefs(c).getString(KEY, "{}"));
+            JSONObject o = new JSONObject(raw);
             if (o.optJSONArray("playlists") == null) o.put("playlists", new JSONArray());
             if (o.optJSONArray("saved") == null) o.put("saved", new JSONArray());
             return o;
@@ -68,7 +120,9 @@ public final class MeeTuneLibrary {
     }
 
     private static synchronized void store(Context c, JSONObject library) {
-        MeeTune.prefs(c).edit().putString(KEY, library.toString()).apply();
+        String raw = library.toString();
+        MeeTune.prefs(c).edit().putString(KEY, raw).apply();
+        lastIndex = new Index(raw, library);
         Runnable changed = sChanged;
         if (changed != null) MAIN.post(changed);
     }
@@ -100,7 +154,7 @@ public final class MeeTuneLibrary {
     }
 
     static boolean exists(Context c, String browseId) {
-        return playlist(load(c), browseId) != null;
+        return index(c).names.containsKey(browseId);
     }
 
     @Nullable
@@ -200,7 +254,7 @@ public final class MeeTuneLibrary {
     }
 
     static boolean isSaved(Context c, @Nullable String browseId) {
-        return browseId != null && saved(load(c), browseId) != null;
+        return browseId != null && index(c).saved.contains(browseId);
     }
 
     /** An album or playlist page saved on the phone (or taken off): its card in the Library opens it again. */
@@ -214,14 +268,12 @@ public final class MeeTuneLibrary {
             }
         } catch (JSONException ignored) {
         }
-        store(c, library);
-        if (!on && s != null) delete(c, browseId);
+        if (on && s == null) store(c, library);
+        else if (!on && s != null) delete(c, browseId);
     }
 
     static boolean isPinned(Context c, String browseId) {
-        JSONObject library = load(c);
-        JSONObject o = isPlaylist(browseId) ? playlist(library, browseId) : saved(library, browseId);
-        return o != null && o.optBoolean("pinned");
+        return index(c).pinned.contains(browseId);
     }
 
     static synchronized void setPinned(Context c, String browseId, boolean pinned) {
@@ -277,9 +329,8 @@ public final class MeeTuneLibrary {
     }
 
     static String playlistTitle(Context c, String browseId, String fallback) {
-        JSONObject p = playlist(load(c), browseId);
-        String name = fallback == null ? "Playlist" : fallback;
-        return p == null ? name : p.optString("name", name);
+        String name = index(c).names.get(browseId);
+        return name != null ? name : fallback == null ? "Playlist" : fallback;
     }
 
     /** A phone playlist's songs, as a page. */

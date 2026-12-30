@@ -72,6 +72,29 @@ public class LyricsStudioTest {
         }
     }
 
+    @Test public void classicChangesKeepThePreviewAttachedAndRespectCancellation() {
+        try (var controller = Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity activity = controller.get();
+            activity.setTheme(R.style.Theme_NewTube);
+            LyricsStudio.show(activity, () -> fail("Draft was saved"));
+            Dialog sheet = ShadowDialog.getLatestDialog();
+            View root = sheet.getWindow().getDecorView();
+            TextView line = (TextView)find(root,"Lights on the water");
+            assertNotNull(line);
+            float initial = line.getTextSize();
+            tap(sheet,"130%");
+            tap(sheet,"Rose");
+            tap(sheet,"Center lyrics");
+            tap(sheet,"Reduce motion");
+            assertSame(line,find(root,"Lights on the water"));
+            assertTrue(line.getTextSize()>initial);
+            assertEquals(0xffffb6cd,line.getCurrentTextColor());
+            assertEquals(android.view.Gravity.CENTER,line.getGravity());
+            tap(sheet,"Cancel");
+            assertEquals(100,LyricsStudio.read(activity).getInt("scale"));
+        }
+    }
+
     @Test public void nativeChangesOnlyDriveHostsWhileLinkedAndClassicUnlinks() {
         Context c = RuntimeEnvironment.getApplication();
         var shared = c.getSharedPreferences("lighting.lyric.look", 0);

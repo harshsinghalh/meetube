@@ -7,6 +7,12 @@
 
 ---
 
+### Lighting 1.0.25 · MeeTune performance preview
+
+[Download ARM64 for Android 10+](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.25-1/MeeTube-Lighting-1.0.25.apk) · [Other builds and checksums](https://github.com/harshsinghalh/meetube/releases/tag/lighting-1.0.25-1) · [Test results and limitations](cinema/docs/tune25)
+
+Home can open before optional recommendations finish. Large libraries, downloads and Joi settings update fewer views at once. The music player also moves video ambience off the UI thread and reuses lyrics highlights.
+
 ### Lighting 1.0.24 · Joi editor, Lyrics studio and My OTT playback
 
 [Download ARM64 for Android 10+](https://raw.githubusercontent.com/harshsinghalh/meetube/refs/tags/lighting-apk-1.0.24-1/MeeTube-Lighting-1.0.24.apk) · [Other builds and checksums](https://github.com/harshsinghalh/meetube/releases/tag/lighting-1.0.24-1) · [Controls, tests and limits](cinema/docs/studio24/README.md)

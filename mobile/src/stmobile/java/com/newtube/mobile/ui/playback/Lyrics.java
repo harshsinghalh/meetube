@@ -123,6 +123,7 @@ final class Lyrics {
     /** Each line's start in ms, or null when these lyrics are not timed. */
     @Nullable
     final long[] times;
+    private final boolean ordered;
     final String source;
     /**
      * Where an instrumental break starts (ms), as the source marks it: a bare LRC stamp, or a TTML
@@ -143,7 +144,29 @@ final class Lyrics {
         this.artist = artist;
         this.lines = lines;
         this.times = times;
+        boolean sorted = true;
+        for (int i = 1; times != null && i < times.length; i++) {
+            if (times[i] < times[i-1]) { sorted = false; break; }
+        }
+        ordered = sorted;
         this.source = source;
+    }
+
+    /** Last cue that has started, including the last of several simultaneous lines. */
+    int lineAt(long at) {
+        if (times == null) return -1;
+        if (!ordered) { // Preserve the provider's line order if it supplied overlapping sections.
+            int i = 0;
+            while (i < times.length && times[i] <= at) i++;
+            return i - 1;
+        }
+        int lo = 0, hi = times.length;
+        while (lo < hi) {
+            int mid = (lo + hi) >>> 1;
+            if (times[mid] <= at) lo = mid + 1;
+            else hi = mid;
+        }
+        return lo - 1;
     }
 
     /** One sung word: its start and end (ms) and where it sits in its line's text. */
@@ -316,6 +339,60 @@ final class Lyrics {
             }
         }
         return text;
+    }
+
+    /**
+     * Keep the existing TextView layout as letters light up. Only move paint spans whose
+     * endpoints changed. The view already contains the original words and any translation.
+     * A seek or a translation change may replace the text even if the line stays the same.
+     */
+    static final class Highlight {
+        private android.text.Spannable buffer;
+        private ForegroundColorSpan[] spans;
+        private Word[] words;
+        private int ink;
+
+        void clear() {
+            buffer = null;
+            words = null;
+            spans = null;
+        }
+
+        boolean apply(android.widget.TextView view, Lyrics source, int row, long at, int color) {
+            Word[] timing = source.words != null && row >= 0 && row < source.words.length
+                    ? source.words[row] : null;
+            if (timing == null) return false;
+            if (words != timing || ink != color || view.getText() != buffer) {
+                CharSequence original = view.getText();
+                // Reusing an active line after a style change must not retain its old highlights.
+                SpannableString text = new SpannableString(original);
+                for (ForegroundColorSpan old : text.getSpans(0, text.length(), ForegroundColorSpan.class))
+                    text.removeSpan(old);
+                int end = source.lines.get(row).length();
+                if (text.length() > end)
+                    text.setSpan(new ForegroundColorSpan(color), end, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                view.setText(text, android.widget.TextView.BufferType.SPANNABLE);
+                buffer = (android.text.Spannable) view.getText();
+                words = timing;
+                ink = color;
+                spans = new ForegroundColorSpan[timing.length];
+                for (int i = 0; i < spans.length; i++) spans[i] = new ForegroundColorSpan(color);
+            }
+            for (int i = 0; i < words.length; i++) {
+                Word w = words[i];
+                if (w.from < 0 || w.from >= w.to || w.to > buffer.length()) continue;
+                int count = w.lit(at);
+                if (count <= 0) {
+                    if (buffer.getSpanStart(spans[i]) >= 0) buffer.removeSpan(spans[i]);
+                    continue;
+                }
+                int to = Math.min(w.to, w.from + count);
+                while (to < w.to && (isMark(buffer.charAt(to)) || Character.isLowSurrogate(buffer.charAt(to)))) to++;
+                if (buffer.getSpanEnd(spans[i]) != to)
+                    buffer.setSpan(spans[i], w.from, to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            return true;
+        }
     }
 
     private static boolean isMark(char c) {

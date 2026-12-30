@@ -17,7 +17,7 @@ final class MeeTunePulse implements Runnable {
     private final float[] mBands = new float[MeeTuneEq.BANDS];
     private final ColorMatrix mMatrix = new ColorMatrix(), mLift = new ColorMatrix();
     private float mAverage, mPulse, mStrength = 0.5f;
-    private boolean mRunning;
+    private boolean mRunning, mScheduled;
 
     MeeTunePulse(ImageView bg) {
         mBg = bg;
@@ -29,12 +29,33 @@ final class MeeTunePulse implements Runnable {
         if (on) {
             mStrength = new float[] {0.5f, 0.75f, 1f}[Math.max(0, Math.min(2,
                     com.newtube.mobile.ui.meetune.MeeTune.pulseStrength(mBg.getContext())))];
-            mBg.postOnAnimation(this);
+            schedule();
         }
+    }
+
+    private void schedule() {
+        // Resuming while the previous pulse settles must not start another frame loop.
+        if (mScheduled) return;
+        mScheduled = true;
+        mBg.postOnAnimation(this);
+    }
+
+    void stop() {
+        if (mScheduled) mBg.removeCallbacks(this);
+        mScheduled = mRunning = false;
+        mPulse = mAverage = 0f;
+        mBg.setScaleX(REST_SCALE);
+        mBg.setScaleY(REST_SCALE);
+        mBg.setColorFilter(null);
     }
 
     @Override
     public void run() {
+        mScheduled = false;
+        if (!mBg.isAttachedToWindow() || !mBg.isShown() || mBg.getWindowVisibility() != android.view.View.VISIBLE) {
+            stop();
+            return;
+        }
         float target = 0f;
         if (mRunning) {
             MeeTuneEq.bands(mBands);
@@ -55,6 +76,6 @@ final class MeeTunePulse implements Runnable {
             mMatrix.postConcat(mLift);
             mBg.setColorFilter(new ColorMatrixColorFilter(mMatrix));
         }
-        if (mRunning || mPulse > 0.003f) mBg.postOnAnimation(this);
+        if (mRunning || mPulse > 0.003f) schedule();
     }
 }

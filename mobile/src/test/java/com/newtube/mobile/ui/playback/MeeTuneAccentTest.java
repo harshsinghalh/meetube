@@ -16,7 +16,7 @@ import java.util.Arrays;
 
 /** The song pill's accent is the colour covering most of the cover, not its most vivid speck. */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 28, manifest = Config.NONE, application = Application.class)
+@Config(sdk = 33, manifest = Config.NONE, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
 public class MeeTuneAccentTest {
     private static final int WHITE = 0xFFF2F2F2;

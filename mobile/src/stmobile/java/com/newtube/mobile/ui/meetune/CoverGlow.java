@@ -6,7 +6,9 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
+import android.util.LruCache;
 import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
@@ -19,7 +21,6 @@ import com.google.android.material.card.MaterialCardView;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.newtube.mobile.ui.playback.MeeTunePlayerSkin;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -34,20 +35,57 @@ final class CoverGlow extends RecyclerView.ItemDecoration {
     private final Paint mPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Rect mRect = new Rect();
     private final RectF mGlow = new RectF();
+    private final Rect mClip = new Rect();
     private final float mDp;
-    private final float mBlur;
-    private final int mPad; // the blur's reach past the shape
-    /**
-     * Each glow shape blurred once, as an alpha mask the paint colours. A blur paint drawn straight
-     * into the list was blurred again on every scroll frame, every cover on screen: MeeTune scrolled
-     * at about 60 fps on a 120 Hz phone (7% janky frames, 2% without the glow).
-     */
-    private final Map<Long, Bitmap> mMasks = new HashMap<>();
+    // One bounded cache across Home shelves, Search and Library. Only the alpha mask is
+    // reduced to dp resolution. The artwork and rounded foreground remain full resolution.
+    private static final LruCache<Long, Bitmap> MASKS = new LruCache<Long, Bitmap>(2 * 1024 * 1024) {
+        @Override protected int sizeOf(Long key, Bitmap value) { return value.getAllocationByteCount(); }
+    };
+    private static final int BLUR = 14;
+    private static final int PAD = 2 * BLUR;
+    private static final Map<Bitmap, Sample> SAMPLES = new WeakHashMap<>();
+    private final float mPad;
+    private long mLastKey;
+    private Bitmap mLastMask;
 
     private CoverGlow(float dp) {
         mDp = dp;
-        mBlur = 14 * dp;
-        mPad = (int) Math.ceil(2 * mBlur);
+        mPad = PAD * dp;
+    }
+
+    // Different view holders and tabs can share a Glide bitmap. The pool may later reuse
+    // that storage for another track, so a bitmap identity alone is not a safe cache key.
+    private static final class Sample {
+        final int generation, color;
+        Sample(int generation, int color) {
+            this.generation = generation;
+            this.color = color;
+        }
+    }
+
+    static int accent(Drawable cover) {
+        if (cover instanceof BitmapDrawable drawable) {
+            Bitmap bitmap = drawable.getBitmap();
+            if (bitmap == null || bitmap.isRecycled() || bitmap.getConfig() == Bitmap.Config.HARDWARE)
+                return 0xFFF2F2F2;
+            int generation = bitmap.getGenerationId();
+            Sample sample = SAMPLES.get(bitmap);
+            if (sample == null || sample.generation != generation) {
+                // Sample a private wrapper to avoid changing the on-screen drawable's bounds
+                // and invalidating it inside a RecyclerView draw.
+                BitmapDrawable copy = new BitmapDrawable(null, bitmap);
+                sample = new Sample(generation, MeeTunePlayerSkin.accent(copy));
+                SAMPLES.put(bitmap, sample);
+            }
+            return sample.color;
+        }
+        Integer color = ACCENTS.get(cover);
+        if (color == null) {
+            color = MeeTunePlayerSkin.accent(cover);
+            ACCENTS.put(cover, color);
+        }
+        return color;
     }
 
     /** Once per list. */
@@ -64,6 +102,7 @@ final class CoverGlow extends RecyclerView.ItemDecoration {
         if (!MeeTune.coverGlow(parent.getContext())) return;
         // MEETUBE(issue #471): the Home effect's frames take the glow's share, for the same smoothness.
         if (com.newtube.mobile.ui.common.HomeEffect.running(parent.getContext())) return;
+        if (!canvas.getClipBounds(mClip)) return;
         for (int i = 0; i < parent.getChildCount(); i++) {
             draw(canvas, parent, parent.getChildAt(i));
         }
@@ -86,13 +125,6 @@ final class CoverGlow extends RecyclerView.ItemDecoration {
         Drawable cover = art.getDrawable();
         boolean icon = cover instanceof MeeTuneGlyphCard; // an icon card (New playlist): no art, a soft white glow, a shadow in light
         if (cover == null || (!icon && cover.getIntrinsicWidth() <= 0)) return;
-        Integer accent = icon ? Integer.valueOf(com.newtube.mobile.ui.common.ThemeMode.isLight(art.getContext()) ? 0xFF000000 : 0xFFF2F2F2)
-                : ACCENTS.get(cover);
-        if (accent == null) {
-            accent = MeeTunePlayerSkin.accent(cover);
-            ACCENTS.put(cover, accent);
-        }
-        boolean grey = icon || accent == 0xFFF2F2F2; // black and white or grey: a softer white glow
         View frame = art.getParent() instanceof MaterialCardView ? (View) art.getParent() : art;
         if (frame.getVisibility() != View.VISIBLE) return;
         mRect.set(0, 0, frame.getWidth(), frame.getHeight());
@@ -101,30 +133,38 @@ final class CoverGlow extends RecyclerView.ItemDecoration {
         } catch (IllegalArgumentException detached) {
             return;
         }
+        if (mRect.isEmpty() || mRect.right + mPad <= mClip.left || mRect.left - mPad >= mClip.right
+                || mRect.bottom + mPad <= mClip.top || mRect.top - mPad >= mClip.bottom) return;
+        int accent = icon ? (com.newtube.mobile.ui.common.ThemeMode.isLight(art.getContext())
+                ? 0xFF000000 : 0xFFF2F2F2) : accent(cover);
+        boolean grey = icon || accent == 0xFFF2F2F2;
         float inset = Math.min(mRect.width(), mRect.height()) * 0.06f; // it peeks out, it doesn't box
         mGlow.set(mRect.left + inset, mRect.top + inset * 1.6f, mRect.right - inset, mRect.bottom);
         float radius = frame instanceof MaterialCardView ? ((MaterialCardView) frame).getRadius() : 8 * mDp;
         int alpha = grey ? 0x5C : 0x8C;
         mPaint.setColor(accent);
         mPaint.setAlpha(Math.round(alpha * frame.getAlpha()));
-        Bitmap mask = mask(Math.round(mGlow.width()), Math.round(mGlow.height()), radius);
-        if (mask != null) canvas.drawBitmap(mask, mGlow.left - mPad, mGlow.top - mPad, mPaint);
+        Bitmap mask = mask(mGlow.width(), mGlow.height(), radius);
+        mGlow.inset(-mPad, -mPad);
+        canvas.drawBitmap(mask, null, mGlow, mPaint);
     }
 
-    @androidx.annotation.Nullable
-    private Bitmap mask(int width, int height, float radius) {
-        if (width <= 0 || height <= 0) return null;
-        long key = ((long) width << 40) | ((long) height << 20) | Math.round(radius);
-        Bitmap mask = mMasks.get(key);
+    Bitmap mask(float width, float height, float radius) {
+        int w = Math.max(1, Math.round(width / mDp));
+        int h = Math.max(1, Math.round(height / mDp));
+        int r = Math.max(0, Math.round(radius / mDp));
+        long key = ((long) w << 40) | ((long) h << 20) | r;
+        if (mLastKey == key && mLastMask != null) return mLastMask;
+        Bitmap mask = MASKS.get(key);
         if (mask == null) {
-            // ponytail: a handful of cover sizes per list; cleared when sizes pile up (rotation, resizing)
-            if (mMasks.size() > 24) mMasks.clear();
-            mask = Bitmap.createBitmap(width + 2 * mPad, height + 2 * mPad, Bitmap.Config.ALPHA_8);
+            mask = Bitmap.createBitmap(w + 2 * PAD, h + 2 * PAD, Bitmap.Config.ALPHA_8);
             Paint blur = new Paint(Paint.ANTI_ALIAS_FLAG);
-            blur.setMaskFilter(new BlurMaskFilter(mBlur, BlurMaskFilter.Blur.NORMAL));
-            new Canvas(mask).drawRoundRect(mPad, mPad, mPad + width, mPad + height, radius, radius, blur);
-            mMasks.put(key, mask);
+            blur.setMaskFilter(new BlurMaskFilter(BLUR, BlurMaskFilter.Blur.NORMAL));
+            new Canvas(mask).drawRoundRect(PAD, PAD, PAD + w, PAD + h, r, r, blur);
+            MASKS.put(key, mask);
         }
+        mLastKey = key;
+        mLastMask = mask;
         return mask;
     }
 }

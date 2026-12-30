@@ -120,6 +120,15 @@ public final class LyricsStudio {
     private LinearLayout type;
     private Switch latin, glow, link, words;
     private final long[] start = {SystemClock.uptimeMillis()};
+    private LinearLayout classicRows;
+    private int displayedStyle = Integer.MIN_VALUE;
+    private boolean pendingPreview;
+    private final Runnable updatePreview = this::drawLatestPreview;
+
+    private void drawLatestPreview() {
+        pendingPreview = false;
+        if (preview.isAttachedToWindow()) renderPreview();
+    }
 
     private LyricsStudio(Activity activity) {
         owner = activity;
@@ -153,7 +162,8 @@ public final class LyricsStudio {
                 draft.putInt("style", style);
                 styles.select(index(STYLES, style, 1));
             }
-            render();
+            // A link preference alone changes no pixels in the renderer.
+            if (!"linked".equals(key) || draft.getInt("style") != displayedStyle) render();
         });
         ui.add(group, control, 0);
         return control;
@@ -227,6 +237,10 @@ public final class LyricsStudio {
             sheet.getBehavior().setSkipCollapsed(true);
             sheet.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
         });
+        sheet.setOnDismissListener(d -> {
+            preview.removeCallbacks(updatePreview);
+            pendingPreview = false;
+        });
         sheet.show();
     }
 
@@ -238,37 +252,65 @@ public final class LyricsStudio {
         glow.setVisibility(style == VERSE && android.os.Build.VERSION.SDK_INT >= 31 && !draft.getBoolean("reduced")
                 ? View.VISIBLE : View.GONE);
         if (latin != null) latin.setVisibility(style == VERSE && draft.getBoolean("roman") ? View.VISIBLE : View.GONE);
-        preview.removeAllViews();
-        Bundle options = new Bundle(draft);
-        if (options.getInt("ink") == 0) options.putInt("ink", Color.WHITE);
+        if (style != displayedStyle) {
+            displayedStyle = style;
+            switch (style) {
+                case STARS: detail.setText("Constellations moves between clusters of words as the song plays."); break;
+                case LINE: detail.setText("Line traces the song as one continuous handwritten stroke."); break;
+                case VERSE: detail.setText("Verse follows the singer. Tap a line to seek or scroll to read ahead."); break;
+                default: detail.setText("Classic uses your lyrics font and animation. Auto follows the album in Joi.");
+            }
+        }
+        if (style == CLASSIC || !preview.isAttachedToWindow()) {
+            if (pendingPreview) {
+                preview.removeCallbacks(updatePreview);
+                pendingPreview = false;
+            }
+            renderPreview();
+        } else if (!pendingPreview) {
+            // Rapid option changes should mount just the final Compose renderer
+            // for the frame. The preview clock survives each switch.
+            pendingPreview = true;
+            preview.postOnAnimation(updatePreview);
+        }
+    }
+
+    private void renderPreview() {
+        int ink = draft.getInt("ink");
+        if (ink == 0) ink = Color.WHITE;
         View sample = null;
-        if (style != CLASSIC) {
+        if (draft.getInt("style", CLASSIC) != CLASSIC) {
+            Bundle options = new Bundle(draft);
+            options.putInt("ink", ink);
             options.putLong("duration", 12000);
             sample = engine(owner, options, samples(draft.getBoolean("word")),
                     () -> (SystemClock.uptimeMillis() - start[0]) % 12000,
                     () -> true, t -> start[0] = SystemClock.uptimeMillis() - t);
         }
         if (sample == null) {
-            LinearLayout rows = ui.box(true);
-            rows.setGravity(Gravity.CENTER_VERTICAL);
-            rows.setPadding(dp(20), 0, dp(20), 0);
-            for (int i = 0; i < 3; i++) {
-                TextView text = ui.text(SAMPLE[i], 21 * draft.getInt("scale") / 100,
-                        i == 1 ? options.getInt("ink") : 0x85ffffff);
-                text.setTypeface(MeeTune.lyricsTypeface(owner));
-                text.setGravity(draft.getBoolean("center") ? Gravity.CENTER : Gravity.START);
-                text.setSingleLine();
-                ui.add(rows, text, i == 0 ? 0 : 8);
+            if (classicRows == null) {
+                classicRows = ui.box(true);
+                classicRows.setGravity(Gravity.CENTER_VERTICAL);
+                classicRows.setPadding(dp(20), 0, dp(20), 0);
+                android.graphics.Typeface font = MeeTune.lyricsTypeface(owner);
+                for (int i = 0; i < 3; i++) {
+                    TextView text = ui.text(SAMPLE[i], 21, i == 1 ? ink : 0x85ffffff);
+                    text.setTypeface(font);
+                    text.setSingleLine();
+                    ui.add(classicRows, text, i == 0 ? 0 : 8);
+                }
             }
-            sample = rows;
+            for (int i = 0; i < classicRows.getChildCount(); i++) {
+                TextView text = (TextView)classicRows.getChildAt(i);
+                text.setTextSize(21 * draft.getInt("scale") / 100);
+                text.setGravity(draft.getBoolean("center") ? Gravity.CENTER : Gravity.START);
+                if (i == 1 && text.getCurrentTextColor() != ink) text.setTextColor(ink);
+            }
+            sample = classicRows;
         }
+        if (preview.getChildAt(0) == sample) return;
+        preview.removeAllViews();
         preview.addView(sample, -1, -1);
-        switch (style) {
-            case STARS: detail.setText("Constellations moves between clusters of words as the song plays."); break;
-            case LINE: detail.setText("Line traces the song as one continuous handwritten stroke."); break;
-            case VERSE: detail.setText("Verse follows the singer. Tap a line to seek or scroll to read ahead."); break;
-            default: detail.setText("Classic uses your lyrics font and animation. Auto follows the album in Joi.");
-        }
     }
 
     private static List<Bundle> samples(boolean words) {

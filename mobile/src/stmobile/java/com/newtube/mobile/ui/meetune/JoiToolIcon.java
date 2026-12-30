@@ -6,6 +6,10 @@ import androidx.core.graphics.PathParser;
 
 /** Vector glyphs for the editing controls, independent of system emoji and font coverage. */
 final class JoiToolIcon extends Drawable {
+    // The data comes only from the finite list of glyphs below. Cache geometry,
+    // never a mutable drawable, tint, or Activity.
+    private static final java.util.concurrent.ConcurrentMap<String, Path> PATHS =
+            new java.util.concurrent.ConcurrentHashMap<>();
     private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path;
 
@@ -15,7 +19,7 @@ final class JoiToolIcon extends Drawable {
         ink.setStrokeJoin(Paint.Join.ROUND);
         ink.setStyle(Paint.Style.STROKE);
         ink.setStrokeWidth(1.8f);
-        path = PathParser.createPathFromPathData(data);
+        path = PATHS.computeIfAbsent(data, PathParser::createPathFromPathData);
     }
     static Drawable forTool(String label) {
         String d;

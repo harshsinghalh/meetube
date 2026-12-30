@@ -1,0 +1,16 @@
+run,test,measurement,samples,p50_ms,p95_ms,max_ms,over_8_33_ms
+before,joi-canvas,host_draw,14400,0.161,2.065,129.347,9
+before,joi-pages,host_draw,120,19.255,54.768,1058.886,120
+before,joi-pages,input,120,1.723,4.867,372.605,4
+before,joi-pages,layout,120,2.743,11.099,55.573,10
+before,joi-pages,draw,120,14.819,41.349,630.708,120
+after,joi-canvas,host_draw,14400,0.155,4.289,87.825,189
+after,joi-pages,host_draw,120,34.971,184.290,1641.296,120
+after,joi-pages,input,120,1.832,27.073,828.576,20
+after,joi-pages,layout,120,1.333,20.699,307.550,23
+after,joi-pages,draw,120,25.784,159.989,714.896,115
+paired,joi-canvas,host_draw,14400,0.188,0.628,44.155,7
+paired,joi-pages,host_draw,120,40.405,118.312,1694.632,120
+paired,joi-pages,input,120,2.134,11.986,885.225,11
+paired,joi-pages,layout,120,2.623,13.402,94.000,15
+paired,joi-pages,draw,120,33.694,90.034,715.408,115

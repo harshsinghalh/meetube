@@ -36,13 +36,19 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
     private final ImageView image;
     private final Matrix matrix = new Matrix();
     private final float focus;
-    private boolean moves;
-    private JoiStyle design = new JoiStyle();
+    private static final long[] PERIODS = {24000, 15500, 9500};
+    private static final float[] SATURATION = {1f, 0f, 1.52f, .7f, .42f};
+    private boolean moves, spatial, fit;
+    private float pan = .5f, vertical, zoom = 1f, degrees;
+    private float saturation = 1f;
+    private int exposure, warmth, contrast;
+    private int requestId;
     private long cycle;
     private final long start = SystemClock.uptimeMillis();
     private PlayerView surface;
     private Uri video;
     private ExoPlayer loop;
+    private final Runnable openVideo = this::startVisibleVideo;
     private boolean resumed, failed;
     private String fallback;
     private final Detail detail;
@@ -55,8 +61,9 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
         this.colour = colour;
         lifecycle = c instanceof LifecycleOwner ? ((LifecycleOwner)c).getLifecycle() : null;
         focus = .5f * Option.CROP.value(c);
+        vertical = focus;
         moves = Joi.animate(c);
-        cycle = new long[]{24000, 15500, 9500}[Option.SPEED.value(c)];
+        cycle = PERIODS[Option.SPEED.value(c)];
         image = new ImageView(c);
         image.setContentDescription(title);
         image.setScaleType(ImageView.ScaleType.MATRIX);
@@ -65,36 +72,67 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
     }
 
     void design(JoiStyle style) {
-        design = style;
         int motion = style.range("motion",0,3);
-        moves = motion != 1 && Joi.animate(getContext());
-        cycle = motion < 2 ? new long[]{24000,15500,9500}[Option.SPEED.value(getContext())]
-                : motion == 2 ? 18000 : 9000;
-        android.graphics.ColorMatrix matrix = new android.graphics.ColorMatrix();
-        float saturation = new float[]{1f,0f,1.52f,.7f,.42f}[style.range("filter",0,4)];
-        matrix.setSaturation(saturation * (1f + style.range("saturation",-100,100)*.01f));
-        float light = style.range("light",-60,60);
-        float warm = style.get("filter") == 3 ? 22 : style.get("filter") == 4 ? -22 : 0;
-        warm += style.range("warmth",-40,40);
-        float k = 1 + style.range("contrast",-40,50)*.01f;
-        light += (1-k)*128;
-        matrix.postConcat(new android.graphics.ColorMatrix(new float[]{
-            k,0,0,0,light+warm, 0,k,0,0,light, 0,0,k,0,light-warm, 0,0,0,1,0}));
-        image.setColorFilter(new android.graphics.ColorMatrixColorFilter(matrix));
+        boolean animate = motion != 1 && Joi.animate(getContext());
+        boolean restart = moves != animate;
+        moves = animate;
+        cycle = motion < 2 ? PERIODS[Option.SPEED.value(getContext())] : motion == 2 ? 18000 : 9000;
+        // Freeze style values for the frame callback. The editor mutates the same
+        // JSONObject while dragging, but commits a preview at most once per frame.
+        spatial = style.get("spatial") == 1;
+        fit = style.get("crop") == 2;
+        zoom = 1f + style.range("zoom",0,65)*.01f;
+        degrees = style.range("tilt",-15,15);
+        pan = .5f + style.range("pan",-50,50)*.01f;
+        vertical = style.get("focus") == 0 ? focus : (style.range("focus",1,3)-1)*.5f;
+        filter(style);
         frame();
-        removeCallbacks(tick);
-        if (moves && isAttachedToWindow()) postOnAnimation(tick);
+        if (restart) {
+            removeCallbacks(tick);
+            if (moves && resumed && isAttachedToWindow() && isShown() && hasWindowFocus() && loop == null)
+                postOnAnimation(tick);
+        }
+    }
+
+    private void filter(JoiStyle style) {
+        int mode = style.range("filter",0,4);
+        float sat = SATURATION[mode] * (1f + style.range("saturation",-100,100)*.01f);
+        int light = style.range("light",-60,60);
+        int warm = (mode == 3 ? 22 : mode == 4 ? -22 : 0) + style.range("warmth",-40,40);
+        int amount = style.range("contrast",-40,50);
+        if (sat == saturation && light == exposure && warm == warmth && amount == contrast) return;
+        saturation = sat;
+        exposure = light;
+        warmth = warm;
+        contrast = amount;
+        if (sat == 1f && light == 0 && warm == 0 && amount == 0) {
+            image.clearColorFilter();
+            return;
+        }
+        android.graphics.ColorMatrix matrix = new android.graphics.ColorMatrix();
+        matrix.setSaturation(sat);
+        float k = 1 + amount*.01f;
+        float bias = light + (1-k)*128;
+        matrix.postConcat(new android.graphics.ColorMatrix(new float[]{
+            k,0,0,0,bias+warm, 0,k,0,0,bias, 0,0,k,0,bias-warm, 0,0,0,1,0}));
+        image.setColorFilter(new android.graphics.ColorMatrixColorFilter(matrix));
     }
 
     void load(String url, String picked, boolean isVideo) {
         fallback = url;
         Uri local = picked != null ? Uri.parse(picked) : null;
-        video = isVideo && Option.VIDEO.on(getContext()) ? local : null;
+        Uri next = isVideo && Option.VIDEO.on(getContext()) ? local : null;
+        if (!java.util.Objects.equals(video, next)) {
+            release();
+            video = next;
+            failed = false;
+        }
         poster(local == null ? url : local, local != null);
         sync();
     }
 
     private void poster(Object model, boolean custom) {
+        int request = ++requestId;
         Glide.with(image).asBitmap().load(model).override(1152, 1152).disallowHardwareConfig()
                 .placeholder(image.getDrawable()).dontAnimate().into(new BitmapImageViewTarget(image) {
                     @Override protected void setResource(Bitmap bitmap) {
@@ -108,7 +146,7 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
                     @Override public void onLoadFailed(android.graphics.drawable.Drawable error) {
                         super.onLoadFailed(error);
                         if (custom) image.post(() -> {
-                            if (isAttachedToWindow()) poster(fallback, false);
+                            if (request == requestId && isAttachedToWindow()) poster(fallback, false);
                         });
                     }
                 });
@@ -125,7 +163,11 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
         if (focused) sync();
-        else removeCallbacks(tick);
+        else {
+            removeCallbacks(tick);
+            removeCallbacks(openVideo);
+            if (loop != null) loop.pause();
+        }
     }
 
     private void frame() {
@@ -134,24 +176,20 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
         int iw = image.getDrawable().getIntrinsicWidth(), ih = image.getDrawable().getIntrinsicHeight();
         if (iw <= 0 || ih <= 0 || w <= 0 || h <= 0) return;
         double t = (SystemClock.uptimeMillis() - start) * Math.PI * 2 / cycle;
-        if (design.get("spatial") == 1 && moves) t += getY()*.001f;
-        float zoom = moves ? (float)(1.035 - .035 * Math.cos(t)) : 1;
-        float scale = (design.get("crop") == 2 ? Math.min(w / iw, h / ih) : Math.max(w / iw, h / ih))
-                * zoom * (1f + design.range("zoom",0,65)*.01f);
-        float degrees = design.range("tilt",-15,15);
+        if (spatial && moves) t += getY()*.001f;
+        float drift = moves ? (float)(1.035 - .035 * Math.cos(t)) : 1;
+        float scale = (fit ? Math.min(w / iw, h / ih) : Math.max(w / iw, h / ih)) * drift * zoom;
         // Rotate around the image center, expanding enough to keep corners covered.
-        if (degrees != 0 && design.get("crop") != 2) {
+        if (degrees != 0 && !fit) {
             double radians = Math.toRadians(Math.abs(degrees));
             scale *= Math.cos(radians) + Math.sin(radians) * Math.max(w/h,h/w);
         }
-        float horizontal = .5f + design.range("pan",-50,50)*.01f;
-        if (moves) horizontal += .13f * (float)Math.sin(t);
-        float vertical = design.get("focus") == 0 ? focus : (design.range("focus",1,3)-1)*.5f;
-        if (degrees != 0) horizontal=vertical=.5f;
+        float wave = moves ? (float)Math.sin(t) : 0;
+        float horizontal = degrees == 0 ? pan + .13f * wave : .5f;
         matrix.setScale(scale, scale);
         matrix.postTranslate((w - iw * scale) * Math.min(1,Math.max(0,horizontal)),
-                (h - ih * scale) * vertical
-                + (moves && design.get("spatial")==1 ? (float)Math.sin(t)*h*.012f : 0));
+                (h - ih * scale) * (degrees == 0 ? vertical : .5f)
+                + (spatial ? wave*h*.012f : 0));
         if (degrees != 0) matrix.postRotate(degrees,w/2,h/2);
         image.setImageMatrix(matrix);
     }
@@ -189,12 +227,15 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
     @Override public void onResume(LifecycleOwner owner) { resumed = true; sync(); }
     @Override public void onPause(LifecycleOwner owner) { resumed = false; release(); }
 
-    @Override protected void onWindowVisibilityChanged(int visibility) {
-        super.onWindowVisibilityChanged(visibility);
-        if (image != null) sync();
+    @Override public void onVisibilityAggregated(boolean visible) {
+        super.onVisibilityAggregated(visible);
+        if (image == null) return;
+        if (visible) sync();
+        else release();
     }
 
     private void release() {
+        removeCallbacks(openVideo);
         removeCallbacks(tick);
         if (surface != null) {
             surface.setPlayer(null);
@@ -207,16 +248,34 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
     }
 
     private void sync() {
+        removeCallbacks(openVideo);
         removeCallbacks(tick);
-        if (!resumed || !isAttachedToWindow() || getWindowVisibility() != VISIBLE) {
+        if (!resumed || !isAttachedToWindow() || getWindowVisibility() != VISIBLE || !isShown()) {
             release();
             return;
         }
         if (video == null || failed || !MeeTuneCanvas.mayMove(getContext())) {
-            if (moves) postOnAnimation(tick);
+            if (loop != null) release();
+            if (moves && hasWindowFocus()) postOnAnimation(tick);
             return;
         }
-        if (loop != null) return;
+        if (!hasWindowFocus()) return;
+        if (loop != null) {
+            if (!loop.getPlayWhenReady()) loop.play();
+            return;
+        }
+        // A recycled header may leave the screen immediately. Let its poster
+        // paint first and avoid creating and tearing down a decoder on a fling.
+        postDelayed(openVideo,160);
+    }
+
+    private void startVisibleVideo() {
+        if (!resumed || !isAttachedToWindow() || getWindowVisibility() != VISIBLE || !isShown()
+                || !hasWindowFocus() || video == null || failed || loop != null) return;
+        if (!MeeTuneCanvas.mayMove(getContext())) {
+            sync();
+            return;
+        }
         try {
             if (surface == null) {
                 surface = (PlayerView) inflate(getContext(), com.liskovsoft.smartyoutubetv2.tv.R.layout.joi_loop, null);
@@ -227,7 +286,8 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
             loop = player;
             player.setVolume(0f);
             player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
-                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build());
+                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build());
             player.setRepeatMode(Player.REPEAT_MODE_ONE);
             player.addListener(new Player.Listener() {
                 @Override public void onRenderedFirstFrame() {
@@ -283,7 +343,7 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
         private final int tone;
         private final boolean sound;
         private long lastTap;
-        private final Path shape = new Path();
+        private final Path shape = new Path(), shard = new Path(), flash = new Path();
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF box = new RectF();
@@ -371,7 +431,39 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
         }
 
         @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
-            if (w == 0 || h == 0 || effect == 3 || scene != null) return;
+            if (w == 0 || h == 0 || scene != null || style == 3) return;
+            // The strip silhouette and glint depend only on its size. Translate
+            // the shard at draw time without rebuilding the three paths.
+            shape.rewind();
+            if (style == 1) {
+                box.set(0, .18f*h, w, .86f*h);
+                shape.addRoundRect(box, 5, 5, Path.Direction.CW);
+            } else if (style == 2) {
+                shape.moveTo(0, .69f*h); shape.lineTo(.14f*w, .53f*h);
+                shape.lineTo(.11f*w, .49f*h); shape.lineTo(.74f*w, .16f*h);
+                shape.lineTo(.68f*w, .06f*h); shape.lineTo(w, .12f*h);
+                shape.lineTo(.87f*w, .43f*h); shape.lineTo(.94f*w, .49f*h);
+                shape.lineTo(.63f*w, .72f*h); shape.lineTo(.68f*w, .63f*h);
+                shape.lineTo(.09f*w, .94f*h); shape.close();
+            } else {
+                shape.moveTo(0, h*.16f); shape.quadTo(w*.35f,h*.35f,w*.68f,h*.17f);
+                shape.lineTo(w*.78f, h*.02f); shape.lineTo(w*.74f,h*.19f);
+                shape.lineTo(w*.95f,h*.07f); shape.lineTo(w*.90f,h*.23f);
+                shape.lineTo(w,h*.17f); shape.lineTo(w,h*.90f);
+                shape.lineTo(w*.83f,h*.85f); shape.lineTo(w*.77f,h*.98f);
+                shape.lineTo(w*.79f,h*.85f); shape.quadTo(w*.4f,h*.8f,0,h*.91f); shape.close();
+            }
+            if (style != 1) {
+                shard.rewind();
+                shard.moveTo(0, h); shard.lineTo(h*.54f, 0);
+                shard.lineTo(h*.79f, 0); shard.lineTo(h*.25f,h);
+                shard.close();
+                flash.rewind();
+                flash.moveTo(.6f*w,.48f*h); flash.lineTo(.81f*w,.04f*h);
+                flash.lineTo(.75f*w,.43f*h); flash.lineTo(.89f*w,.29f*h);
+                flash.lineTo(.74f*w,.94f*h);
+            }
+            if (effect == 3) return;
             glow = effect == 2
                 ? new android.graphics.RadialGradient(0, h*.48f, w*.34f,
                     new int[]{0xbaffffff,0x6099eaff,0x40e4aaff,0}, null, android.graphics.Shader.TileMode.CLAMP)
@@ -459,25 +551,6 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
             int shot = (int)((time / period) % 3);
             canvas.save();
             canvas.scale(1f, reveal, w / 2f, y);
-            shape.rewind();
-            if (style == 1) {
-                box.set(0, .18f*h, w, .86f*h);
-                shape.addRoundRect(box, 5, 5, Path.Direction.CW);
-            } else if (style == 2) {
-                shape.moveTo(0, .69f*h); shape.lineTo(.14f*w, .53f*h);
-                shape.lineTo(.11f*w, .49f*h); shape.lineTo(.74f*w, .16f*h);
-                shape.lineTo(.68f*w, .06f*h); shape.lineTo(w, .12f*h);
-                shape.lineTo(.87f*w, .43f*h); shape.lineTo(.94f*w, .49f*h);
-                shape.lineTo(.63f*w, .72f*h); shape.lineTo(.68f*w, .63f*h);
-                shape.lineTo(.09f*w, .94f*h); shape.close();
-            } else {
-                shape.moveTo(0, h*.16f); shape.quadTo(w*.35f,h*.35f,w*.68f,h*.17f);
-                shape.lineTo(w*.78f, h*.02f); shape.lineTo(w*.74f,h*.19f);
-                shape.lineTo(w*.95f,h*.07f); shape.lineTo(w*.90f,h*.23f);
-                shape.lineTo(w,h*.17f); shape.lineTo(w,h*.90f);
-                shape.lineTo(w*.83f,h*.85f); shape.lineTo(w*.77f,h*.98f);
-                shape.lineTo(w*.79f,h*.85f); shape.quadTo(w*.4f,h*.8f,0,h*.91f); shape.close();
-            }
             canvas.save();
             canvas.clipPath(shape);
             float scale = Math.max(w * (custom == null ? 1.72f : 1.1f) / cover.getWidth(), h / (float)cover.getHeight());
@@ -488,11 +561,9 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
             if (style != 1) {
                 canvas.save();
                 float cut = w*(.52f + .25f*phase);
-                shape.rewind();
-                shape.moveTo(cut, h); shape.lineTo(cut+h*.54f, 0);
-                shape.lineTo(cut+h*.79f, 0); shape.lineTo(cut+h*.25f,h);
-                shape.close();
-                canvas.clipPath(shape);
+                canvas.translate(cut,0);
+                canvas.clipPath(shard);
+                canvas.translate(-cut,0);
                 box.offset(-w*.1f, h*.06f);
                 canvas.drawBitmap(cover, null, box, paint);
                 canvas.restore();
@@ -501,11 +572,7 @@ final class JoiArtwork extends FrameLayout implements DefaultLifecycleObserver {
             overlay(canvas, w, h, phase);
             canvas.restore();
             if (style != 1) {
-                shape.rewind();
-                shape.moveTo(.6f*w,.48f*h); shape.lineTo(.81f*w,.04f*h);
-                shape.lineTo(.75f*w,.43f*h); shape.lineTo(.89f*w,.29f*h);
-                shape.lineTo(.74f*w,.94f*h);
-                canvas.drawPath(shape, edge);
+                canvas.drawPath(flash, edge);
             }
             canvas.restore();
             if (motion && !paused && isShown() && getWindowVisibility() == VISIBLE && hasWindowFocus()) postInvalidateOnAnimation();

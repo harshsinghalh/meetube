@@ -159,6 +159,48 @@ final class JoiAlbum extends FrameLayout {
         addView(editor);
     }
 
+    // A slider mutates the existing draft. Only the relevant surface should be
+    // updated on that frame. A new draft (undo, compare or restore) needs a full bind.
+    void adjust(JoiStyle style, String key) {
+        if (key == null || design != style) {
+            design(style);
+            return;
+        }
+        switch (key) {
+            case "light": case "contrast": case "warmth": case "saturation":
+            case "pan": case "tilt": case "zoom": case "focus":
+            case "filter": case "motion": case "spatial":
+                art.design(style);
+                break;
+            case "fade":
+                requestLayout();
+                break;
+            case "c3": case "f3": // Lyrics are a separate overlay in the editor.
+                break;
+            case "c0":
+                titleVisibility(style);
+                titleInk();
+                break;
+            case "c1": case "c2": case "c4":
+                colour(sampleColor);
+                break;
+            case "blend": case "spacing": case "lines": case "shadow":
+                logo.setAlpha(1f-style.range("blend",0,75)*.01f);
+                titleVisibility(style);
+                style.type(title,0);
+                break;
+            default:
+                design(style);
+        }
+    }
+
+    private void titleVisibility(JoiStyle style) {
+        boolean visible=style.showTitle(getContext(),strip.getVisibility()==GONE);
+        boolean mark=visible && style.get("useLogo")==1 && style.string("logo").startsWith("content://");
+        logo.setVisibility(mark ? VISIBLE : GONE);
+        title.setVisibility(!mark && visible ? VISIBLE : GONE);
+    }
+
     void design(JoiStyle style) {
         design=style;
         int crop=style.range("crop",0,4);
@@ -173,20 +215,24 @@ final class JoiAlbum extends FrameLayout {
                 com.bumptech.glide.Glide.with(logo).load(android.net.Uri.parse(url)).fitCenter().into(logo);
             } else logo.setImageDrawable(null);
         }
-        boolean visible=style.showTitle(getContext(),strip.getVisibility()==GONE);
-        boolean mark = visible && url.startsWith("content://") && style.get("useLogo")==1;
-        logo.setVisibility(mark ? VISIBLE : GONE);
+        titleVisibility(style);
         logo.setAlpha(1f-style.range("blend",0,75)*.01f);
         logo.setScaleType(new android.widget.ImageView.ScaleType[]{
                 android.widget.ImageView.ScaleType.FIT_START,android.widget.ImageView.ScaleType.FIT_CENTER,
                 android.widget.ImageView.ScaleType.FIT_END}[style.range("align",0,2)]);
         logo.setContentDescription(row.item.title);
-        title.setText(style.string("title").isEmpty() ? row.item.title : style.string("title"));
-        title.setVisibility(!mark && visible ? VISIBLE : GONE);
+        String name=style.string("title");
+        if (name.isEmpty()) name=row.item.title;
+        if (!android.text.TextUtils.equals(name,title.getText())) title.setText(name);
         title.setTextSize(19+style.range("size",-6,21));
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.setSingleLine(style.get("wrap")!=1);
         title.setMaxLines(style.get("wrap")==1 ? 2 : 1);
+        style.type(title,0);
+        style.type(artist,1);
+        style.type(info,2);
+        // A different crop or wash can change the background without changing its colors.
+        palette = null;
         colour(sampleColor);
         requestLayout();
     }
@@ -275,42 +321,57 @@ final class JoiAlbum extends FrameLayout {
         play.icon(playing ? Icon.PAUSE : Icon.PLAY);
     }
 
+    private void titleInk() {
+        int ink = design.color(0,palette.ink);
+        if (ink != title.getCurrentTextColor()) {
+            title.setTextColor(ink);
+            if (design.get("glow")==1) {
+                float radius = design.range("shadow",0,3)*dp(2);
+                title.setShadowLayer(radius,0,radius*.25f,ink);
+            }
+        }
+    }
+
     private void colour(int sample) {
         Context c = getContext();
+        Joi.Palette old = palette;
+        boolean sampleChanged = sample != sampleColor;
         sampleColor = sample;
         palette = new Joi.Palette(c, sample,card,design);
-        setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{androidx.core.graphics.ColorUtils.blendARGB(palette.base, sample, design.get("flat")==1 ? 0 : .26f), palette.base}));
-        if (!card) {
-            fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[]{Joi.alpha(palette.base, 0), Joi.alpha(palette.base, 40), palette.base}));
+        boolean baseChanged = old == null || old.base != palette.base;
+        if (baseChanged || sampleChanged) {
+            setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{androidx.core.graphics.ColorUtils.blendARGB(palette.base, sample, design.get("flat")==1 ? 0 : .26f), palette.base}));
+            if (!card) {
+                fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                        new int[]{Joi.alpha(palette.base, 0), Joi.alpha(palette.base, 40), palette.base}));
+            }
+            lastFade = palette.base;
+            setWillNotDraw(false);
         }
-        // Draw the solid foot over the background to meet the bottom of the cover exactly.
-        lastFade = palette.base;
-        setWillNotDraw(false);
-        title.setTextColor(design.color(0,palette.ink));
-        design.type(title,0);
-        design.type(artist,1);
-        design.type(info,2);
-        artist.setTextColor(design.color(1,palette.ink));
-        info.setTextColor(palette.detail);
-        for (int i = 0; i < chips.getChildCount(); i++) {
-            TextView t = (TextView) chips.getChildAt(i);
-            t.setTextColor(palette.ink);
-            t.setBackground(palette.pill(c, false));
+        titleInk();
+        int artistInk = design.color(1,palette.ink);
+        if (artistInk != artist.getCurrentTextColor()) artist.setTextColor(artistInk);
+        if (info.getCurrentTextColor() != palette.detail) info.setTextColor(palette.detail);
+        if (old == null || baseChanged || old.ink != palette.ink || old.line != palette.line ||
+                old.glass != palette.glass || old.accent != palette.accent) {
+            for (int i = 0; i < chips.getChildCount(); i++) {
+                TextView t = (TextView) chips.getChildAt(i);
+                t.setTextColor(palette.ink);
+                t.setBackground(palette.pill(c, false));
+            }
+            source.setBackground(palette.pill(c, false));
+            ((JoiRail)source).select(library, palette.ink);
+            library.setTextColor(palette.base);
+            music.setTextColor(palette.ink);
+            paintPin();
+            save.setColorFilter(palette.ink);
+            save.setBackground(palette.pill(c, false));
+            shuffle.style(palette, false, false);
+            more.style(palette, false, true);
+            play.style(palette, true, true);
+            divider.setBackgroundColor(palette.line);
         }
-        source.setBackground(palette.pill(c, false));
-        ((JoiRail)source).select(library, palette.ink);
-        library.setTextColor(palette.base);
-        music.setTextColor(palette.ink);
-        // Slider drags recolor every frame. Read the library only when the pin actually changes.
-        paintPin();
-        save.setColorFilter(palette.ink);
-        save.setBackground(palette.pill(c, false));
-        shuffle.style(palette, false, false);
-        more.style(palette, false, true);
-        play.style(palette, true, true);
-        divider.setBackgroundColor(palette.line);
         actions.theme(this, palette);
     }
 

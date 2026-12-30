@@ -319,6 +319,51 @@ public class JoiEditorTest {
         }
     }
 
+    @Test public void cropFilterAndColorChoicesUpdateInPlaceUntilUndo() {
+        try (var controller=Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a=controller.get();
+            a.setTheme(R.style.Theme_NewTube);
+            Joi.Option.MOTION.set(a,0);
+            MeeTuneAdapter.Host host=(MeeTuneAdapter.Host)Proxy.newProxyInstance(getClass().getClassLoader(),
+                    new Class[]{MeeTuneAdapter.Host.class},(o,m,args)->null);
+            JoiEditor dialog=new JoiEditor(a,host,JoiEditor.defaultsPreview(a),null,
+                    logo->fail("Unexpected picker"),()->fail("Unexpected save"));
+            dialog.show();
+            try {
+                View root=ReflectionHelpers.getField(dialog,"root");
+                View tile=label(root,"Framed");
+                for (int i=0;i<12;i++) {
+                    tap(root,i%2==0?"Framed":"Fit square");
+                    assertSame(tile,label(root,"Framed"));
+                    assertEquals(i%2==0,((View)tile.getParent()).isSelected());
+                }
+                tap(root,"Filter");
+                View filter=label(root,"Vivid");
+                tap(root,"Vivid");
+                assertSame(filter,label(root,"Vivid"));
+                assertTrue(filter.isSelected());
+                tap(root,"TITLE");
+                tap(root,"ARTWORK");
+                assertSame(filter,label(root,"Vivid"));
+                tap(root,"Silver");
+                assertFalse(filter.isSelected());
+                ((View)ReflectionHelpers.getField(dialog,"undo")).performClick();
+                assertTrue(label(root,"Vivid").isSelected());
+                tap(root,"COLORS");
+                View picker=ReflectionHelpers.getField(dialog,"picker");
+                View role=(View)label(root,"Primary").getParent();
+                ReflectionHelpers.callInstanceMethod(dialog,"set", ReflectionHelpers.ClassParameter.from(String.class,"c0"),
+                        ReflectionHelpers.ClassParameter.from(Object.class,0xffcc7733));
+                assertSame(picker,ReflectionHelpers.getField(dialog,"picker"));
+                assertEquals("Primary, Custom",role.getContentDescription());
+                ReflectionHelpers.callInstanceMethod(dialog,"set", ReflectionHelpers.ClassParameter.from(String.class,"c0"),
+                        ReflectionHelpers.ClassParameter.from(Object.class,0));
+                assertEquals("Primary, Automatic",role.getContentDescription());
+                assertSame(picker,ReflectionHelpers.getField(dialog,"picker"));
+            } finally { dialog.cancel(); }
+        }
+    }
+
     private static void layout(View root,int width,int height) {
         root.measure(View.MeasureSpec.EXACTLY|width,View.MeasureSpec.EXACTLY|height);
         root.layout(0,0,width,height);

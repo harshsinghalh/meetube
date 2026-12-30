@@ -37,6 +37,7 @@ import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.newtube.mobile.ui.common.AccentCard;
 import com.newtube.mobile.ui.common.GlassChipTrack;
 import com.newtube.mobile.ui.common.GlassSlider;
+import com.newtube.mobile.ui.common.GlassSwitch;
 import com.newtube.mobile.ui.common.Haptics;
 import com.newtube.mobile.ui.settings.Tiles;
 import com.newtube.mobile.ui.common.MobileSnackbar;
@@ -144,6 +145,24 @@ final class MeeTuneSettings {
     }
 
     private void rebuild() {
+        // Choice sheets and presets only change labels and switches on the fixed Joi page.
+        // Keep focus, scroll position and the switch currently under the user's finger.
+        if (mJoiRows != null) {
+            for (Map.Entry<Joi.Option, View> entry : mJoiRows.entrySet()) {
+                Joi.Option option = entry.getKey();
+                View item = entry.getValue();
+                if (option.labels == null) {
+                    CompoundButton toggle = item.findViewById(R.id.settings_row_switch);
+                    boolean checked = option.on(mActivity);
+                    if (toggle.isChecked() != checked) toggle.setChecked(checked);
+                } else {
+                    TextView summary = item.findViewById(R.id.settings_row_summary);
+                    String label = option.labels[option.value(mActivity)];
+                    if (!label.contentEquals(summary.getText())) summary.setText(label);
+                }
+            }
+            return;
+        }
         mRoot.removeAllViews();
         build();
     }
@@ -1087,7 +1106,7 @@ final class MeeTuneSettings {
     private void studio(LinearLayout card) {
         row(card, R.drawable.ic_meetune_lyrics, "Lyrics studio",
                 "Preview lyrics and share a look across players", null, true,
-                v -> LyricsStudio.show(mActivity, this::rebuild));
+                v -> LyricsStudio.show(mActivity, null));
     }
 
     private void musicStyle(LinearLayout card) {
@@ -1158,7 +1177,10 @@ final class MeeTuneSettings {
         });
     }
 
+    @Nullable private Map<Joi.Option, View> mJoiRows;
+
     private void joi() {
+        mJoiRows = new java.util.EnumMap<>(Joi.Option.class);
         editor(card());
         if (mActivity instanceof MeeTuneActivity) {
             row(card(), R.drawable.ic_meetune_video, "Default artwork strip",
@@ -1191,14 +1213,16 @@ final class MeeTuneSettings {
                 card = card();
             }
             if (card.getChildCount() > 0) card.addView(divider());
+            View item;
             if (option.labels == null) {
-                row(card, 0, option.title, option.note, option.on(mActivity), false,
-                        v -> option.set(mActivity, option.on(mActivity) ? 0 : 1));
+                item = row(card, 0, option.title, option.note, option.on(mActivity), false,
+                        v -> option.set(mActivity, ((CompoundButton)v.findViewById(R.id.settings_row_switch)).isChecked() ? 1 : 0));
             } else {
-                row(card, 0, option.title, option.labels[option.value(mActivity)], null, true,
+                item = row(card, 0, option.title, option.labels[option.value(mActivity)], null, true,
                         v -> choose(option.title, option.labels, null, option.value(mActivity),
                                 n -> option.set(mActivity, n)));
             }
+            mJoiRows.put(option, item);
         }
         row(card(), 0, "Reset Joi settings", "Keep custom artwork and all other MeeTune settings.",
                 null, true, v -> new android.app.AlertDialog.Builder(mActivity)
@@ -1878,32 +1902,96 @@ final class MeeTuneSettings {
      */
     private void pictured(int picture, View row, java.util.function.BooleanSupplier on) {
         ImageView icon = row.findViewById(R.id.settings_row_icon);
+        if (icon == null) icon = leadingIcon((LinearLayout) row);
         Tiles.preview(icon, picture, on.getAsBoolean());
-        row.setTag(R.id.settings_row_icon, (Runnable) () -> Tiles.flip(icon, on.getAsBoolean()));
+        ImageView preview = icon;
+        row.setTag(R.id.settings_row_icon, (Runnable) () -> Tiles.flip(preview, on.getAsBoolean()));
     }
 
-    /** A settings row: icon, title, summary, then a switch ({@code checked} not null) or a chevron. */
+    private ImageView leadingIcon(LinearLayout row) {
+        ImageView icon = new ImageView(mActivity);
+        icon.setId(R.id.settings_row_icon);
+        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        icon.setImageTintList(ContextCompat.getColorStateList(mActivity, R.color.mobile_color_on_surface));
+        icon.setPadding(dp(8), dp(8), dp(8), dp(8));
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(40), dp(40));
+        size.setMarginEnd(dp(16));
+        row.addView(icon, 0, size);
+        return icon;
+    }
+
+    private void label(LinearLayout labels, int id, int size, int color, String value) {
+        TextView view = new TextView(mActivity);
+        view.setId(id);
+        view.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_PX, mActivity.getResources().getDimension(size));
+        view.setTextColor(ContextCompat.getColorStateList(mActivity, color));
+        view.setText(value);
+        labels.addView(view, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    /**
+     * Same tokens and view IDs as item_mobile_settings_row. This page is one RecyclerView item,
+     * so creating the unused SwitchMaterial (and its four springs) on every link blocked entry.
+     */
     private View row(LinearLayout card, int icon, String title, @Nullable String summary, @Nullable Boolean checked,
                      boolean chevron, View.OnClickListener onClick) {
-        View row = mInflater.inflate(R.layout.item_mobile_settings_row, card, false);
-        ImageView iconView = row.findViewById(R.id.settings_row_icon);
-        if (icon != 0) {
-            iconView.setImageResource(icon);
-            iconView.setVisibility(View.VISIBLE);
+        LinearLayout row = new LinearLayout(mActivity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBaselineAligned(false); // weighted label column only needs one measurement
+        row.setBackgroundResource(selectable());
+        android.content.res.Resources res = mActivity.getResources();
+        row.setMinimumHeight(res.getDimensionPixelSize(R.dimen.mobile_settings_row_min_height));
+        int inset = res.getDimensionPixelSize(R.dimen.mobile_settings_row_inset);
+        row.setPaddingRelative(inset, 0, inset, 0);
+        if (icon != 0) leadingIcon(row).setImageResource(icon);
+        LinearLayout labels = new LinearLayout(mActivity);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        int pad = res.getDimensionPixelSize(R.dimen.mobile_settings_row_padding_vertical);
+        labels.setPadding(0, pad, 0, pad);
+        row.addView(labels, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        label(labels, R.id.settings_row_title, R.dimen.mobile_settings_row_title_size,
+                R.color.mobile_color_on_surface, title);
+        if (summary != null) {
+            label(labels, R.id.settings_row_summary, R.dimen.mobile_settings_row_summary_size,
+                    R.color.mobile_color_on_surface_secondary, summary);
+            ((LinearLayout.LayoutParams) labels.getChildAt(1).getLayoutParams()).topMargin = dp(2);
         }
-        ((TextView) row.findViewById(R.id.settings_row_title)).setText(title);
-        TextView summaryView = row.findViewById(R.id.settings_row_summary);
-        summaryView.setText(summary);
-        summaryView.setVisibility(summary != null ? View.VISIBLE : View.GONE);
-        row.findViewById(R.id.settings_row_chevron).setVisibility(chevron ? View.VISIBLE : View.GONE);
-        CompoundButton toggle = row.findViewById(R.id.settings_row_switch);
-        if (checked != null) {
-            toggle.setVisibility(View.VISIBLE);
+        GlassSwitch toggle = checked == null ? null : new GlassSwitch(mActivity);
+        if (toggle != null) {
+            toggle.setId(R.id.settings_row_switch);
+            toggle.setClickable(false);
+            toggle.setFocusable(false);
+            toggle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             toggle.setChecked(checked);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.setMarginStart(dp(16));
+            row.addView(toggle, lp);
+            row.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+                @Override public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
+                    super.onInitializeAccessibilityNodeInfo(host, info);
+                    info.setClassName(android.widget.Switch.class.getName());
+                    info.setCheckable(true);
+                    info.setChecked(toggle.isChecked());
+                }
+            });
+        }
+        // The karaoke model row repurposes the trailing slot as a delete action.
+        if (chevron || toggle == null) {
+            ImageView arrow = new ImageView(mActivity);
+            arrow.setId(R.id.settings_row_chevron);
+            arrow.setAlpha(.7f);
+            arrow.setImageTintList(ContextCompat.getColorStateList(mActivity, R.color.mobile_color_on_surface));
+            if (chevron) arrow.setImageResource(R.drawable.ic_chevron_right);
+            else arrow.setVisibility(View.GONE);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(20), dp(20));
+            lp.setMarginStart(dp(12));
+            row.addView(arrow, lp);
         }
         row.setOnClickListener(v -> {
             Haptics.click(v);
-            if (checked != null) {
+            if (toggle != null) {
                 toggle.toggle();
             }
             onClick.onClick(v);
@@ -1911,7 +1999,7 @@ final class MeeTuneSettings {
                 ((Runnable) row.getTag(R.id.settings_row_icon)).run(); // pictured(): its picture flips too
             }
         });
-        card.addView(row);
+        card.addView(row, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         return row;
     }
 

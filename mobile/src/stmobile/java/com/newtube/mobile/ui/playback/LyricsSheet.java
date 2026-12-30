@@ -313,6 +313,7 @@ final class LyricsSheet {
         });
         Runnable follow = new Runnable() {
             private int mCurrent = -1;
+            private final Lyrics.Highlight highlight = new Lyrics.Highlight();
 
             @Override
             public void run() {
@@ -321,10 +322,9 @@ final class LyricsSheet {
                 }
                 long now = position.getAsLong(); // words light on their own time, lines a little ahead
                 long at = now + LEAD_MS;
-                int sung = -1;
-                while (sung + 1 < times.length && times[sung + 1] <= at) {
-                    sung++;
-                }
+                int sung = lyrics.lineAt(at);
+                boolean karaoke = words && sung >= 0 && highlight.apply((TextView) lines.getChildAt(sung),
+                        lyrics, sung, now, lit);
                 if (sung != mCurrent) {
                     if (mCurrent >= 0) {
                         TextView was = (TextView) lines.getChildAt(mCurrent);
@@ -336,17 +336,13 @@ final class LyricsSheet {
                     mCurrent = sung;
                     if (sung >= 0) {
                         View line = lines.getChildAt(sung);
-                        ((TextView) line).setTextColor(words && lyrics.sung(sung, now, lit, romanized) != null ? dim : lit);
+                        ((TextView) line).setTextColor(karaoke ? dim : lit);
                         if (SystemClock.uptimeMillis() - touchedAt[0] > HANDS_OFF_MS) {
                             int y = lines.getTop() + line.getTop() - scroll.getHeight() / 3;
                             if (look.getBoolean("reduced")) scroll.scrollTo(0, Math.max(0, y));
                             else scroll.smoothScrollTo(0, Math.max(0, y));
                         }
                     }
-                }
-                CharSequence karaoke = words ? lyrics.sung(sung, now, lit, romanized) : null;
-                if (karaoke != null) {
-                    ((TextView) lines.getChildAt(sung)).setText(karaoke);
                 }
                 long word = words ? lyrics.nextWordIn(sung, now) : -1; // the next word lights on its time, not a tick late
                 lines.postDelayed(this, word >= 0 ? Math.max(WORD_MIN_MS, Math.min(TICK_MS, word)) : TICK_MS);

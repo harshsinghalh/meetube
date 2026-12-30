@@ -23,7 +23,7 @@ import java.util.List;
 
 /** A long playlist's later pages: every track, in order, on the playlist's own shelf (issues #308, #699). */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 28, manifest = Config.NONE, application = Application.class)
+@Config(sdk = 33, manifest = Config.NONE, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
 public class MusicApiPlaylistTest {
     @Test

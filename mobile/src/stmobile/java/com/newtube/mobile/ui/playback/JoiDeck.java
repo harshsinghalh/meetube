@@ -41,6 +41,8 @@ final class JoiDeck extends FrameLayout {
     private Boolean wasLiked;
     private boolean saved;
     private long duration;
+    private int lastRate = -1;
+    private String lastCodec;
 
     JoiDeck(Context c, MeeTunePlayerSkin.Controls controls, Runnable back, Runnable forward,
             Runnable like, Runnable save, Runnable showWords, Runnable showQueue) {
@@ -82,7 +84,7 @@ final class JoiDeck extends FrameLayout {
         remaining.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         remaining.setOnClickListener(v -> {
             total = !total;
-            times(controls.position());
+            times(controls.position(), controls.live());
         });
         bar = new Timeline(c);
         addView(bar);
@@ -93,7 +95,7 @@ final class JoiDeck extends FrameLayout {
                 bar.invalidate(); // Custom timeline has no progress drawable.
                 if (!fromUser || duration <= 0) return;
                 long target = duration * value / bar.getMax();
-                times(target);
+                times(target, controls.live());
                 if (!scrubbing) controls.seek(target); // keyboard and accessibility
             }
             @Override public void onStopTrackingTouch(SeekBar bar) {
@@ -228,42 +230,52 @@ final class JoiDeck extends FrameLayout {
     }
 
     void update(boolean liked, CharSequence device, CharSequence codec, int rate) {
+        update(liked, device, codec, rate, controls.position(), controls.duration(), controls.playing(), controls.live());
+    }
+
+    // Use the same clock sample as the stage and lyrics, even during rapid tracks or seeks.
+    void update(boolean liked, CharSequence device, CharSequence codec, int rate,
+                long position, long length, boolean playing, boolean live) {
         if (wasLiked == null || wasLiked != liked) {
             star.icon(liked ? Icon.STARRED : Icon.STAR);
             star.style(palette, liked, true);
             wasLiked = liked;
         }
         if (!TextUtils.equals(output.getText(), device)) output.setText(device);
-        String spec = rate > 0 ? (rate % 1000 == 0 ? String.valueOf(rate/1000) : String.valueOf(rate/100 / 10f))
-                + " kHz" : "";
-        if (!TextUtils.isEmpty(codec)) spec += (spec.isEmpty() ? "" : " · ") + codec;
-        if (!TextUtils.equals(format.getText(), spec)) format.setText(spec);
-        duration = controls.duration();
-        bar.setEnabled(duration > 0 && !controls.live());
+        if (lastRate != rate || !TextUtils.equals(lastCodec, codec)) {
+            lastRate = rate;
+            lastCodec = codec == null ? null : codec.toString();
+            String spec = rate > 0 ? (rate % 1000 == 0 ? String.valueOf(rate/1000) : String.valueOf(rate/100 / 10f))
+                    + " kHz" : "";
+            if (!TextUtils.isEmpty(codec)) spec += (spec.isEmpty() ? "" : " · ") + codec;
+            if (!TextUtils.equals(format.getText(), spec)) format.setText(spec);
+        }
+        duration = length;
+        bar.setEnabled(duration > 0 && !live);
         if (!scrubbing) {
-            long time = Math.max(0, controls.position());
-            bar.setProgress(controls.live() ? bar.getMax() : duration > 0
+            long time = Math.max(0, position);
+            bar.setProgress(live ? bar.getMax() : duration > 0
                     ? (int) Math.min(bar.getMax(), time * bar.getMax() / duration) : 0);
-            times(time);
+            times(time, live);
         }
         modes();
-        playState();
+        play.icon(playing ? Icon.PAUSE : Icon.PLAY);
     }
 
     private long elapsedSecond = -1, remainingSecond = -1;
     private boolean lastTotal, lastLive;
 
-    private void times(long time) {
+    private void times(long time, boolean live) {
         long elapsedNow = Math.max(0,time/1000);
         long restNow = duration <= 0 ? -1 : Math.max(0,(total ? duration : duration-time)/1000);
         if (elapsedNow == elapsedSecond && restNow == remainingSecond
-                && lastTotal == total && lastLive == controls.live()) return;
+                && lastTotal == total && lastLive == live) return;
         elapsedSecond = elapsedNow;
         remainingSecond = restNow;
         lastTotal = total;
-        lastLive = controls.live();
-        String now = controls.live() ? "LIVE" : clock(time);
-        String rest = controls.live() || duration <= 0 ? "" : total ? clock(duration) : "−" + clock(duration - time);
+        lastLive = live;
+        String now = live ? "LIVE" : clock(time);
+        String rest = live || duration <= 0 ? "" : total ? clock(duration) : "−" + clock(duration - time);
         if (!TextUtils.equals(elapsed.getText(), now)) elapsed.setText(now);
         if (!TextUtils.equals(remaining.getText(), rest)) remaining.setText(rest);
     }

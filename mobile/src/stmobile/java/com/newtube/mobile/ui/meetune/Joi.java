@@ -86,7 +86,9 @@ public final class Joi {
             this.initial = initial;
             note = null;
         }
-        String key() { return "joi_" + name().toLowerCase(Locale.ROOT); }
+        // Artwork and transport views read these keys during animation frames.
+        private final String preference = "joi_" + name().toLowerCase(Locale.ROOT);
+        String key() { return preference; }
         public int value(Context c) {
             int n = MeeTune.prefs(c).getInt(key(), initial);
             return n < 0 || n >= (labels == null ? 2 : labels.length) ? initial : n;

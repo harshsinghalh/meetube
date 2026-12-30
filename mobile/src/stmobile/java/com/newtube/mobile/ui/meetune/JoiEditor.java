@@ -37,9 +37,10 @@ final class JoiEditor extends Dialog {
     private GlassTheme theme;
     private HableViews ui;
     private final FrameLayout toolSlot;
-    // Retain only the five top-level panels for the current draft. Detached
-    // panels are outside the layout, focus and accessibility hierarchies.
+    // Cache the last tool used on each of the five pages, including subtools.
+    // Detached views stay out of layout, focus and accessibility traversal.
     private final LinearLayout[] panels=new LinearLayout[TABS.length];
+    private final int[] panelSub=new int[TABS.length], panelRole=new int[TABS.length];
     private LinearLayout tools;
     private final FrameLayout preview;
     private final JoiAlbum album;
@@ -47,16 +48,19 @@ final class JoiEditor extends Dialog {
     private TextView done, undo, redo, scope, hint;
     private final TextView now;
     private final String original;
+    private final JoiStyle savedStyle;
     private final int width, height;
     private Joi.Palette palette;
     private JoiStyle draft;
     private int page, sub, role;
     private boolean defaults, inherit, pending;
+    private String pendingKey;
     private String photo;
     private final String initialPhoto;
     private boolean video;
     private final java.util.List<JoiButton> previewButtons=new java.util.ArrayList<>();
     private TextView previewArtist, lyricsSample;
+    private int lyricBackdrop, lyricFont=-1;
     private Dialog popup;
     private boolean comparing;
     private final int[] positions=new int[TABS.length];
@@ -90,6 +94,7 @@ final class JoiEditor extends Dialog {
         this.saved=saved;
         draft=JoiStyle.read(a,id);
         original=draft.toString();
+        savedStyle=new JoiStyle(original);
         photo=initialPhoto=id==null ? null : MeeTune.prefs(a).getString("joi_cover:"+id,null);
         video=id!=null && MeeTune.prefs(a).getBoolean("joi_video:"+id,false);
         width=Math.max(dp(320),Math.min(dp(480),a.getResources().getDisplayMetrics().widthPixels));
@@ -122,10 +127,10 @@ final class JoiEditor extends Dialog {
         preview=new FrameLayout(a) {
             private final Path mask=new Path();
             @Override protected void onSizeChanged(int w,int h,int oldW,int oldH) {
-                // The tool strip changes independently of the scaled album.
-                // Let Android reuse its painted layer on small software surfaces.
-                // Edits, scrolls and artwork updates still invalidate this view.
-                boolean cache = !isHardwareAccelerated() && w>0 && h>0 && (long)w*h<=1024*1024;
+                // A tab change does not touch the album. Keep its small software layer
+                // until the preview actually changes. Accelerated windows use RenderNodes.
+                boolean cache = !isHardwareAccelerated() && w>0 && h>0
+                        && (long)w*h<=1024*1024;
                 setLayerType(cache ? LAYER_TYPE_SOFTWARE : LAYER_TYPE_NONE, null);
                 mask.reset();
                 mask.addRoundRect(0,0,w,h,dp(38),dp(38),Path.Direction.CW);
@@ -167,8 +172,9 @@ final class JoiEditor extends Dialog {
             public void more(View view) {}
             private int trackFont=-1;
             public void theme(JoiAlbum album,Joi.Palette colors) {
-                boolean changed=palette==null || palette.base!=colors.base || palette.ink!=colors.ink ||
-                        palette.detail!=colors.detail || palette.accent!=colors.accent;
+                boolean detailsChanged=palette==null || palette.detail!=colors.detail;
+                boolean changed=detailsChanged || palette.base!=colors.base || palette.ink!=colors.ink ||
+                        palette.accent!=colors.accent;
                 palette=colors;
                 if (changed) {
                     clearPanels();
@@ -178,14 +184,15 @@ final class JoiEditor extends Dialog {
                     for (JoiButton b:previewButtons) b.tint(colors.ink);
                 }
                 // A filter or crop drag must not restyle up to forty track labels per frame.
-                JoiStyle style=comparing?new JoiStyle(original):draft;
-                if (trackList.getChildCount()>1 && (changed || trackFont!=style.get("f1"))) {
+                JoiStyle style=comparing?savedStyle:draft;
+                int font=style.get("f1");
+                if (trackList.getChildCount()>1 && (detailsChanged || trackFont!=font)) {
                     for (int i=1;i<trackList.getChildCount();i++) {
                         TextView t=(TextView)trackList.getChildAt(i);
-                        t.setTextColor(colors.detail);
-                        if (trackFont!=style.get("f1")) style.type(t,1);
+                        if (detailsChanged || trackFont==-1) t.setTextColor(colors.detail);
+                        if (trackFont!=font) style.type(t,1);
                     }
-                    trackFont=style.get("f1");
+                    trackFont=font;
                 }
                 // Album sampling can finish after the tools have been bound.
                 if (!comparing && page==2 && tools!=null) bindSwatches();
@@ -309,7 +316,7 @@ final class JoiEditor extends Dialog {
         comparing=saved;
         scope.setText(saved?"Saved":id==null?"Joi defaults":"Joi editor");
         hint.setText(saved?"Original design":defaults?"Also saves defaults":"Hold to compare");
-        album.design(saved?new JoiStyle(original):draft);
+        album.design(saved?savedStyle:draft);
         lyricPreview();
         if (!TextUtils.equals(photo,initialPhoto)) album.load(saved?initialPhoto:photo,
                 saved?id!=null && MeeTune.prefs(a).getBoolean("joi_video:"+id,false):video);
@@ -459,9 +466,17 @@ final class JoiEditor extends Dialog {
         }
         void select(int index) {
             if (slide!=null) slide.cancel();
-            for (int i=0;i<getChildCount();i++) getChildAt(i).setSelected(i==index);
             View target=getChildAt(index);
-            requestLayout();
+            for (int i=0;i<getChildCount();i++) {
+                View tab=getChildAt(i);
+                if (tab.isSelected()!=(tab==target)) tab.setSelected(tab==target);
+            }
+            // The labels have fixed dimensions. A new selection only needs
+            // scrolling and paint, not a full measure of the rail and its siblings.
+            if (target.isLaidOut() && getParent() instanceof HorizontalScrollView viewport) {
+                int center=target.getLeft()-(viewport.getWidth()-target.getWidth())/2;
+                viewport.scrollTo(center,0);
+            }
             if (!theme.animate || lens.isEmpty() || !isAttachedToWindow()
                     || !target.isLaidOut() || target.getLeft()==lens.left) {
                 snap();
@@ -621,13 +636,26 @@ final class JoiEditor extends Dialog {
     private final GradientDrawable[] quickChips=new GradientDrawable[5];
     private final int[] quickColors=new int[5];
     private Colors picker;
+    private final TextView[] colorModes=new TextView[ROLES.length];
+    private TextView automaticColor;
     private int roleColor(int index) {
         int automatic=index==4?palette.base:index==3?Color.WHITE:index==1?palette.detail:palette.ink;
         return draft.color(index,automatic);
     }
+    private static void tint(GradientDrawable chip,int color) {
+        ColorStateList fill=chip.getColor();
+        if (fill==null || fill.getDefaultColor()!=color) chip.setColor(color);
+    }
     private void bindSwatches() {
         for (int i=0;i<ROLES.length;i++) {
-            if (colorChips[i]!=null) colorChips[i].setColor(roleColor(i));
+            if (colorChips[i]==null) continue;
+            tint(colorChips[i],roleColor(i));
+            TextView mode=colorModes[i];
+            String status=draft.get("c"+i)==0?"Automatic":"Custom";
+            if (!status.contentEquals(mode.getText())) {
+                mode.setText(status);
+                ((View)mode.getParent()).setContentDescription(ROLES[i]+", "+status);
+            }
         }
         quickColors[0]=palette.base;
         quickColors[1]=palette.accent;
@@ -635,8 +663,9 @@ final class JoiEditor extends Dialog {
         quickColors[3]=WHITE;
         quickColors[4]=Color.BLACK;
         for (int i=0;i<quickColors.length;i++) {
-            if (quickChips[i]!=null) quickChips[i].setColor(quickColors[i]);
+            if (quickChips[i]!=null) tint(quickChips[i],quickColors[i]);
         }
+        if (automaticColor!=null) automaticColor.setSelected(draft.get("c"+role)==0);
         if (picker!=null) picker.sync(roleColor(role));
     }
     private void circle(LinearLayout target,String name,boolean selected,Runnable action) {
@@ -673,8 +702,9 @@ final class JoiEditor extends Dialog {
         if (page==2) {
             String state=draft.get("c"+index)==0?"Automatic":"Custom";
             TextView mode=label(state,10,theme.secondary);
+            colorModes[index]=mode;
             group.addView(mode,lp(-1,dp(15)));
-            minWidth=Math.max(minWidth,textWidth(mode)+dp(6));
+            minWidth=Math.max(minWidth,(int)Math.ceil(mode.getPaint().measureText("Automatic"))+dp(6));
             description+=", "+state;
         }
         group.setFocusable(true);
@@ -713,7 +743,7 @@ final class JoiEditor extends Dialog {
                 box.setContentDescription(names[i]);
                 box.setSelected(selected);
                 box.setFocusable(true);
-                box.setOnClickListener(v->{ Joi.feedback(v); set(key,k); });
+                box.setOnClickListener(v->{ Joi.feedback(v); chooseInPlace(row,key,k); });
                 box.addView(tile,lp(dp(i==4?36:i==0?57:48),dp(48)));
                 TextView name=label(names[i],11,selected?theme.ink:theme.secondary);
                 box.addView(name,lp(-1,dp(22)));
@@ -721,16 +751,48 @@ final class JoiEditor extends Dialog {
                 row.addView(box,lp(box.getMinimumWidth(),-1));
                 continue;
             }
-            TextView t=button(names[i],()->set(key,k));
+            TextView t=button(names[i],()->chooseInPlace(row,key,k));
             t.setPadding(dp(8),0,dp(8),0);
             t.setSelected(selected);
-            if (!selected) t.setBackground(new RippleDrawable(ColorStateList.valueOf(theme.rim),
-                    null,round(WHITE,24,false)));
+            if (!selected) t.setBackground(choiceSurface(false));
             if (key.length()==2 && key.charAt(0)=='f' && k<JoiStyle.FAMILIES.length)
                 t.setTypeface(Typeface.create(JoiStyle.FAMILIES[k],Typeface.NORMAL));
             t.setMinimumWidth(Math.max(dp(72),textWidth(t)+dp(24)));
             row.addView(t,lp(t.getMinimumWidth(),dp(48)));
         }
+    }
+
+    private Drawable choiceSurface(boolean selected) {
+        return selected ? new RippleDrawable(ColorStateList.valueOf(theme.light?0x20111322:0x28ffffff),
+                round(theme.accent,24,false),null)
+                : new RippleDrawable(ColorStateList.valueOf(theme.rim),null,round(WHITE,24,false));
+    }
+
+    // Keep the pressed control, focus and loaded thumbnails in place. Replacing the
+    // panel here would also cancel the rebound animation and restart Glide.
+    private void chooseInPlace(LinearLayout row,String key,int index) {
+        if (key.equals("useLogo") || page==3) {
+            set(key,index); // The logo picker and the Aa samples have extra bindings.
+            return;
+        }
+        if (draft.get(key)==index) return;
+        checkpoint();
+        draft.put(key,index);
+        refresh(key);
+        for (int i=0;i<row.getChildCount();i++) {
+            View choice=row.getChildAt(i);
+            boolean selected=i==index;
+            if (choice.isSelected()==selected) continue;
+            choice.setSelected(selected);
+            if (key.equals("crop")) {
+                LinearLayout box=(LinearLayout)choice;
+                GradientDrawable ring=(GradientDrawable)box.getChildAt(0).getForeground();
+                ring.setStroke(dp(selected?2:1),selected?theme.accent:theme.rim);
+                ((TextView)box.getChildAt(1)).setTextColor(selected?theme.ink:theme.secondary);
+            } else choice.setBackground(choiceSurface(selected));
+        }
+        ((View)row.getParent()).requestLayout(); // keep the selected option in view
+        rememberPanel();
     }
 
     private void adjust(String key,String title,int low,int high) {
@@ -763,7 +825,7 @@ final class JoiEditor extends Dialog {
                     v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
                 valueLabel.setText(String.valueOf(value));
                 draft.put(key,value);
-                schedule();
+                schedule(key);
             }
         });
         line.addView(seek,new LinearLayout.LayoutParams(0,dp(48),1));
@@ -772,9 +834,14 @@ final class JoiEditor extends Dialog {
     private void clearPanels() {
         java.util.Arrays.fill(panels,null);
     }
+    private void rememberPanel() {
+        panels[page]=tools;
+        panelSub[page]=sub;
+        panelRole[page]=role;
+    }
+
     private void controls() {
-        boolean top=sub==0 && role==0;
-        LinearLayout next=top ? panels[page] : null;
+        LinearLayout next=panelSub[page]==sub && panelRole[page]==role ? panels[page] : null;
         if (next!=null && next==tools) return;
         toolSlot.removeAllViews();
         tools=next==null ? column() : next;
@@ -784,9 +851,10 @@ final class JoiEditor extends Dialog {
             space.setSize(1,dp(6));
             tools.setDividerDrawable(space);
             buildControls();
-            if (top) panels[page]=tools;
+            rememberPanel();
         }
-        toolSlot.addView(tools,new FrameLayout.LayoutParams(-1,-2));
+        if (next==null) toolSlot.addView(tools,new FrameLayout.LayoutParams(-1,-2));
+        else toolSlot.addView(tools);
         lyricPreview();
     }
 
@@ -796,13 +864,20 @@ final class JoiEditor extends Dialog {
         boolean visible=(page==2 || page==3) && role==3;
         lyricsSample.setVisibility(visible?View.VISIBLE:View.GONE);
         if (!visible) return;
-        JoiStyle style=comparing?new JoiStyle(original):draft;
+        JoiStyle style=comparing?savedStyle:draft;
         int ink=style.lyricsInk();
         int bg=ColorUtils.calculateContrast(ink,Color.BLACK)>=4.5?Color.BLACK:Color.WHITE;
-        lyricsSample.setTextColor(ink);
-        lyricsSample.setBackground(round(bg,22,true));
-        lyricsSample.setTypeface(Typeface.DEFAULT_BOLD);
-        style.type(lyricsSample,3);
+        if (lyricsSample.getCurrentTextColor()!=ink) lyricsSample.setTextColor(ink);
+        if (lyricBackdrop!=bg) {
+            lyricBackdrop=bg;
+            lyricsSample.setBackground(round(bg,22,true));
+        }
+        int font=style.range("f3",0,JoiStyle.FAMILIES.length-1);
+        if (lyricFont!=font) {
+            lyricFont=font;
+            if (font==0) lyricsSample.setTypeface(Typeface.DEFAULT_BOLD);
+            else style.type(lyricsSample,3);
+        }
     }
 
     private void buildControls() {
@@ -824,6 +899,7 @@ final class JoiEditor extends Dialog {
             else {
                 LinearLayout swatches=line();
                 TextView auto=button("Automatic",()->set("c"+role,0));
+                automaticColor=auto;
                 auto.setPadding(dp(8),0,dp(8),0);
                 auto.setSelected(draft.get("c"+role)==0);
                 swatches.addView(auto,lp(Math.min(dp(120),textWidth(auto)+dp(20)),dp(48)));
@@ -964,6 +1040,9 @@ final class JoiEditor extends Dialog {
 
     @Override protected void onStop() {
         if (popup!=null) popup.dismiss();
+        root.removeCallbacks(frame);
+        pending=false;
+        pendingKey=null;
         super.onStop();
     }
     private void title() {
@@ -1149,7 +1228,9 @@ final class JoiEditor extends Dialog {
         checkpoint();
         if (key.equals("useLogo")) draft.put("visibility",1);
         draft.put(key,value);
-        refresh(); controls();
+        refresh(key);
+        if (page==2 && key.equals("c"+role)) rememberPanel();
+        else controls();
     }
     private String snapshot() {
         JoiStyle state=new JoiStyle(draft.toString());
@@ -1179,26 +1260,41 @@ final class JoiEditor extends Dialog {
         refresh(); controls();
     }
     private final Runnable frame=()->{
+        String key=pendingKey;
         pending=false;
-        if (isShowing()) refresh();
+        pendingKey=null;
+        if (isShowing()) refresh(key);
     };
-    private void schedule() {
-        if (pending) return;
+    private void schedule(String key) {
+        if (pending) {
+            // Two fingers may operate different sliders in one frame.
+            if (!key.equals(pendingKey)) pendingKey=null;
+            return;
+        }
+        pendingKey=key;
         pending=true;
         root.postOnAnimation(frame);
     }
-    private void refresh() {
+    private void refresh() { refresh(null); }
+    private void refresh(String key) {
         if (pending) {
             root.removeCallbacks(frame);
+            if (!TextUtils.equals(key,pendingKey)) key=null;
             pending=false;
+            pendingKey=null;
         }
         if (comparing) compare(false);
         clearPanels();
-        album.design(draft);
+        album.adjust(draft,key);
+        if (page==2 && ("c3".equals(key) || "c0".equals(key))) bindSwatches();
         lyricPreview();
         String note=defaults?"Also saves defaults":"Hold to compare";
         if (!note.contentEquals(hint.getText())) hint.setText(note);
-        done.setEnabled(defaults || inherit || !original.equals(draft.toString()) || !TextUtils.equals(photo,initialPhoto));
+        // The actively edited numeric value usually differs. Serialize a draft only
+        // when we need to distinguish a real reset from a change to another field.
+        boolean changed=defaults || inherit || !TextUtils.equals(photo,initialPhoto)
+                || (key!=null && savedStyle.get(key)!=draft.get(key)) || !original.equals(draft.toString());
+        done.setEnabled(changed);
         done.setSelected(done.isEnabled());
         done.setAlpha(done.isEnabled()?1f:.54f);
         undo.setEnabled(!past.isEmpty()); redo.setEnabled(!future.isEmpty());
@@ -1258,7 +1354,7 @@ final class JoiEditor extends Dialog {
         @Override public boolean onTouchEvent(MotionEvent e) {
             if (e.getActionMasked()==MotionEvent.ACTION_CANCEL) {
                 dragging=false;
-                if (picker==this && getParent()!=null) schedule();
+                if (picker==this && getParent()!=null) schedule("c"+role);
                 return true;
             }
             if (e.getActionMasked()==MotionEvent.ACTION_DOWN) {
@@ -1279,8 +1375,12 @@ final class JoiEditor extends Dialog {
                 hsv[2]=1-Math.max(0,Math.min(1,(e.getY()-dp(34))/(getHeight()-dp(43))));
             }
             draft.put("c"+role,Color.HSVToColor(hsv));
-            schedule(); invalidate();
-            if (e.getActionMasked()==MotionEvent.ACTION_UP) { dragging=false; refresh(); controls(); }
+            invalidate();
+            if (e.getActionMasked()==MotionEvent.ACTION_UP) {
+                dragging=false;
+                refresh("c"+role);
+                rememberPanel();
+            } else schedule("c"+role);
             return true;
         }
     }

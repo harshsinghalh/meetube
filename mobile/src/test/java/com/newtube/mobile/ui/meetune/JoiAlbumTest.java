@@ -136,6 +136,49 @@ public class JoiAlbumTest {
         }
     }
 
+    @Test public void movingArtworkReusesFilterAndLeavesUnrelatedSurfacesAlone() {
+        try (var host = Robolectric.buildActivity(ComponentActivity.class).setup()) {
+            ComponentActivity a = host.get();
+            a.setTheme(R.style.Theme_NewTube);
+            Joi.Option.MOTION.set(a, 0);
+            JoiAlbum album = make(a);
+            JoiArtwork artwork = ReflectionHelpers.getField(album,"art");
+            ImageView image = (ImageView)artwork.getChildAt(0);
+            image.setImageBitmap(Bitmap.createBitmap(256,256,Bitmap.Config.ARGB_8888));
+            JoiStyle draft = new JoiStyle();
+            draft.put("filter", 1);
+            draft.put("zoom", 10);
+            album.design(draft);
+            layout(album,405,876);
+            var mono = image.getColorFilter();
+            assertNotNull(mono);
+            var initial = new android.graphics.Matrix(image.getImageMatrix());
+            Joi.Palette palette = colours;
+            View play = ReflectionHelpers.getField(album,"play");
+            var surface = play.getBackground();
+            for (int i=0; i<240; i++) {
+                draft.put("zoom", 20+i%40);
+                album.adjust(draft,"zoom");
+                assertSame(mono,image.getColorFilter());
+                assertSame(palette,colours);
+                assertSame(surface,play.getBackground());
+            }
+            assertFalse(initial.equals(image.getImageMatrix()));
+            draft.put("filter", 0);
+            album.adjust(draft,"filter");
+            assertNull(image.getColorFilter());
+            draft.put("c0",0xffee88ab);
+            album.adjust(draft,"c0");
+            assertEquals(0xffee88ab,((android.widget.TextView)ReflectionHelpers.getField(album,"title")).getCurrentTextColor());
+            assertSame(surface,play.getBackground());
+            // Switching drafts (undo/compare) must rebind even for an unrelated slider.
+            JoiStyle saved = new JoiStyle();
+            saved.put("c4",0xff303030);
+            album.adjust(saved,"zoom");
+            assertEquals(0xff303030,colours.base);
+        }
+    }
+
     @Test public void palettesAndSettingsSurviveRepeatedChanges() {
         try (var host = Robolectric.buildActivity(ComponentActivity.class).setup()) {
             ComponentActivity a = host.get();
