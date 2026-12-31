@@ -28,3 +28,7 @@ The Linux x86-64 cloud runner reports Intel Xeon Platinum 8370C at 2.80 GHz. It 
 ## Repeated measurements
 
 The [Gradle runs](evidence/host-timings.txt) used the same test and changed host load. The broader run recorded Autumn 2.682/3.493/6.891 ms and Ocean 2.461/2.950/3.762 ms (median/p95/p99). In the later focused run, concurrent release compilation raised the observed Autumn figures to 7.871/22.013/34.975 ms and Ocean to 4.020/6.139/13.822 ms. This spread matters. In particular the loaded Autumn p95 exceeded even a 16.67 ms budget. Capture device frame deadlines before qualifying any tier.
+
+The follow-up Lighting host recorded Autumn 2.796/7.055/22.505 ms and Ocean 2.539/4.373/23.707 ms for median/p95/p99. The same device gates apply. Frame delivery, GPU work and audio continuity were outside this host workload.
+
+The day-long isolated backend job was started with 10,800 post-restart transfers using a fixed eight-second schedule. The fixture gives test certificates two days of validity and keeps the final interval open through the end of the 24th hour. Only the completed 30-request run is used for the latency table. The longer run needs a successful exit and the full final count to qualify.

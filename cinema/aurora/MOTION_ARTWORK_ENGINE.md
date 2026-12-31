@@ -47,7 +47,7 @@ For the opt-in sequence test, point `AURORA_FRAMES` at a local directory and run
 ```sh
 for scene in autumn ocean; do
   ffmpeg -f rawvideo -pixel_format argb -video_size 640x400 -framerate 30 \
-    -i "$AURORA_FRAMES/$scene.argb" -an -c:v libx264 -crf 16 -preset veryfast \
+    -i "$AURORA_FRAMES/$scene.argb" -an -c:v libx264 -threads 1 -preset veryfast -qp 1 -x264-params ipratio=1.0:pbratio=1.0 \
     -pix_fmt yuv420p -movflags +faststart "aurora-$scene-renderer-test.mp4"
 done
 ```
@@ -55,3 +55,9 @@ done
 These deterministic fixture sequences exercise the real Android renderer on a host software Canvas. The encoded playback rate is set by the export. It measures neither device refresh rate nor app playback performance.
 
 Before a stable release, verify physical 60, 90 and 120 Hz devices, headphones and speaker continuity, daylight and dark contrast, TalkBack, the system file picker, codec failure, corrupt imports, profile changes, process death, rotation, decoder recreation and sustained playback under thermal and download load. Capture real frame deadlines, audio underruns, CPU/GPU, memory and power measurements. Device verification and the official provider integration remain open.
+
+### Loop boundary check
+
+[Frame differences](evidence/loop-steps.json) compare the last frame with the first, alongside every consecutive pair. The original ARGB render outputs have a mean absolute RGB step of 0.21079 at the Autumn wrap and 0.07481 at the Ocean wrap, both below each scene's 99th percentile. An initial CRF 16 export added larger luma jumps at its first keyframe. The reviewed exports use a low constant quantizer with equal frame-type factors and the same 480 source frames. Their boundary changes of 0.30032 and 0.19279 also fall below their respective p99 step sizes of 0.39801 and 0.20062. Raw RGB and decoded grayscale are separate metrics on an 8-bit scale. This measures visual discontinuities, independent of timing or codec restarts.
+
+With Python, NumPy, FFmpeg and ffprobe installed, run `python3 measure_loops.py` from this directory for the MP4 measurements. Pass the original test output directory as the optional first argument to compare raw RGB too. The bulky raw arrays are generated on demand.

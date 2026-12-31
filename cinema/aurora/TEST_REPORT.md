@@ -38,3 +38,7 @@ The silent loop exports are 480 deterministic renderer frames each. Playback spe
 ## Follow-up checks
 
 After the review changes the [focused Gradle suite](evidence/focused.csv) passed all 49 tests across 12 classes in the mobile host. This overlaps the broad suite. It includes the width guard, failed queue display, profile boundaries, profile cache cleanup, processing opt-in, private ID classification, Android Auto recovery and overlapping transfer workload. The API 34 capture waits for the real selector animation to settle before checking bounds. The test-only sleep-free virtual looper does not measure touch latency.
+
+The [SABR media streaming suite](evidence/streaming.csv) completed all 51 tests across four classes after upgrading protobuf-javalite. Under concurrent workload the first attempt passed 50 and timed out in SabrMediaPeriodTest.fragmentedWebmAudioAndVideoUseStockExtractors. The same suite passed on rerun without changing assertions or the five-second deadline. Scheduling sensitivity under contention remains a risk.
+
+The follow-up [Lighting host run](evidence/lighting.csv) passed 51 of 51 across 13 classes with embedded AETHER, including both lyrics tests. This reran the same 49 focused checks in the second configuration. The counts should not be added together as unique tests.

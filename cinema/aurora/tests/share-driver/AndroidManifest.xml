@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.aurora.testshare">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="37"/>
+    <application android:debuggable="true" android:allowBackup="false" android:label="MeeSave import test">
+        <activity android:name=".Send" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
