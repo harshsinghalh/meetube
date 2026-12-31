@@ -180,12 +180,20 @@ public final class SettingsPages {
         rows.add(SettingsRow.page(R.drawable.ic_settings_customize, context.getString(R.string.mobile_settings_customize),
                 context.getString(R.string.mobile_settings_customize_summary), CUSTOMIZE)
                 .summary(() -> customizeSummary(context)));
+        // A direct route to the same settings, preserving existing customization links and search IDs.
+        rows.add(SettingsRow.page(R.drawable.ic_meetune_ambient, context.getString(R.string.aurora_appearance),
+                context.getString(R.string.aurora_appearance_summary), CUSTOMIZE_THEME));
         rows.add(SettingsRow.page(R.drawable.ic_settings_feeds, context.getString(R.string.mobile_settings_feeds),
                 context.getString(R.string.mobile_settings_feeds_summary), FEEDS));
         rows.add(SettingsRow.page(R.drawable.ic_settings_privacy, context.getString(R.string.mobile_settings_privacy),
                 context.getString(R.string.mobile_settings_privacy_summary), PRIVACY));
         rows.add(SettingsRow.page(R.drawable.ic_nav_downloads_outline, context.getString(R.string.header_downloads),
                 context.getString(R.string.mobile_settings_downloads_summary), DOWNLOADS));
+        if (com.newtube.mobile.meesave.MeeSave.available(context)) {
+            rows.add(SettingsRow.action(R.drawable.ic_watch_download, context.getString(R.string.meesave_name),
+                    () -> context.getString(R.string.meesave_summary),
+                    page -> com.newtube.mobile.meesave.MeeSaveEntry.open(page.requireActivity())));
+        }
         rows.add(SettingsRow.page(R.drawable.ic_about_notifications, context.getString(R.string.mobile_settings_notifications),
                 null, NOTIFICATIONS).summary(() -> NotificationPages.summary(context)));
         rows.add(SettingsRow.page(R.drawable.ic_meetune_addon, context.getString(R.string.discord_status), null, DISCORD));

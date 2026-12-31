@@ -1,0 +1,48 @@
+name: Aurora Android review
+on:
+  pull_request:
+    branches: ['meetune/hable-studio']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: aurora-review-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654
+        with:
+          java-version: '21'
+          distribution: temurin
+      - name: Prepare the Android host toolchain
+        run: |
+          install -Dm644 cinema/tools/central.init.gradle "$HOME/.gradle/init.d/cinema.gradle"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"
+      - name: Test host components and generate debug APK checksums
+        run: bash cinema/aurora/check.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: aurora-host-${{ github.sha }}
+          retention-days: 7
+          path: |
+            mobile/build/reports/aurora/
+            mobile/build/test-results/testStmobileDebugUnitTest/*.xml
+            mobile/build/outputs/apk/stmobile/debug/*universal*.apk
+  advisory-gate:
+    # A deliberate distribution gate. The isolated compatibility server still has open findings.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+      - run: bash cinema/aurora/scan.sh

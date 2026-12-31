@@ -89,6 +89,7 @@ public final class MeeTuneLockScreen implements MeeTuneLockFace.Host {
     private int mTicks;
     private boolean mMotion = true;
     private boolean mClipFound;
+    @Nullable private MeeTuneCanvas.Clip mLockedArtwork;
     private boolean mPinned;
     /** It opened by itself, as the screen turned off. */
     private boolean mAuto;
@@ -280,6 +281,21 @@ public final class MeeTuneLockScreen implements MeeTuneLockFace.Host {
         }
         boolean playing = mControls.playing();
         mFace.update(mControls.position(), mControls.live() ? 0 : mControls.duration(), playing, mSkin.liked());
+        if (mSkin.localArtworkOnly() || mLockedArtwork != null) {
+            MeeTuneCanvas.Clip allowed = mVisible && mMotion && !video.isLive && !mControls.live()
+                    && mSkin.localArtworkOnly() && MeeTuneLock.get(mActivity, MeeTuneLock.WALLPAPER) == 0
+                    ? mSkin.lockArtwork(mSong) : null;
+            if (mLockedArtwork != allowed) {
+                mLockedArtwork = allowed;
+                mFace.setVideoShown(false);
+                mClipFound = false;
+                if (mClip != null) {
+                    mClip.release();
+                    mClip = null;
+                }
+                if (allowed != null && MeeTuneCanvas.mayMove(mActivity)) play(allowed);
+            }
+        }
         if (mClip != null && mClip.getPlayWhenReady() != (playing && mMotion)) mClip.setPlayWhenReady(playing && mMotion);
         Window window = mDialog.getWindow();
         if (window != null) {
@@ -308,8 +324,11 @@ public final class MeeTuneLockScreen implements MeeTuneLockFace.Host {
         mClipFound = false;
         if (mClip != null) mClip.stop();
         if (MeeTuneLock.get(mActivity, MeeTuneLock.WALLPAPER) != 0) return;
+        // tick() owns local playback so a pressure change or late import is observed.
+        mLockedArtwork = null;
+        if (mSkin.localArtworkOnly()) return;
         MeeTuneCanvas.find(mActivity, video, clip -> {
-            if (clip == null || !same(id, mSong) || !isShowing() || video.isLive || mControls.live()) return;
+            if (mSkin.localArtworkOnly() || clip == null || !same(id, mSong) || !isShowing() || video.isLive || mControls.live()) return;
             if (MeeTuneCanvas.mayMove(mActivity)) play(clip);
         });
     }

@@ -171,6 +171,7 @@ public class MobileMainApplication extends MainApplication {
         }
         Profiles.install(this); // MEETUBE(profiles): before anything reads a setting or an account
         ProfileLock.install(this);
+        com.newtube.mobile.ui.common.AppIcon.recover(this);
         com.newtube.mobile.ui.settings.StoragePage.autoClear(this); // MEETUBE(issue #474)
         // MEETUNE(play mode): songs play by MeeTune's own mode; MeeTube's Autoplay is for videos.
         com.liskovsoft.smartyoutubetv2.common.app.models.playback.QueuePlaybackMode.setOwnMode(video ->

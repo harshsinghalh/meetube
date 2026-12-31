@@ -271,6 +271,7 @@ public final class MobileDownloadService extends Service {
         mRegistry = DownloadRegistry.instance(this);
         mNotifications = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         createChannel(this, mNotifications);
+        com.newtube.mobile.MediaWorkload.transferStarted();
     }
 
     @Override
@@ -608,6 +609,7 @@ public final class MobileDownloadService extends Service {
     public void onDestroy() {
         releaseWakeLock();
         mWorker.shutdown();
+        com.newtube.mobile.MediaWorkload.transferStopped();
         super.onDestroy();
     }
 

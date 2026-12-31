@@ -399,6 +399,12 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
 
         mDialogPresenter.appendSingleButton(
                 UiOptionItem.from(title, optionItem -> VideoDownloads.request(context, video)));
+        VideoDownloads.Handler links = VideoDownloads.linkHandler();
+        String label = links == null ? null : links.linkActionTitle(context, video);
+        if (label != null) {
+            mDialogPresenter.appendSingleButton(
+                    UiOptionItem.from(label, optionItem -> links.openLink(context, video)));
+        }
     }
 
     private void appendAddToRecentPlaylistButton() {

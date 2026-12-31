@@ -31,6 +31,11 @@ final class DownloadPages {
     static SettingsPages.Page downloads(Context context) {
         List<SettingsRow> rows = new ArrayList<>();
 
+        if (com.newtube.mobile.meesave.MeeSave.available(context)) {
+            rows.add(SettingsRow.action(R.drawable.ic_watch_download, context.getString(R.string.meesave_name),
+                    () -> context.getString(R.string.meesave_summary),
+                    page -> com.newtube.mobile.meesave.MeeSaveEntry.open(page.requireActivity())));
+        }
         // MEETUBE(#353): off, new downloads stay in MeeTube, out of the gallery and the file managers.
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_download_gallery),
                 context.getString(R.string.mobile_settings_download_gallery_summary),

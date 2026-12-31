@@ -1,0 +1,123 @@
+# Deliberately isolated. Use the documented overlay for a separately approved egress network.
+name: aurora-cobalt
+x-clear-proxies: &clear-proxies
+  # Never inherit a host proxy or its credentials inside the processing container.
+  HTTP_PROXY: ""
+  HTTPS_PROXY: ""
+  NO_PROXY: localhost,127.0.0.1
+  http_proxy: ""
+  https_proxy: ""
+  no_proxy: localhost,127.0.0.1
+  ALL_PROXY: ""
+  all_proxy: ""
+  FTP_PROXY: ""
+  ftp_proxy: ""
+
+x-limits: &limits
+  init: true
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  cap_drop: [ALL]
+  stop_grace_period: 35s
+  pids_limit: 96
+  networks: [private]
+
+services:
+  api:
+    <<: *limits
+    image: ghcr.io/imputnet/cobalt:11.7.1@sha256:c1b2020054d178d874c9e5e1fd3324d04c7dce9c8038ff787562722639ef26f5
+    user: "1000:1000"
+    cpus: 1.75
+    mem_limit: 768m
+    memswap_limit: 768m
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m
+    # The upstream logger may include user input. Only collect redacted edge metrics.
+    logging:
+      driver: none
+    secrets: [client_keys]
+    environment:
+      <<: *clear-proxies
+      API_URL: ${AURORA_PUBLIC_URL:?Use an HTTPS origin ending in /}
+      API_PORT: "9000"
+      API_LISTEN_ADDRESS: 0.0.0.0
+      API_KEY_URL: file:///run/secrets/client_keys
+      API_AUTH_REQUIRED: "1"
+      API_INSTANCE_COUNT: "1"
+      RATELIMIT_WINDOW: "60"
+      RATELIMIT_MAX: "10"
+      TUNNEL_RATELIMIT_WINDOW: "60"
+      TUNNEL_RATELIMIT_MAX: "30"
+      TUNNEL_LIFESPAN: "90"
+      DURATION_LIMIT: "3600"
+      PROCESSING_PRIORITY: "10"
+      CORS_WILDCARD: "0"
+      CORS_URL: ${AURORA_PUBLIC_URL}
+      FORCE_LOCAL_PROCESSING: never
+      ENABLE_DEPRECATED_YOUTUBE_HLS: never
+      DISABLED_SERVICES: ${AURORA_DISABLED_SERVICES:?Set the disabled service list explicitly}
+      NODE_OPTIONS: --max-old-space-size=384
+    healthcheck:
+      # Validate runtime identity and confirm that anonymous extraction is denied.
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          (async()=>{
+            const url='http://127.0.0.1:9000/';
+            const info=await (await fetch(url)).json();
+            const deny=await (await fetch(url,{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/json'},body:'{}'})).json();
+            if(info.cobalt.version!=='11.7.1' || new URL(info.cobalt.url).protocol!=='https:' ||
+               !info.cobalt.services.length || deny.error?.code!=='error.api.auth.key.missing') process.exit(1);
+          })().catch(()=>process.exit(1));
+      interval: 30s
+      start_period: 20s
+      start_interval: 2s
+      timeout: 5s
+      retries: 3
+
+  edge:
+    <<: *limits
+    image: nginx:1.29.6-alpine@sha256:f46cb72c7df02710e693e863a983ac42f6a9579058a59a35f1ae36c9958e4ce0
+    user: "101:101"
+    environment: *clear-proxies
+    depends_on:
+      api:
+        condition: service_healthy
+        restart: true
+    entrypoint: [nginx]
+    command: [-g, "daemon off;"]
+    cpus: 0.5
+    mem_limit: 128m
+    memswap_limit: 128m
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    stop_signal: SIGQUIT
+    logging:
+      driver: local
+      options:
+        max-size: "4m"
+        max-file: "3"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    secrets: [tls_chain, tls_key]
+    healthcheck:
+      test: [CMD, wget, -Y, "off", -q, -O, /dev/null, http://127.0.0.1:9091/status]
+      interval: 30s
+      start_period: 10s
+      start_interval: 2s
+      timeout: 4s
+      retries: 3
+
+networks:
+  private:
+    internal: true
+secrets:
+  client_keys:
+    file: ${AURORA_SECRET_DIR:?Set external secret directory}/keys.json
+  tls_chain:
+    file: ${AURORA_SECRET_DIR}/fullchain.pem
+  tls_key:
+    file: ${AURORA_SECRET_DIR}/privkey.pem

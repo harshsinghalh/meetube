@@ -1,0 +1,77 @@
+// Run with -I cinema/aurora/inventory.gradle :mobile:auroraInventory and the same release flags.
+// Inspects resolved module identities. No environment variables, repository URLs or local paths.
+gradle.beforeProject { project ->
+    if (project.path == ':mobile') {
+        project.tasks.register('auroraInventory') {
+            def result = project.layout.buildDirectory.file('reports/aurora/android.cdx.json')
+            outputs.file(result)
+            outputs.upToDateWhen { false }
+            doLast {
+                def cp = project.configurations.getByName('stmobileReleaseRuntimeClasspath')
+                def resolved = cp.incoming.resolutionResult
+                def entries = new TreeMap()
+                def graph = new TreeMap()
+                def reference = { id ->
+                    if (id instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier)
+                        return "pkg:maven/${id.group}/${id.module}@${id.version}".toString()
+                    if (id instanceof org.gradle.api.artifacts.component.ProjectComponentIdentifier)
+                        return "project${id.projectPath}".toString()
+                    throw new GradleException('Unknown component type')
+                }
+                resolved.allComponents.each { node ->
+                    def id = node.id
+                    def ref = reference(id)
+                    def entry = [type:'library','bom-ref':ref]
+                    if (id instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier) {
+                        entry.putAll([group:id.group,name:id.module,version:id.version,purl:ref])
+                    } else {
+                        entry.name = id.projectPath
+                    }
+                    entries[ref] = entry
+                    def edges = new TreeSet()
+                    node.dependencies.each { edge ->
+                        if (edge instanceof org.gradle.api.artifacts.result.UnresolvedDependencyResult)
+                            throw new GradleException('Unresolved runtime dependency')
+                        edges.add(reference(edge.selected.id))
+                    }
+                    graph[ref] = edges
+                }
+                // Local binary dependencies lack Maven names. Hash files without emitting the path.
+                def digest = { f ->
+                    def sha = java.security.MessageDigest.getInstance('SHA-256')
+                    f.withInputStream { stream ->
+                        byte[] bytes = new byte[65536]
+                        int n
+                        while ((n = stream.read(bytes)) > 0) sha.update(bytes,0,n)
+                    }
+                    sha.digest().encodeHex().toString()
+                }
+                def root = reference(resolved.root.id)
+                project.rootProject.allprojects.each { target ->
+                    def key = "project${target.path}".toString()
+                    if (!entries.containsKey(key)) return
+                    target.configurations.findAll { it.name.endsWith('Implementation') || it.name == 'implementation' }.each { cfg ->
+                        cfg.dependencies.withType(org.gradle.api.artifacts.FileCollectionDependency).each { dep ->
+                            dep.files.files.findAll { it.isFile() && (it.name.endsWith('.aar') || it.name.endsWith('.jar')) }.each { file ->
+                                def hash = digest(file)
+                                def name = "local:${hash}".toString()
+                                entries[name] = [type:'file',name:file.name,'bom-ref':name,hashes:[[alg:'SHA-256',content:hash]]]
+                                graph[key].add(name)
+                            }
+                        }
+                    }
+                }
+                def app = entries.remove(root)
+                app.type = 'application'
+                app.name = 'MeeTube Android mobile'
+                def bom = [bomFormat:'CycloneDX',specVersion:'1.5',version:1,
+                           metadata:[component:app],components:entries.values(),
+                           dependencies:graph.collect { ref, edges -> [ref:ref,dependsOn:edges] }]
+                def file = result.get().asFile
+                file.parentFile.mkdirs()
+                file.text = groovy.json.JsonOutput.toJson(bom) + '\n'
+                println "AURORA_RUNTIME_COMPONENTS=${entries.size()}"
+            }
+        }
+    }
+}

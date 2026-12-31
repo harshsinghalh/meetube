@@ -50,6 +50,19 @@ public final class DownloadsBridge implements VideoDownloads.Handler {
     }
 
     @Override
+    public String linkActionTitle(Context context, Video video) {
+        return context instanceof android.app.Activity owner &&
+                com.newtube.mobile.meesave.MeeSaveEntry.accepts(owner, video)
+                ? context.getString(R.string.meesave_name) : null;
+    }
+
+    @Override
+    public void openLink(Context context, Video video) {
+        if (context instanceof android.app.Activity owner)
+            com.newtube.mobile.meesave.MeeSaveEntry.open(owner, video, false);
+    }
+
+    @Override
     public String downloadActionTitle(Context context, Video video) {
         DownloadRegistry registry = DownloadRegistry.instance(context);
         DownloadItem active = registry.findActive(video.videoId, DownloadOption.KIND_VIDEO);

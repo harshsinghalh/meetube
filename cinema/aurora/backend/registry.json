@@ -1,0 +1,229 @@
+{
+  "revision": "a636575b09de1fc55d9b8cd98cac88f5f2f16b42",
+  "services": {
+    "bilibili": {
+      "name": "bilibili",
+      "hosts": [
+        "b23.tv",
+        "bilibili.com",
+        "bilibili.tv",
+        "m.bilibili.com",
+        "www.bilibili.com",
+        "www.bilibili.tv"
+      ],
+      "wildcard": null,
+      "patternCount": 5
+    },
+    "bsky": {
+      "name": "bluesky",
+      "hosts": [
+        "bsky.app",
+        "www.bsky.app"
+      ],
+      "wildcard": null,
+      "patternCount": 1
+    },
+    "dailymotion": {
+      "name": "dailymotion",
+      "hosts": [
+        "dai.ly",
+        "dailymotion.com",
+        "www.dailymotion.com"
+      ],
+      "wildcard": null,
+      "patternCount": 1
+    },
+    "facebook": {
+      "name": "facebook",
+      "hosts": [
+        "facebook.com",
+        "fb.watch",
+        "m.facebook.com",
+        "web.facebook.com",
+        "www.facebook.com"
+      ],
+      "wildcard": null,
+      "patternCount": 5
+    },
+    "instagram": {
+      "name": "instagram",
+      "hosts": [
+        "d.ddinstagram.com",
+        "ddinstagram.com",
+        "g.ddinstagram.com",
+        "instagram.com",
+        "www.instagram.com"
+      ],
+      "wildcard": null,
+      "patternCount": 10
+    },
+    "loom": {
+      "name": "loom",
+      "hosts": [
+        "loom.com",
+        "www.loom.com"
+      ],
+      "wildcard": null,
+      "patternCount": 2
+    },
+    "ok": {
+      "name": "ok",
+      "hosts": [
+        "ok.ru",
+        "www.ok.ru"
+      ],
+      "wildcard": null,
+      "patternCount": 2
+    },
+    "pinterest": {
+      "name": "pinterest",
+      "hosts": [
+        "pin.it",
+        "pinterest.com",
+        "www.pinterest.com"
+      ],
+      "wildcard": null,
+      "patternCount": 3
+    },
+    "newgrounds": {
+      "name": "newgrounds",
+      "hosts": [
+        "newgrounds.com",
+        "www.newgrounds.com"
+      ],
+      "wildcard": null,
+      "patternCount": 2
+    },
+    "reddit": {
+      "name": "reddit",
+      "hosts": [
+        "reddit.com",
+        "v.redd.it",
+        "www.reddit.com"
+      ],
+      "wildcard": "reddit.com",
+      "patternCount": 12
+    },
+    "rutube": {
+      "name": "rutube",
+      "hosts": [
+        "rutube.ru",
+        "www.rutube.ru"
+      ],
+      "wildcard": null,
+      "patternCount": 6
+    },
+    "snapchat": {
+      "name": "snapchat",
+      "hosts": [
+        "snapchat.com",
+        "story.snapchat.com",
+        "t.snapchat.com",
+        "www.snapchat.com"
+      ],
+      "wildcard": null,
+      "patternCount": 8
+    },
+    "soundcloud": {
+      "name": "soundcloud",
+      "hosts": [
+        "m.soundcloud.com",
+        "on.soundcloud.com",
+        "soundcloud.com",
+        "www.soundcloud.com"
+      ],
+      "wildcard": null,
+      "patternCount": 3
+    },
+    "streamable": {
+      "name": "streamable",
+      "hosts": [
+        "streamable.com",
+        "www.streamable.com"
+      ],
+      "wildcard": null,
+      "patternCount": 4
+    },
+    "tiktok": {
+      "name": "tiktok",
+      "hosts": [
+        "m.tiktok.com",
+        "pro.tiktok.com",
+        "t.tiktok.com",
+        "tiktok.com",
+        "vm.tiktok.com",
+        "vt.tiktok.com",
+        "www.tiktok.com"
+      ],
+      "wildcard": null,
+      "patternCount": 6
+    },
+    "tumblr": {
+      "name": "tumblr",
+      "hosts": [
+        "tumblr.com",
+        "www.tumblr.com"
+      ],
+      "wildcard": "tumblr.com",
+      "patternCount": 4
+    },
+    "twitch": {
+      "name": "twitch clips",
+      "hosts": [
+        "clips.twitch.tv",
+        "m.twitch.tv",
+        "twitch.tv",
+        "www.twitch.tv"
+      ],
+      "wildcard": null,
+      "patternCount": 1
+    },
+    "twitter": {
+      "name": "twitter",
+      "hosts": [
+        "fixvx.com",
+        "mobile.twitter.com",
+        "twitter.com",
+        "vxtwitter.com",
+        "www.twitter.com",
+        "x.com"
+      ],
+      "wildcard": null,
+      "patternCount": 6
+    },
+    "vimeo": {
+      "name": "vimeo",
+      "hosts": [
+        "player.vimeo.com",
+        "vimeo.com",
+        "www.vimeo.com"
+      ],
+      "wildcard": null,
+      "patternCount": 5
+    },
+    "vk": {
+      "name": "vk",
+      "hosts": [
+        "m.vk.com",
+        "vk.com",
+        "vk.ru",
+        "vkvideo.ru",
+        "www.vk.com"
+      ],
+      "wildcard": null,
+      "patternCount": 7
+    },
+    "youtube": {
+      "name": "youtube",
+      "hosts": [
+        "m.youtube.com",
+        "music.youtube.com",
+        "www.youtube.com",
+        "youtu.be",
+        "youtube.com"
+      ],
+      "wildcard": null,
+      "patternCount": 4
+    }
+  }
+}

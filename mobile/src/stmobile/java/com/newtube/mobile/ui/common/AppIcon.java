@@ -80,6 +80,7 @@ public final class AppIcon {
     }
     private static final String PREFIX = "com.newtube.mobile.icon.";
     private static final String PREFS = "meetube_app_icon";
+    private static final String KEY_REPAIR = "repair";
     private static final String KEY_PENDING = "pending";
     private static final String KEY_BACKGROUND = "background";
     /** Long enough for the relaunch to replace the old task's root before its alias goes. */
@@ -95,7 +96,7 @@ public final class AppIcon {
 
     private static String currentAlias(Context context) {
         String pending = prefs(context).getString(KEY_PENDING, null);
-        return pending != null ? pending : enabled(context);
+        return valid(pending) ? pending : enabled(context);
     }
 
     /** The picked icon background, one of {@link #BACKGROUNDS}. */
@@ -105,6 +106,7 @@ public final class AppIcon {
     }
 
     public static void setBackground(Context context, String background) {
+        if (!java.util.Arrays.asList(BACKGROUNDS).contains(background)) return;
         prefs(context).edit().putString(KEY_BACKGROUND, background).apply();
         setAlias(context, alias(current(context), background));
     }
@@ -159,7 +161,7 @@ public final class AppIcon {
     }
 
     private static void setAlias(Context context, String icon) {
-        if (icon.equals(currentAlias(context))) {
+        if (!valid(icon) || icon.equals(currentAlias(context))) {
             return;
         }
         String pending = icon.equals(enabled(context)) ? null : icon;
@@ -180,46 +182,86 @@ public final class AppIcon {
      */
     public static void restart(Activity context) {
         String icon = prefs(context).getString(KEY_PENDING, null);
-        if (icon == null) {
+        if (!valid(icon) || !begin(context, icon)) return;
+        PackageManager pm = context.getPackageManager();
+        try {
+            // Keep the old task's launcher enabled until Android roots the new task.
+            pm.setComponentEnabledSetting(component(context, icon),
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+            sEnabled = icon;
+            context.startActivity(new Intent(Intent.ACTION_MAIN)
+                    .addCategory(Intent.CATEGORY_LAUNCHER)
+                    .setComponent(component(context, icon))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
+            context.finishAndRemoveTask();
+        } catch (android.content.ActivityNotFoundException | SecurityException | IllegalArgumentException failed) {
+            // Keep the launchable entry. Retry reconciliation on the next background transition.
             return;
         }
-        prefs(context).edit().remove(KEY_PENDING).apply();
-        sEnabled = icon;
-        PackageManager pm = context.getPackageManager();
-        pm.setComponentEnabledSetting(component(context, icon),
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
-        context.startActivity(new Intent(Intent.ACTION_MAIN)
-                .addCategory(Intent.CATEGORY_LAUNCHER)
-                .setComponent(component(context, icon))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
-        context.finishAndRemoveTask();
         Context app = context.getApplicationContext();
-        new Handler(Looper.getMainLooper()).postDelayed(() -> disableOthers(app, icon), DISABLE_DELAY_MS);
+        new Handler(Looper.getMainLooper()).postDelayed(() -> reconcile(app, icon), DISABLE_DELAY_MS);
     }
 
-    /** Enables the picked alias first, then disables the other, so a launcher entry always exists. */
+    private static boolean valid(String icon) {
+        return java.util.Arrays.asList(ALIASES).contains(icon);
+    }
+
+    /** Persist before changing the launcher. This runs only for an actual change. */
+    private static boolean begin(Context context, String icon) {
+        return prefs(context).edit().putString(KEY_REPAIR, icon).remove(KEY_PENDING).commit();
+    }
+
+    public static void recover(Context context) {
+        String interrupted = prefs(context).getString(KEY_REPAIR, null);
+        if (valid(interrupted)) reconcile(context, interrupted);
+    }
+
     public static void applyPending(Context context) {
         String icon = prefs(context).getString(KEY_PENDING, null);
-        if (icon == null) {
-            syncCar(context, enabled(context)); // an icon picked before the car followed it
-            return;
+        if (valid(icon)) {
+            if (begin(context, icon)) reconcile(context, icon);
+        } else if (prefs(context).contains(KEY_REPAIR)) {
+            recover(context);
+        } else {
+            syncCar(context, enabled(context), false);
         }
-        prefs(context).edit().remove(KEY_PENDING).apply();
-        sEnabled = icon;
-        context.getPackageManager().setComponentEnabledSetting(component(context, icon),
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
-        disableOthers(context, icon);
     }
 
-    private static void disableOthers(Context context, String icon) {
+    private static void reconcile(Context context, String icon) {
+        // A delayed callback from the last relaunch must not undo a later pick.
+        if (!icon.equals(prefs(context).getString(KEY_REPAIR, null))) return;
         PackageManager pm = context.getPackageManager();
-        for (String other : ALIASES) {
-            if (!other.equals(icon)) {
-                pm.setComponentEnabledSetting(component(context, other),
-                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                AtomicSwitch.apply(context, icon);
+            } else {
+                pm.setComponentEnabledSetting(component(context, icon),
+                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+                for (String other : ALIASES) {
+                    if (!other.equals(icon)) pm.setComponentEnabledSetting(component(context, other),
+                            PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+                }
             }
+            sEnabled = icon;
+            syncCar(context, icon, true);
+            prefs(context).edit().remove(KEY_REPAIR).apply();
+        } catch (SecurityException | IllegalArgumentException unsupported) {
+            // Leave the journal intact. No fallback that disables the old alias first.
         }
-        syncCar(context, icon);
+    }
+
+    @android.annotation.TargetApi(33)
+    private static final class AtomicSwitch {
+        static void apply(Context context, String icon) {
+            java.util.List<PackageManager.ComponentEnabledSetting> settings = new java.util.ArrayList<>();
+            for (String other : ALIASES) {
+                int state = other.equals(icon) ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                        : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
+                settings.add(new PackageManager.ComponentEnabledSetting(component(context, other), state,
+                        PackageManager.DONT_KILL_APP));
+            }
+            context.getPackageManager().setComponentEnabledSettings(settings);
+        }
     }
 
     /**
@@ -227,12 +269,13 @@ public final class AppIcon {
      * the service copy with the picked icon is enabled and the rest disabled. The default icon keeps
      * MeeTune's; the car shows a full-colour icon without the picked background.
      */
-    private static void syncCar(Context context, String alias) {
+    private static void syncCar(Context context, String alias, boolean reconcile) {
         int pick = index(base(alias));
         PackageManager pm = context.getPackageManager();
         int state = pm.getComponentEnabledSetting(car(context, pick));
-        if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                || (pick == 0 && state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)) {
+        // After interruption the correct service and a previous service can both be enabled.
+        if (!reconcile && (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                || (pick == 0 && state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT))) {
             return;
         }
         pm.setComponentEnabledSetting(car(context, pick),

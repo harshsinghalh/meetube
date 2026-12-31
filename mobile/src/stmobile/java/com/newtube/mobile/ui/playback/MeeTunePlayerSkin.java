@@ -1,6 +1,7 @@
 package com.newtube.mobile.ui.playback;
 
 import android.content.Context;
+import com.newtube.mobile.ui.aurora.AuroraArtwork;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -133,6 +134,8 @@ public final class MeeTunePlayerSkin {
     private final ImageView mBg;
     private final MeeTunePulse mPulse;
     private final ImageView mArt;
+    private final AuroraArtwork mAurora;
+    private int mCanvasRequest;
     private final TextView mFormat;
     private final TextView mTitle;
     private final TextView mArtist;
@@ -283,7 +286,7 @@ public final class MeeTunePlayerSkin {
             sweep(MeeTune.videoSongLoading());
             boolean moving = mVideoSong || (mCanvasClip != null && mCanvasLevel > 0f);
             // A cover-only song: its blurred cover breathes with the bass.
-            mPulse.setRunning(!moving && mCanvasClip == null && mControls.playing() && !MiniPlayerBridge.isActive()
+            mPulse.setRunning(!mAurora.enabled() && !moving && mCanvasClip == null && mControls.playing() && !MiniPlayerBridge.isActive()
                     && MeeTune.ambient(mRoot.getContext()) && MeeTune.beatPulse(mRoot.getContext()));
             if (moving && !MiniPlayerBridge.isActive()) { // the ambient follows a moving picture
                 if (mVideoSong) holdVideo();
@@ -315,6 +318,8 @@ public final class MeeTunePlayerSkin {
         mBg = mRoot.findViewById(R.id.meetune_player_bg);
         mPulse = new MeeTunePulse(mBg);
         mArt = mRoot.findViewById(R.id.meetune_player_art);
+        mAurora = new AuroraArtwork(mArt, this::reloadArtwork);
+        ((FadeImage) mArt).aurora = mAurora;
         mFormat = mRoot.findViewById(R.id.meetune_player_format);
         mTitle = mRoot.findViewById(R.id.meetune_player_title);
         mArtist = mRoot.findViewById(R.id.meetune_player_artist);
@@ -579,26 +584,7 @@ public final class MeeTunePlayerSkin {
                 if (duration > 0) mControls.seek(bar.getProgress() * duration / 1000);
             }
         });
-        if (mAudio != null) {
-            // Fine-grained under the finger; the phone's volume only moves when a whole step is crossed.
-            mVolume.setMax(mAudio.getStreamMaxVolume(AudioManager.STREAM_MUSIC) * VOLUME_FINE);
-            mVolume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-                @Override
-                public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
-                    int step = Math.round((float) progress / VOLUME_FINE);
-                    if (fromUser && step != mAudio.getStreamVolume(AudioManager.STREAM_MUSIC)) {
-                        mAudio.setStreamVolume(AudioManager.STREAM_MUSIC, step, 0);
-                    }
-                    // A light tick at each of the phone's volume steps: the drag slides over detents.
-                    if (fromUser && step != mFeltVolume) Haptics.tick(bar);
-                    mFeltVolume = step;
-                }
-
-                @Override public void onStartTrackingTouch(SeekBar bar) { }
-
-                @Override public void onStopTrackingTouch(SeekBar bar) { }
-            });
-        }
+        bindVolume(mVolume);
         initCanvas();
         showOutput();
         mRoot.findViewById(R.id.meetune_player_info).setOnClickListener(v ->
@@ -665,10 +651,11 @@ public final class MeeTunePlayerSkin {
             mJoi = new JoiDeck(context, controls, this::playPrevious, this::playNext, this::like,
                     add, () -> setMode(mMode == LYRICS ? NORMAL : LYRICS),
                     () -> setMode(mMode == QUEUE ? NORMAL : QUEUE));
+            if (mAudio != null && !mAudio.isVolumeFixed()) bindVolume(mJoi.addVolume());
             mJoi.lyricsOptions(this::openLyricsOptions);
             mJoiCard = Joi.card(context);
             mJoiFormat = Joi.Option.FORMAT.on(context);
-            mJoiExpanded = Joi.Option.START.value(context) == 1;
+            mJoiExpanded = Joi.startWithControls(context, mAurora.enabled());
             mStage = new JoiStage(context, mRoot.findViewById(R.id.meetune_player_source), new JoiStage.Actions() {
                 @Override public void minimize() { controls.minimize(); }
                 @Override public void expand() { expandJoi(true); }
@@ -726,6 +713,7 @@ public final class MeeTunePlayerSkin {
             mRoot.removeCallbacks(mTick);
             mRoot.removeCallbacks(mFollowNow);
             mPulse.stop();
+            mAurora.stop();
             mVideoAmbient.reset();
             sweep(false);
         }
@@ -741,6 +729,10 @@ public final class MeeTunePlayerSkin {
 
         @Override public void onWindowFocusChanged(boolean focus) {
             mTitle.setSelected(focus && !mFlying);
+            if (!focus && mAurora.enabled()) {
+                mAurora.stop();
+                if (mCanvasPlayer != null) mCanvasPlayer.setPlayWhenReady(false);
+            }
         }
 
         @Override public void onViewAttachedToWindow(View view) {
@@ -765,6 +757,34 @@ public final class MeeTunePlayerSkin {
         return mStage != null && Joi.Option.RIBBON.value(mRoot.getContext())!=3
                 && Joi.Option.EFFECT.value(mRoot.getContext())==4
                 && Joi.Option.CONTENT.value(mRoot.getContext())!=2;
+    }
+
+    private void bindVolume(SeekBar target) {
+        if (mAudio != null) {
+            // Fine-grained under the finger; the phone's volume only moves when a whole step is crossed.
+            target.setMax(mAudio.getStreamMaxVolume(AudioManager.STREAM_MUSIC) * VOLUME_FINE);
+            target.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                    int step = Math.round((float) progress / VOLUME_FINE);
+                    if (fromUser && step != mAudio.getStreamVolume(AudioManager.STREAM_MUSIC)) {
+                        try {
+                            mAudio.setStreamVolume(AudioManager.STREAM_MUSIC, step, 0);
+                        } catch (SecurityException restricted) {
+                            bar.setEnabled(false);
+                            return;
+                        }
+                    }
+                    // A light tick at each of the phone's volume steps: the drag slides over detents.
+                    if (fromUser && step != mFeltVolume) Haptics.tick(bar);
+                    mFeltVolume = step;
+                }
+
+                @Override public void onStartTrackingTouch(SeekBar bar) { }
+
+                @Override public void onStopTrackingTouch(SeekBar bar) { }
+            });
+        }
     }
 
     private boolean stageVisible() {
@@ -994,7 +1014,12 @@ public final class MeeTunePlayerSkin {
     /** MeeTune's lock screen covers this page: its own moving cover rests. Back, what it changed shows here. */
     void underLock(boolean under) {
         mUnderLock = under;
-        if (under && mCanvasPlayer != null) mCanvasPlayer.setPlayWhenReady(false);
+        if (under && mCanvasPlayer != null) {
+            mCanvasPlayer.setPlayWhenReady(false);
+            // The lock surface owns the decoder while shown. Keep only the resolved URI here.
+            if (mAurora.enabled() && mCanvasClip != null) mCanvasPlayer.stop();
+        }
+        if (!under && mAurora.enabled() && mCanvasClip != null && !mVideoSong) startCanvas(mCanvasClip);
         if (!under) showPlayMode(mRoot.findViewById(R.id.meetune_player_mode), MeeTune.playMode(mRoot.getContext()));
     }
 
@@ -1021,6 +1046,7 @@ public final class MeeTunePlayerSkin {
     private void startCanvas(com.newtube.mobile.ui.meetune.MeeTuneCanvas.Clip clip) {
         if (disc()) return; // a record spins its cover
         mCanvasClip = clip;
+        if (mAurora.enabled() && (mUnderLock || !isShown() || !mAurora.allowsVideo())) return;
         // Battery saver, a hot phone or Reduce motion: the still cover (asked again with the next song or show).
         if (!com.newtube.mobile.ui.meetune.MeeTuneCanvas.mayMove(mRoot.getContext())) return;
         if (mCanvasPlayer == null) {
@@ -1028,7 +1054,8 @@ public final class MeeTunePlayerSkin {
             mCanvasPlayer.addListener(new androidx.media3.common.Player.Listener() {
                 @Override
                 public void onRenderedFirstFrame() {
-                    fadeCanvas(1f, 500);
+                    if (mCanvasClip != null && !mVideoSong && mCanvas.getVisibility() == View.VISIBLE)
+                        fadeCanvas(1f, 500);
                 }
 
                 @Override
@@ -1045,7 +1072,7 @@ public final class MeeTunePlayerSkin {
         }
         mCanvasPlayer.setMediaItem(canvasItem(clip));
         mCanvasPlayer.prepare();
-        mCanvasPlayer.setPlayWhenReady(mControls.playing() && !mUnderLock);
+        mCanvasPlayer.setPlayWhenReady(playCanvas(mControls.playing()));
         canvasShape();
         mCanvas.setVisibility(View.VISIBLE);
         fitArt();
@@ -1344,11 +1371,46 @@ public final class MeeTunePlayerSkin {
         return mCanvasClip != null && mCanvasClip.endMs > 0;
     }
 
+    boolean localArtworkOnly() { return mAurora.enabled(); }
+
+    /** The lock surface may reuse an already resolved local loop. Never start a second lookup. */
+    @Nullable com.newtube.mobile.ui.meetune.MeeTuneCanvas.Clip lockArtwork(String id) {
+        if (com.newtube.mobile.MediaWorkload.busy() || !mAurora.allowsVideo() || id == null || !id.equals(mVideoId) || mCanvasClip == null) return null;
+        String scheme = android.net.Uri.parse(mCanvasClip.uri).getScheme();
+        return "file".equals(scheme) || "content".equals(scheme) ? mCanvasClip : null;
+    }
+
+    private boolean playCanvas(boolean playing) {
+        if (!mAurora.enabled()) return playing && !mUnderLock;
+        return mCanvasClip != null && !mVideoSong && !mUnderLock && isShown() && mRoot.hasWindowFocus()
+                && mMode == NORMAL && !MiniPlayerBridge.isActive() && mAurora.runVideo(playing);
+    }
+
+    private void reloadArtwork() {
+        if (mVideo != null && !mVideoSong && mVideo.videoId != null) reloadCanvas(mVideo);
+    }
+
     /** The song's canvas asked for again (a new song, or the menu's Canvas changed what it shows). */
     void reloadCanvas(Video video) {
         stopCanvas();
         mCanvasNoName = video.getTitle() == null;
         String canvasFor = video.videoId;
+        int request = mCanvasRequest;
+        if (mAurora.enabled()) {
+            if (disc() || canvasFor == null || video.isLive || mControls.live() || !mAurora.allowsVideo()
+                    || com.newtube.mobile.ui.meetune.MeeTuneCanvas.isOff(mRoot.getContext(), canvasFor)) return;
+            mAurora.clip(uri -> {
+                if (request != mCanvasRequest || mVideoSong || !canvasFor.equals(mVideoId)
+                        || !mAurora.enabled() || mControls.live()) return;
+                if (uri != null) startCanvas(com.newtube.mobile.ui.meetune.MeeTuneCanvas.Clip.localArtwork(uri));
+                else if (mJoi != null) {
+                    var local = Joi.loop(mRoot.getContext(), canvasFor);
+                    if (local != null && "content".equals(android.net.Uri.parse(local.uri).getScheme()))
+                        startCanvas(local);
+                }
+            });
+            return;
+        }
         if (mJoi != null && Joi.cover(mRoot.getContext(), canvasFor) != null) {
             var chosen = Joi.loop(mRoot.getContext(), canvasFor);
             if (chosen != null && !video.isLive && !mControls.live()) startCanvas(chosen);
@@ -1357,7 +1419,8 @@ public final class MeeTunePlayerSkin {
         com.newtube.mobile.ui.meetune.MeeTuneCanvas.find(mRoot.getContext(), video, clip -> {
             // A live station is no album song: a matched album's moving cover was cropped over its own
             // wide frame and kept swapping with it, the cover looking stretched now and then.
-            if (clip != null && canvasFor.equals(mVideoId) && !video.isLive && !mControls.live()) startCanvas(clip);
+            if (request == mCanvasRequest && !mVideoSong && !mAurora.enabled() && clip != null
+                    && canvasFor.equals(mVideoId) && !video.isLive && !mControls.live()) startCanvas(clip);
         });
     }
 
@@ -1381,6 +1444,8 @@ public final class MeeTunePlayerSkin {
 
     /** Back to the still cover (a new song, or a clip that would not play). */
     private void stopCanvas() {
+        mCanvasRequest++;
+        mAurora.cancelClip();
         mVideoAmbient.reset();
         mCanvasClip = null;
         if (mCanvasPlayer != null) mCanvasPlayer.stop();
@@ -2326,6 +2391,7 @@ public final class MeeTunePlayerSkin {
         mArtShape = artShape(w, h);
         mArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
         mArt.setImageDrawable(art);
+        mAurora.cover(art);
         if (mJoi != null) ((FadeImage)mArt).joiArt();
         fitArt();
         ambient(art);
@@ -2335,7 +2401,12 @@ public final class MeeTunePlayerSkin {
         mAccent = accent;
         if (mJoi != null) {
             mStage.poster(art);
+            if (mAurora.blends() && Joi.animate(mRoot.getContext())) {
+                mStage.rememberWash();
+                mJoi.rememberWash();
+            }
             mStage.colour(accent);
+            mJoi.artwork(mAurora.enabled(), mAurora.shade(), mAurora.volume());
             mJoi.colour(accent);
             syncJoi();
         }
@@ -2368,7 +2439,7 @@ public final class MeeTunePlayerSkin {
         if (mJoi != null) {
             if (mJoiRequest != MeeTune.songRequest()) {
                 mJoiRequest = MeeTune.songRequest();
-                mJoiExpanded = Joi.Option.START.value(mRoot.getContext()) == 1;
+                mJoiExpanded = Joi.startWithControls(mRoot.getContext(), mAurora.enabled());
                 if (mMode != NORMAL) setMode(NORMAL);
             }
             mStage.bind(video);
@@ -2387,7 +2458,10 @@ public final class MeeTunePlayerSkin {
             settleJoi();
         }
         View nameBlock = (View) mTitle.getParent();
-        if (switching && mFrom == null && (mJoi == null || Joi.animate(mRoot.getContext()))) { // the old song swipes away, the new one comes in behind it (out of a card the cover grows in instead: openFrom)
+        // Keep finger-driven swipes intact. Ordinary track changes dissolve in place in Aurora.
+        boolean dissolve = switching && mAurora.enabled() && !disc() && !mArtLeaving && !mVideoSong
+                && mFrom == null && SWINGS.get(mArt) == null && !SWUNG.containsKey(mArt);
+        if (!dissolve && switching && mFrom == null && (mJoi == null || Joi.animate(mRoot.getContext()))) { // the old song swipes away, the new one comes in behind it (out of a card the cover grows in instead: openFrom)
             int dir = mDir;
             mDir = 1;
             float nameDist = mRoot.getWidth() * 0.3f;
@@ -2428,6 +2502,7 @@ public final class MeeTunePlayerSkin {
         }
         if (video.videoId != null && !video.videoId.equals(mVideoId)) {
             mVideoId = video.videoId;
+            mAurora.track(mVideoId);
             mVideoAmbient.reset();
             if (mJoi != null) mJoi.design(mVideoId);
             mResolvedJoiCover = false;
@@ -2452,7 +2527,8 @@ public final class MeeTunePlayerSkin {
             swapFormat(); // the old song's format blurs away; the new one blurs in once it plays
             // A new load hands the old song's bitmaps back to Glide, which may recycle them while the
             // old cover still swings out and the backdrop still fades from it: keep our own copies.
-            mArt.setImageDrawable(ownCopy(mArt));
+            if (dissolve && mAurora.blends()) mAurora.transition(ownCopy(mArt));
+            mArt.setImageDrawable(mAurora.enabled() && !mArtLeaving ? null : ownCopy(mArt));
             if (mStage != null) mStage.poster(null);
             mBg.setImageDrawable(ownCopy(mBg));
             String art = NO_MAXRES.contains(video.videoId) // known missing: straight to the fallback
@@ -2475,8 +2551,8 @@ public final class MeeTunePlayerSkin {
                 @Override
                 public void onLoadFailed(@Nullable android.graphics.drawable.Drawable error) {
                     if (!android.text.TextUtils.equals(video.videoId, mVideoId)) return;
-                    android.graphics.drawable.Drawable replacement = mStage == null ? mArt.getDrawable()
-                            : mStage.fallback(video.getTitle());
+                    android.graphics.drawable.Drawable replacement = mStage != null ? mStage.fallback(video.getTitle())
+                            : mAurora.enabled() ? new android.graphics.drawable.ColorDrawable(0xff151623) : mArt.getDrawable();
                     if (mArtLeaving) mPendingArt = replacement;
                     else showArt(replacement);
                 }
@@ -5084,13 +5160,15 @@ public final class MeeTunePlayerSkin {
         if (mGlacier) ((GlowSeek) mSeek).setMoving(playing);
         ((GlowSeek) mSeek).setPicturePlaying(playing);
         ((FadeImage) mArt).setSpinning(playing && disc());
-        if (mStage != null) ((FadeImage)mArt).motion(playing && !mLand && !mVideoSong
+        mAurora.update(!mVideoSong && !disc() && !mUnderLock && mMode == NORMAL && !MiniPlayerBridge.isActive(),
+                playing, mCanvasLevel > 0f);
+        if (mStage != null) ((FadeImage)mArt).motion(!mAurora.enabled() && playing && !mLand && !mVideoSong
                 && mCanvasLevel == 0 && mMode == NORMAL && !MiniPlayerBridge.isActive());
         if (mBlobs != null) mBlobs.setMoving(playing);
         if (mWasPlaying != null && mWasPlaying != playing && mTitle.isShown()) popTitle(playing);
         mWasPlaying = playing;
-        if (mCanvasPlayer != null && mCanvasPlayer.getPlayWhenReady() != (playing && !mUnderLock)) {
-            mCanvasPlayer.setPlayWhenReady(playing && !mUnderLock); // the moving cover rests while the song does
+        if (mCanvasPlayer != null && mCanvasPlayer.getPlayWhenReady() != playCanvas(playing)) {
+            mCanvasPlayer.setPlayWhenReady(playCanvas(playing));
         }
         boolean liked = liked();
         int star = liked ? R.drawable.ic_meetune_heart_filled : R.drawable.ic_meetune_heart;
@@ -5110,6 +5188,7 @@ public final class MeeTunePlayerSkin {
             mJoiStar.icon(liked ? JoiButton.Icon.STARRED : JoiButton.Icon.STAR);
             mJoiAdd.icon(mStage.isSaved() ? JoiButton.Icon.CHECK : JoiButton.Icon.ADD);
             mJoi.saved(mStage.isSaved());
+            if (mJoi.artwork(mAurora.enabled(), mAurora.shade(), mAurora.volume())) mJoi.colour(mAccent);
             mJoi.update(liked, mOutputName.getText(), mFormat.getText(), heard == null ? 0 : heard.sampleRate,
                     position, duration, playing, live);
         }
@@ -5118,9 +5197,10 @@ public final class MeeTunePlayerSkin {
             showPlayMode(mModeButton, playMode); // changed from the notification or the lock screen
         }
         followLyrics(position);
-        if (mAudio != null && mVolume.isShown() && !mVolume.isPressed()) { // the keys moved it, or the drag ended between steps
+        SeekBar volume = mJoi != null && mJoi.volumeVisible() ? mJoi.volume : mVolume;
+        if (mAudio != null && volume.isShown() && !volume.isPressed()) {
             int step = mAudio.getStreamVolume(AudioManager.STREAM_MUSIC);
-            if (Math.round((float) mVolume.getProgress() / VOLUME_FINE) != step) mVolume.setProgress(step * VOLUME_FINE);
+            if (Math.round((float) volume.getProgress() / VOLUME_FINE) != step) volume.setProgress(step * VOLUME_FINE);
         }
         if (needFormat) {
             Format format = heard;
@@ -5360,6 +5440,9 @@ public final class MeeTunePlayerSkin {
     }
 
     public static final class FadeImage extends ImageView {
+        private AuroraArtwork aurora;
+        private final android.graphics.Outline outline = new android.graphics.Outline();
+        private final android.graphics.Path mask = new android.graphics.Path();
         private final Paint mMask = new Paint();
 
         public FadeImage(Context context, AttributeSet attrs) {
@@ -5421,7 +5504,7 @@ public final class MeeTunePlayerSkin {
                 postInvalidateOnAnimation();
             }
             int save = canvas.save();
-            if (cycle > 0 && elapsed > 0) {
+            if ((aurora == null || !aurora.enabled()) && cycle > 0 && elapsed > 0) {
                 double phase = 2 * Math.PI * elapsed / cycle;
                 float zoom = (float)(1.025-.025*Math.cos(phase));
                 canvas.scale(zoom,zoom,getWidth()*.5f,getHeight()*.45f);
@@ -5432,6 +5515,7 @@ public final class MeeTunePlayerSkin {
             }
             super.onDraw(canvas);
             canvas.restoreToCount(save);
+            if (aurora != null) aurora.draw(canvas);
         }
 
         private boolean mFeather;
@@ -5529,10 +5613,9 @@ public final class MeeTunePlayerSkin {
         protected void onDraw(Canvas canvas) {
             if (joi && mFade == 0) {
                 if (!canvas.isHardwareAccelerated() && getClipToOutline()) {
-                    android.graphics.Outline outline = new android.graphics.Outline();
                     getOutlineProvider().getOutline(this, outline);
                     float radius = android.os.Build.VERSION.SDK_INT >= 24 ? outline.getRadius() : 0;
-                    android.graphics.Path mask = new android.graphics.Path();
+                    mask.rewind();
                     mask.addRoundRect(0,0,getWidth(),getHeight(),radius,radius,android.graphics.Path.Direction.CW);
                     int pass = canvas.save();
                     canvas.clipPath(mask);
@@ -5547,6 +5630,7 @@ public final class MeeTunePlayerSkin {
             }
             int layer = canvas.saveLayer(0, 0, getWidth(), getHeight(), null);
             super.onDraw(canvas);
+            if (aurora != null) aurora.draw(canvas);
             canvas.drawRect(0, 0, getWidth(), getHeight(), mMask);
             if (mFeather && getDrawable() != null && mFade > 0f) feather(canvas);
             canvas.restoreToCount(layer);

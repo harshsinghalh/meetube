@@ -1,0 +1,14 @@
+# Explicit opt-in only. The operator controls both of these networks and public TLS routing.
+# The egress network must enforce the policy in COBALT_DEPLOYMENT.md.
+services:
+  api:
+    networks: [outbound]
+  edge:
+    networks: [ingress]
+    ports:
+      - "127.0.0.1:${AURORA_HTTPS_PORT:-9443}:8443"
+networks:
+  outbound:
+    external: true
+    name: ${AURORA_FILTERED_NETWORK:?A filtered egress network is mandatory}
+  ingress: {}

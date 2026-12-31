@@ -2,6 +2,7 @@ package com.newtube.mobile.ui.meetune;
 
 import android.app.Activity;
 import android.content.Context;
+import com.newtube.mobile.ui.aurora.ArtworkWash;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -352,6 +353,12 @@ public final class JoiStage extends FrameLayout {
         shuffle.style(palette, shuffled, false);
     }
 
+    private final ArtworkWash transition = new ArtworkWash();
+
+    public void rememberWash() {
+        if (palette != null && isShown()) transition.remember(paint, palette.ink);
+    }
+
     public void colour(int sample) {
         Context c = getContext();
         sampleColor = sample;
@@ -487,5 +494,6 @@ public final class JoiStage extends FrameLayout {
 
     @Override protected void onDraw(Canvas canvas) {
         canvas.drawRect(0,fadeStart,getWidth(),getHeight(),paint);
+        transition.draw(canvas, this, fadeStart, palette.ink);
     }
 }

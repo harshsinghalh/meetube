@@ -807,4 +807,5 @@
         <item quantity="one">%s second</item>
         <item quantity="other">%s seconds</item>
     </plurals>
+    <string name="local_media_missing">This file is no longer available on this device.</string>
 </resources>

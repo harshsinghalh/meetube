@@ -539,7 +539,7 @@ public class MediaServiceManager implements OnAccountChange {
         // One update runs at a time; positions that arrive meanwhile are kept per video and sent
         // next, so the next video's first update no longer gets dropped while the last one runs.
         String videoId = video.mediaItem != null ? video.mediaItem.getVideoId() : video.videoId;
-        if (videoId != null) {
+        if (videoId != null && !Video.localOnlyId(videoId) && !Video.localOnlyId(video.videoId)) {
             mHistoryUpdates.offer(videoId, positionMs);
         }
     }

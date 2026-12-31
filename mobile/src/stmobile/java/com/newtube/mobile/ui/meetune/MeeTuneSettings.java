@@ -207,6 +207,11 @@ final class MeeTuneSettings {
         section(card, R.drawable.ic_meetune_history, HISTORY);
         if (mActivity instanceof MeeTuneActivity) section(card, R.drawable.ic_settings_backup, LIBRARY);
         section(card, R.drawable.ic_nav_downloads_outline, DOWNLOADS);
+        if (com.newtube.mobile.meesave.MeeSave.available(mActivity)) {
+            row(card, R.drawable.ic_watch_download, getString(R.string.meesave_name),
+                    getString(R.string.meesave_summary), null, true,
+                    v -> com.newtube.mobile.meesave.MeeSaveEntry.open(mActivity));
+        }
         section(card, R.drawable.ic_settings_customize, WIDGETS);
 
         header(R.string.meetune_set_group_music);
@@ -1236,6 +1241,9 @@ final class MeeTuneSettings {
                 null, true, v -> mHost.open(JOI));
         editor(card);
         musicStyle(card);
+        row(card, R.drawable.ic_meetune_ambient, getString(R.string.aurora_artwork_title),
+                getString(R.string.aurora_artwork_summary), null, true,
+                v -> com.newtube.mobile.ui.aurora.ArtworkSettings.show(mActivity));
         topic(card, R.drawable.ic_meetune_play, CUSTOMIZE_PLAYER, R.string.meetune_cust_player_summary);
         topic(card, R.drawable.ic_settings_font, CUSTOMIZE_BRAND, R.string.meetune_cust_brand_summary);
         topic(card, R.drawable.ic_nav_home_outline, CUSTOMIZE_HOME, R.string.meetune_cust_home_summary);

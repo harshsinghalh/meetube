@@ -540,6 +540,11 @@ public final class Video {
         return videoId != null;
     }
 
+    /** Private MediaStore and MeeSave identifiers never name a remote video. */
+    public static boolean localOnlyId(String id) {
+        return id != null && (id.startsWith("local:") || id.startsWith("meesave:"));
+    }
+
     /** NEWTUBE(downloads): plays from a local file, no format-info fetch needed. */
     public boolean isLocal() {
         return localUri != null;

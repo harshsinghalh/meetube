@@ -220,6 +220,10 @@ public final class AppPages {
         rows.add(SettingsRow.action(0, context.getString(R.string.mobile_settings_progress_color),
                 () -> ProgressColorSheet.summary(context), ProgressColorSheet::show));
 
+        rows.add(SettingsRow.action(R.drawable.ic_meetune_ambient, context.getString(R.string.aurora_artwork_title),
+                () -> context.getString(R.string.aurora_artwork_summary),
+                page -> com.newtube.mobile.ui.aurora.ArtworkSettings.show(page.requireActivity())));
+
         // MEETUBE(app icon): the launcher may take a few seconds to redraw it.
         rows.add(Tiles.ofFirst(SettingsRow.<String>choice(context.getString(R.string.mobile_settings_app_icon))
                 .option(context.getString(R.string.mobile_app_icon_default), R.drawable.ic_meetube_mark_default,

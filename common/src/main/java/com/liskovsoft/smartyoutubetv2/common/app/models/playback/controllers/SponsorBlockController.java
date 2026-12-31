@@ -206,7 +206,7 @@ public class SponsorBlockController extends BasePlayerController {
     }
 
     private void updateSponsorSegmentsAndWatch(Video item) {
-        if (item == null || item.videoId == null || item.isLive || getSponsorBlockData().getEnabledCategories().isEmpty()) {
+        if (item == null || item.videoId == null || Video.localOnlyId(item.videoId) || item.isLive || getSponsorBlockData().getEnabledCategories().isEmpty()) {
             mActiveSegments = mOriginalSegments = null;
             mCachedSegmentsAction = null;
             return;
@@ -222,7 +222,7 @@ public class SponsorBlockController extends BasePlayerController {
 
     @androidx.annotation.Nullable
     private Observable<List<SponsorSegment>> segmentsFor(Video item) {
-        if (item == null || item.videoId == null || item.isLive || getSponsorBlockData().getEnabledCategories().isEmpty()) {
+        if (item == null || item.videoId == null || Video.localOnlyId(item.videoId) || item.isLive || getSponsorBlockData().getEnabledCategories().isEmpty()) {
             return null;
         }
         if (!Helpers.equals(mVideoId, item.videoId) || mCachedSegmentsAction == null) {

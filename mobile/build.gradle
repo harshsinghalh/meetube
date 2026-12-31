@@ -458,8 +458,8 @@ dependencies {
     androidTestImplementation 'androidx.test.espresso:espresso-core:' + espressoVersion
     // The older proof keeps its own test-only proto namespace. Production SABR has a separate
     // namespace/runtime dependency in :sabr-media3; no proof inspector enters release APKs.
-    androidTestImplementation 'com.google.protobuf:protobuf-javalite:3.22.3'
-    testImplementation 'com.google.protobuf:protobuf-javalite:3.22.3'
+    androidTestImplementation 'com.google.protobuf:protobuf-javalite:3.25.9'
+    testImplementation 'com.google.protobuf:protobuf-javalite:3.25.9'
 
     implementation dependencies.project(':common')
     implementation dependencies.project(':sharedutils')
@@ -476,7 +476,7 @@ dependencies {
     implementation 'com.squareup.okhttp3:okhttp:' + okhttpVersion
     // MEETUBE(voice-over): Yandex's voice translation API speaks protobuf (VoiceTranslator); the
     // same runtime sabr-media3 already ships, on this module's own compile classpath.
-    implementation 'com.google.protobuf:protobuf-javalite:3.22.3'
+    implementation 'com.google.protobuf:protobuf-javalite:3.25.9'
 
     // MEETUBE(tv install): ADB over Wi-Fi to install MeeTube TV from the phone
     implementation 'dev.mobile:dadb:2.0.0'

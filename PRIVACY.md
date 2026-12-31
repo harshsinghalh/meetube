@@ -1,16 +1,16 @@
 # Privacy Policy for MeeTube
 
-**Last updated:** December 28, 2026
+**Last updated:** December 31, 2026
 
 This Privacy Policy applies to **MeeTube**, an open-source YouTube client for
-Android phones (package ID `io.yash.meetube`). MeeTube is an
+Android phones (package ID `io.yash.meetube`) and the Lighting build (`io.github.harshsinghalh.meetube.lighting`). MeeTube is an
 independent, unofficial fork of NewTube and SmartTube. It is not affiliated with Google,
 YouTube, or SmartTube's developer.
 
 ## 1. Summary
 
 MeeTube has **no backend of its own**, except a small relay used only while you
-are in a Party (section 5), and its developer collects **no personal data**. The app talks only to YouTube/Google, a small set of community services
+are in a Party (section 5), and its developer collects **no personal data**. The app talks to YouTube/Google, a small set of community services
 you can disable, and (for update checks) GitHub. The Lighting build also includes optional Hable speech services described below. There are no analytics, no
 trackers, no advertising, and no crash reporting.
 
@@ -20,6 +20,23 @@ trackers, no advertising, and no crash reporting.
 MeeTube has no developer-controlled server, no account system of its own, and no telemetry or analytics frameworks (no Firebase, no Crashlytics, no
 Sentry, no ad SDKs). The developer does not receive, store, or have access to
 any information about you or your usage.
+
+### MeeSave and animated covers in Lighting
+
+MeeSave starts without a Cobalt server. Pasting or sharing a link opens the form.
+If you choose an instance, its operator can see your IP address. A status check
+requests server information without sending your media link. Saving via Cobalt
+sends the normalized link, format choices and configured authentication to that
+instance. Use an operator you trust. Its own retention and privacy policy applies.
+The app protects stored credentials with Android Keystore. Retryable jobs keep
+their source link in private app storage. Completed downloads are saved to shared
+storage, where other apps with access may see them. Disconnecting the server
+does not remove saved files.
+
+For custom motion artwork the system picker gives the app access to a file you
+select. The document provider may fetch it from a cloud account. The player
+keeps a private cached copy on this device. Clear artwork cache removes these
+copies and track assignments, leaving your originals in place.
 
 ### Hable voice controls in Lighting
 

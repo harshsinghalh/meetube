@@ -97,6 +97,11 @@ public final class Joi {
         void set(Context c, int value) { MeeTune.prefs(c).edit().putInt(key(), value).apply(); }
     }
 
+    /** Aurora opens on the timeline unless the listener already chose a Joi start page. */
+    public static boolean startWithControls(Context c, boolean aurora) {
+        return aurora && !MeeTune.prefs(c).contains(Option.START.key()) || Option.START.on(c);
+    }
+
     public static boolean enabled(Context c, Option feature) {
         return Option.ENABLE.on(c) && feature.on(c);
     }
@@ -194,6 +199,9 @@ public final class Joi {
             this(c,sample,card,new JoiStyle());
         }
         public Palette(Context c, int sample, boolean card, JoiStyle style) {
+            this(c, sample, card, style, 0);
+        }
+        public Palette(Context c, int sample, boolean card, JoiStyle style, int artworkShade) {
             int[] fixed = {0, 0xff0b55b8, 0xffa3020b, 0xfff8fa48, 0xff10152a, 0xff532a91};
             int theme = style.get("autoTone")==1 ? 0 : Option.COLOUR.value(c);
             float[] hue = new float[3];
@@ -203,7 +211,7 @@ public final class Joi {
             boolean light = hue[0] > 41 && hue[0] < 76;
             int auto = hue[1] < .16f ? fixed[4] : Color.HSVToColor(new float[]{
                     hue[0], light ? .69f : .93f, light ? .99f : hue[0] < 15 || hue[0] > 340 ? .65f : .70f});
-            int tone = theme == 0 ? auto : fixed[theme];
+            int tone = theme == 0 ? (artworkShade == 0 ? auto : artworkShade) : fixed[theme];
             boolean contrast = Option.CONTRAST.on(c);
             if (contrast) tone = ColorUtils.blendARGB(tone, Color.BLACK, .58f);
             else if (card) tone = ColorUtils.blendARGB(tone, 0xff090d19, .57f);

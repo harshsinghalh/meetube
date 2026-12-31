@@ -7356,6 +7356,10 @@ public class MobilePlaybackActivity extends MobileActivity
             addGearRow(content, sheet, R.drawable.ic_watch_download, R.string.dialog_download,
                     downloadStateLabel(), true, this::onDownloadTapped);
         }
+        if (com.newtube.mobile.meesave.MeeSaveEntry.accepts(this, getVideo())) {
+            addGearRow(content, sheet, R.drawable.ic_watch_download, R.string.meesave_name, null, true,
+                    () -> com.newtube.mobile.meesave.MeeSaveEntry.open(this, getVideo(), false));
+        }
         // Playback queue.
         addGearRow(content, sheet, R.drawable.ic_player_queue, R.string.mobile_menu_queue,
                 null, true, () -> openPlayerOption(R.id.action_playback_queue, false));

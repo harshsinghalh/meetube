@@ -580,6 +580,15 @@ public class VideoLoaderController extends BasePlayerController {
             return;
         }
 
+        // A missing local-only item has no online fallback. Keep real downloads' fallback intact.
+        if (Video.localOnlyId(video.videoId)) {
+            mPreMediaRetry.clear();
+            Utils.removeCallbacks(mShowProgressBar);
+            getPlayer().showProgressBar(false);
+            getPlayer().showPlaybackNotice(getContext().getString(R.string.local_media_missing), true);
+            return;
+        }
+
         // NEWTUBE(kids-channel): the channel the card or the next-video slot carries.
         MediaServiceManager.noteChannel(video);
         MediaItemService mediaItemManager = getMediaItemService();

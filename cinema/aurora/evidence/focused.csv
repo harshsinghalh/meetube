@@ -1,0 +1,13 @@
+suite,tests,failures,errors,skipped,seconds
+com.newtube.mobile.MediaWorkloadTest,1,0,0,0,0.144
+com.newtube.mobile.ProfileArtworkTest,1,0,0,0,22.389
+com.newtube.mobile.meesave.CobaltProtocolTest,7,0,0,0,6.855
+com.newtube.mobile.meesave.CobaltProviderTest,5,0,0,0,7.202
+com.newtube.mobile.meesave.MeeSaveUiTest,5,0,0,0,85.058
+com.newtube.mobile.meesave.SaveCoordinatorTest,3,0,0,0,19.709
+com.newtube.mobile.meesave.SaveStoreTest,7,0,0,0,1.101
+com.newtube.mobile.meesave.SaveTransferTest,7,0,0,0,1.983
+com.newtube.mobile.ui.aurora.ArtworkAndroidTest,4,0,0,0,10.107
+com.newtube.mobile.ui.aurora.ArtworkSceneTest,4,0,0,0,0.132
+com.newtube.mobile.ui.common.AppIconSwitchTest,4,0,0,0,11.41
+com.newtube.mobile.ui.playback.AuroraPlaybackTest,1,0,0,0,8.324
