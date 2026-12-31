@@ -1,0 +1,9 @@
+82d6527b977b86227aae3018275de4fa3922404bcdb858d56cdabad5fd5f9257  MeeTube-Lighting-1.0.26.apk
+Linux (none) 6.12.117+deb13-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.12.117-1 (2026-11-12) x86_64 GNU/Linux
+  8.690 I Choreographer: Skipped 288 frames!  The application may be doing too much work on its main thread.
+  9.252 Drawn("id.tinydroid.home/id.tinydroid.home.Home")
+ 67.105 Drawn("io.github.harshsinghalh.meetube.lighting/com.newtube.mobile.meesave.MeeSaveActivity")
+ 67.442 I Choreographer: Skipped 41 frames!  The application may be doing too much work on its main thread.
+159.350 mem : rss 16844 KiB, pss 16770 KiB, private dirty 16692 KiB, file 6 KiB, java heap 2661 KiB, 5072 classes, 8701195 insns, 23 threads, 0 pictures of video, 48 changes of the screen, 0 video pictures, 316 KiB of photos
+TINY-RESULT 0
+TINY-END

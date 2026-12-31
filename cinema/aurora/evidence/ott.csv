@@ -1,0 +1,13 @@
+suite,tests,failures,errors,skipped,seconds
+com.euthopiar.AssistantCaptionsTest,1,0,0,0,41.434
+com.euthopiar.EmbeddedTest,3,0,0,0,71.602
+com.euthopiar.PinPlaybackTest,4,0,0,0,29.726
+com.euthopiar.PlayerEffectsTest,2,0,0,0,51.178
+com.euthopiar.PlayerEffectsTopBarTest,1,0,0,0,26.308
+com.euthopiar.RollingPlaybackControlsTest,1,0,0,0,24.268
+com.euthopiar.StreamEvidenceTest,11,0,0,0,1.053
+com.euthopiar.StudioCompactTest,1,0,0,0,23.488
+com.euthopiar.StudioLandscapeTest,1,0,0,0,28.7
+com.euthopiar.StudioPinsTest,1,0,0,0,29.863
+com.euthopiar.StudioSaveTest,1,0,0,0,32.388
+com.euthopiar.StudioTest,1,0,0,0,7.186

@@ -32,3 +32,34 @@ The [Gradle runs](evidence/host-timings.txt) used the same test and changed host
 The follow-up Lighting host recorded Autumn 2.796/7.055/22.505 ms and Ocean 2.539/4.373/23.707 ms for median/p95/p99. The same device gates apply. Frame delivery, GPU work and audio continuity were outside this host workload.
 
 The day-long isolated backend job was started with 10,800 post-restart transfers using a fixed eight-second schedule. The fixture gives test certificates two days of validity and keeps the final interval open through the end of the 24th hour. Only the completed 30-request run is used for the latency table. The longer run needs a successful exit and the full final count to qualify.
+
+## Final signed APK under CPU simulation
+
+The [launch](evidence/launch-tinydroid.txt) and [share](evidence/share-tinydroid.txt) captures are functional smoke tests. The Android 11 compatibility layer ran inside two separate one-vCPU software-emulated Linux guests on the shared build host during compilation and signing. Each requested 120 Hz in a 360 × 720 CPU-rendered window. There was no physical display, device GPU, video or audio playback. TinyDroid's timestamps and process measurements apply only to this guest setup.
+
+| Window | Pictures | Reported late | Work median | Work p95 | Worst |
+|---|---:|---:|---:|---:|---:|
+| Launch through setup capture | 71 | 69 | 453.35 ms | 5352.18 ms | 26450.53 ms |
+| Subsequent five seconds on setup | 3 | 3 | 63.75 ms | 385.18 ms | 385.18 ms |
+
+The guest missed the frame target. The launch window includes cold startup. The following five seconds were largely idle and too sparse for meaningful tail statistics. TinyDroid reported 49% CPU during that sample. Two launch-run process PSS readings were 13,934 and 14,078 KiB. In the share guest, Choreographer reported 288 skipped frames before the compatibility launcher drew, then 41 near the first MeeSave frame. PSS there was 16,770 KiB. Do not attribute the launcher's 288 skips to MeeSave or treat simulated process sizes as a measurement of Android hardware. No conclusion about sustained device FPS or memory stability follows from these readings.
+
+## Isolated backend process sample
+
+During the longer local test, [the lab sampler](backend/watch_lab.py) recorded [13 snapshots per service](evidence/backend-resources.csv) over 120.104 seconds at approximately ten-second intervals. All restart counters stayed at zero during this window. The Docker daemon reported similar host-wide CPU and memory figures for all services, so the table uses Linux process trees. RSS can double-count shared pages. CPU includes child time reported by Linux and is relative to one core. Each row has 12 CPU intervals. The maximum is the highest interval average, which can miss short peaks. The independent transfer client runs outside the API service tree.
+
+| Service | Summed RSS in KiB | Median CPU | Maximum CPU |
+|---|---:|---:|---:|
+| api | 114,892–115,440 | 0.594% | 4.291% |
+| edge | 14,648–14,648 | 0.100% | 0.200% |
+| fixture | 13,324–13,452 | 0.049% | 0.100% |
+
+The workload was a 13,921-byte synthetic video every eight seconds, with no public network and no overlapping transfer clients. The sample cannot establish long-term memory behavior, production capacity or cgroup enforcement. Keep the full-day run separate from these short measurements.
+
+## Debug tab interactions
+
+The [navigation run](evidence/debug-guest.txt) requested 120 Hz with CPU rendering in an offline 360 × 720 TinyDroid guest. The measured interval began on the shared Save screen and included Queue, Library, returning to Save and switching to Cobalt. Of 104 pictures, 26 were late. Work per picture was 10.13 ms median, 209.29 ms p95 and 486.40 ms maximum. Touch to next picture averaged 114.7 ms with a 251.1 ms maximum. Process PSS was 16,890 KiB after that interval and 17,418 KiB after two more trips through the tabs. This debug measurement missed the smoothness goal. The two PSS snapshots do not establish a leak or a stable plateau.
+
+## Full-day run checkpoint
+
+After the intentional API restart the [isolated edge snapshot](evidence/backend-in-progress.json) covered approximately 4 h 35 min. The proxy returned HTTP 200 on all 2,062 observed transfer responses, each with 13,921 bytes. It also returned 2,063 successful responses on the resolve route, which includes a health check. No container restart was reported in this window. At this load the proxy's nearest-rank p50/p95 was 11/57 ms on resolve and 3/15 ms on transfer. These two route latencies exclude client overhead and hash verification and must not be added to estimate an end-to-end percentile. Only aggregate route, duration, byte counts and status were retained. The client checks hashes during the run and prints its verified count on successful completion. This checkpoint has no final count. The full 10,800-transfer gate stays open.

@@ -8,7 +8,13 @@ lib="$ANDROID_HOME/platforms/android-37.0/android.jar"
 work="$(mktemp -d)"
 trap 'python3 -c "import shutil,sys;shutil.rmtree(sys.argv[1])" "$work"' EXIT
 "$tools/aapt2" link -o "$work/driver.apk" -I "$lib" --manifest "$src/AndroidManifest.xml"
-javac --release 17 -proc:none -classpath "$lib" -d "$work" "$src/Send.java"
+case "${2:-release}" in
+    release) cp "$src/Send.java" "$work/Send.java" ;;
+    debug) sed 's/io[.]github[.]harshsinghalh[.]meetube[.]lighting/io.github.harshsinghalh.meetube.debug/' \
+               "$src/Send.java" > "$work/Send.java" ;;
+    *) echo "Target must be release or debug" >&2; exit 2 ;;
+esac
+javac --release 17 -proc:none -classpath "$lib" -d "$work" "$work/Send.java"
 "$tools/d8" --lib "$lib" --min-api 29 --output "$work" "$work/org/aurora/testshare/Send.class"
 jar uf "$work/driver.apk" -C "$work" classes.dex
 export DRIVER_TEST_PASSWORD="$(openssl rand -hex 24)"

@@ -4,14 +4,35 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 import uuid
 
 from keys import HERE, SERVICES, provision
 import registry
+import watch_lab
 from preflight import limits, origin, check_files
 
 
 class BackendTest(unittest.TestCase):
+    def test_lab_scope(self):
+        project = 'aurora-000000000000'
+        roles = ['api', 'edge', 'fixture']
+        info = '\n'.join(f'{role} {n} 0 {project}_private true' for n, role in enumerate(roles, 42))
+        with patch.object(watch_lab.subprocess, 'check_output', return_value=info):
+            self.assertEqual(watch_lab.inspect(project)['api'], (42, 0))
+        for bad in [info.replace('private', 'public'), info.replace('true', 'false'),
+                    info.replace('edge', 'invalid'), info.replace('42', '0')]:
+            with patch.object(watch_lab.subprocess, 'check_output', return_value=bad):
+                with self.assertRaises(RuntimeError):
+                    watch_lab.inspect(project)
+
+    def test_lab_tree_excludes_unrelated_processes(self):
+        counters = {1: (8000, 9000), 2: (20, 2), 3: (40, 1), 4: (7, 6), 5: (44, 500)}
+        children = {1: [2, 5], 2: [3], 3: [4]}
+        self.assertEqual(watch_lab.tree(2, children, counters), (67, 9))
+        with self.assertRaises(RuntimeError):
+            watch_lab.tree(6, children, counters)
+
     def test_keys(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)

@@ -42,3 +42,42 @@ After the review changes the [focused Gradle suite](evidence/focused.csv) passed
 The [SABR media streaming suite](evidence/streaming.csv) completed all 51 tests across four classes after upgrading protobuf-javalite. Under concurrent workload the first attempt passed 50 and timed out in SabrMediaPeriodTest.fragmentedWebmAudioAndVideoUseStockExtractors. The same suite passed on rerun without changing assertions or the five-second deadline. Scheduling sensitivity under contention remains a risk.
 
 The follow-up [Lighting host run](evidence/lighting.csv) passed 51 of 51 across 13 classes with embedded AETHER, including both lyrics tests. This reran the same 49 focused checks in the second configuration. The counts should not be added together as unique tests.
+
+The [My OTT release suite](evidence/ott.csv) passed all 28 cases in 12 classes with no skips. The Gradle task `:ottApp:testReleaseUnitTest` took 8m 24s. Cases cover the guest launch, profile watchlists, update isolation, audio and caption pins, player controls and top bar, assistant caption independence, compact and landscape studio behavior and stream metadata rules. They use controlled evidence and do not verify real provider availability or on-device smoothness.
+
+The subsequent [backend suite](evidence/backend-unit.txt) passed six cases including the two new monitor scope tests. Its registry check exercised the same 323 lookups as the earlier four-test run.
+
+## Signed package and offline Android checks
+
+[Verification output](evidence/release-verification.txt) · [SHA-256 file list](evidence/SHA256SUMS) · [First launch](evidence/launch.png) · [External share into MeeSave](evidence/share.png)
+
+The signed application code is from [a703b2e9](https://github.com/harshsinghalh/meetube/commit/a703b2e9654b09ce21f531f205442d4cd3a7fb58). Subsequent commits concern tests, captures and documentation. Gradle packaged the Lighting release in 3m 20s on a warm workspace, including the Android vital release lint task. The baseline only compiled Java, so these durations are not directly comparable. The resource check validated 2,734 paths and matched 3,020 optimized entries to the unsigned package. Release compilation, successful signing and the checks below do not establish successful installation over an earlier release on a physical phone.
+
+| Lighting review APK | Bytes | Native libraries compared | Runtime exercised |
+|---|---:|---:|---|
+| ARM64 | 104,747,437 | 17 | Startup and text share in TinyDroid |
+| ARMv7 | 99,402,191 | 17 | Package validation only |
+| x86-64 | 96,641,176 | 15 | Package validation only |
+
+All three use version code 10026, minimum SDK 29, target SDK 37, a common signing certificate and a verified v3 signature. Each passed the packaged Joyride checks, ZIP alignment, ASR JNI check and the [phone verifier](../aether/verify_phone.py). All 3,276 expected non-native entries per APK match the optimized unsigned release byte for byte. For native libraries we compared loadable payloads, with 16 KiB segment alignment on ARM64 and a 4 KiB floor on ARMv7 and x86-64. As in the [existing phone packaging](../aether/phone.py), the two AETHER Automix weight files are deferred until first use. Their acquisition on a fresh phone remains untested. No signing material is included in this report.
+
+The two screenshots above came from running the signed ARM64 APK. They were visually inspected. The [launch log](evidence/launch-tinydroid.txt) reached MobileSetupActivity and the welcome page. In a separate guest the [external caller](tests/share-driver/README.md) sent the synthetic URL to the exported text receiver. The [share log](evidence/share-tinydroid.txt) reached MeeSaveActivity with the URL in the input field and the Save action available. Both return codes were zero. No download was requested. The guests had no network and the app's existing startup connectivity check could not resolve its target. Neither the Android chooser nor connectivity was tested by this handoff.
+
+### Repeating the smoke test
+
+Use separate, empty, network-isolated guests. The test used QEMU x86-64 TCG, one virtual CPU, 1,800 MiB guest memory, no network device and Linux 6.12.117. Inside each guest, [TinyDroid](https://github.com/zhinea/tinydroid) 0.11.1 supplied an Android 11 compatibility layer. The Linux x86-64 TinyDroid executable SHA-256 was `4f46d1d1a8d43a4d2c49d26ff1ec0a1e3229326f7bc352037edbfe011836399f`. Check the ARM64 digest against the file list first. Stage that APK as /test.apk and the test-only release-targeting driver as /driver.apk. Run the commands in separate guests using a fresh TinyDroid image each time.
+
+```sh
+./tinydroid --no-game --gl cpu --fps 120 --budget 450 --size 360x720 --dpi 160 /test.apk \
+  --script "jank on; wait 150000; mem; until Activity 300000; wait 15000; shot /shot.png; jank off startup; jank on; rate 5000; jank off sample; mem"
+./tinydroid --no-game --gl cpu --fps 120 --budget 450 --size 360x720 --dpi 160 --app /test.apk --app /driver.apk \
+  --script "wait 23000; app org.aurora.testshare; wait 130000; shot /shot.png; mem"
+```
+
+Inspect the activity and screenshot in each case. A successful process exit alone cannot tell whether an intended screen was drawn. TinyDroid's compatibility and timing limits are significant. See [performance results](PERFORMANCE_REPORT.md).
+
+## ARM64 debug interaction checks
+
+The [debug package](evidence/debug.txt) built successfully in 13m 46s with the same embedded components, debug signing and an ARM64-only ABI filter. It is a separate debuggable package. The build used an init script to disable ABI splits for this debug run and set the default NDK filter to arm64-v8a. The Gradle task was `:mobile:packageStmobileDebug`. Warnings included existing localized format strings and packaging two unstripped native libraries in debug. APK Signature Scheme v2 and four-byte ZIP alignment passed. Use the signed release variant for ordinary review.
+
+The [debug-targeting share driver](tests/share-driver/README.md) and the debug APK ran in a separate offline guest. I inspected the resulting screens. The initial [shared link](evidence/debug-guest-entry.png) remained editable. Taps reached [Queue](evidence/debug-guest-queue.png) and [Library](evidence/debug-guest-library.png), both empty. On the Save tab [Cobalt](evidence/debug-guest-cobalt.png) showed no instance connected. Save and Check status were disabled and Configure remained available. The [return screen](evidence/debug-guest-return.png) retained the visible URL prefix and Cobalt selection after two more cycles. Because the text field is narrower than the URL, the screenshot alone cannot verify the full URL. The [log](evidence/debug-guest.txt) records timing and memory samples. All inputs were synthetic and no media transfer was initiated from the app.
