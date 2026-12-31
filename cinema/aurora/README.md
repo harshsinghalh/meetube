@@ -22,7 +22,7 @@ The integration uses Lighting 1.0.25, which includes upstream MeeTube 3.9.5 Epic
 
 - The signed ARM64 APK reached [first launch](evidence/launch.png) and received an [external text share](evidence/share.png) in offline TinyDroid guests. ARMv7 and x86-64 passed package verification. All three have the same signing certificate.
 - The native client retrieved generated media in the isolated Cobalt lab. A separate 30-transfer restart test recorded a median of 362.42 ms and p95 of 801.61 ms. No public provider has been certified. The pinned backend has open dependency advisories, including a critical version match.
-- [Autumn](evidence/aurora-autumn-renderer-test.mp4) and [Ocean](evidence/aurora-ocean-renderer-test.mp4) are silent 16-second renderer exports using original test artwork. Both use the production drawing code. Hardware playback, refresh rate and the download-to-offline-player journey still need device qualification. The CPU-simulated launch missed the smoothness target.
+- [Autumn](evidence/aurora-autumn-renderer-test.mp4) and [Ocean](evidence/aurora-ocean-renderer-test.mp4) are silent 16-second renderer exports using original test artwork. Both use the production drawing code. Hardware playback, refresh rate and the download-to-offline-player journey still need device qualification. The CPU-simulated launch and [rapid tab run](evidence/nav-stress.txt) missed the smoothness target. The selected provider and URL survived [rotation](evidence/nav-stress-wide.png) in the debug check.
 - The [test report](TEST_REPORT.md) separates the 444 passing mobile host cases and two skips from the overlapping focused reruns, embedded lyrics, network playback and My OTT checks. No commercial clearance or public update is implied.
 
 ## Review walkthrough
