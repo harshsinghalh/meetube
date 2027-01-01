@@ -24,3 +24,9 @@ Recreate the inventory with `python3 -B sbom.py > /tmp/aurora-backend.cdx.json` 
 ## Updated mobile libraries
 
 Review of the fetched Maven POMs and their parents identified BSD-3-Clause for protobuf-javalite, MIT for jsoup, and Apache-2.0 for Jackson and Guava. Preserve license text, copyright notices and relevant NOTICE files in the source and distribution. The Android component list is [here](evidence/android.cdx.json). Host test and build-time tools are separate from that list. None of these findings grants rights to upstream data, protected media, cover images, platform services or trademarks.
+
+## Lighting 1.0.27 audio changes
+
+The [Android runtime inventory](evidence/android.cdx.json) reproduced byte for byte for the Lighting 1.0.27 review build. This inventory lists resolved Android Gradle components. It excludes workstation Python dependencies and optional model downloads.
+
+The Android stereo processor and prepared-track player use local PCM. The [workstation helper](../stemfusion/README.md) optionally installs [Stem Fission at the pinned revision](https://github.com/facebookresearch/stem-fission/tree/5f4ab8b5a12427bba01634497e80f1692f2d6693). Retain the [Stem Fission](../stemfusion/LICENSE_Stem_Fission) and [PupuM2D](../stemfusion/LICENSE_PupuM2D) MIT notices with the integration. The APK contains no Meta model weights. Review the model card, checkpoint terms and rights to the recording before running or distributing any separation output. Existing karaoke model downloads have their own terms. The software licenses alone do not convey rights to recordings.

@@ -82,6 +82,11 @@ public class CobaltProtocolTest {
         assertThrows(Problem.class,()->request(source("https://youtu.be/"+"a".repeat(1024)),new JSONObject()));
         assertEquals("Api-Key 00000000-0000-0000-0000-0000000000ab",
                 InstanceKey.authorization("00000000-0000-0000-0000-0000000000AB"));
+        String uuid = "00000000-0000-0000-0000-0000000000ab";
+        assertEquals("Api-Key "+uuid, InstanceKey.authorization("Api-Key "+uuid));
+        assertEquals("Api-Key "+uuid, InstanceKey.authorization("api-key "+uuid));
+        assertThrows(Problem.class,()->InstanceKey.authorization("Api-Key Bearer 12345678"));
+        assertThrows(Problem.class,()->InstanceKey.authorization("Api-Key "+uuid+"\r\nExtra:value"));
         assertThrows(Problem.class,()->InstanceKey.authorization("Bearer 12345678\nExtra:value"));
     }
 

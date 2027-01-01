@@ -117,6 +117,10 @@
         android:theme="@style/Theme.NewTube"
         android:icon="@drawable/ic_meetube_mark_default"
         tools:replace="android:name,android:theme,android:icon">
+        <activity android:name="com.newtube.mobile.stems.StemPlayerActivity"
+            android:exported="false" android:excludeFromRecents="true"
+            android:configChanges="screenSize|smallestScreenSize|orientation|keyboardHidden"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
         <activity android:name="com.newtube.mobile.ui.vision.VisionStudio"
             android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar"
             android:configChanges="screenSize|smallestScreenSize|orientation|keyboardHidden" />

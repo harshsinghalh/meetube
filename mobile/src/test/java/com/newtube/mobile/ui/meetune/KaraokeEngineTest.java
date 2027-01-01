@@ -71,6 +71,28 @@ public class KaraokeEngineTest {
     }
 
     @Test
+    public void voiceBalanceUsesAlignedResidualAndRampsOnDrag() throws Exception {
+        // Zero predicted vocals makes the aligned instrumental equal to input.
+        engine = new KaraokeEngine((input,t) -> new float[input.length], RATE, 0, unexpected::set);
+        int frames = 6 * KaraokeEngine.FADE_FRAMES;
+        float[] input = new float[frames*2];
+        Arrays.fill(input, .5f);
+        engine.write(input, frames);
+        engine.endOfStream();
+        awaitInstrumental(frames);
+        float[] block = new float[2 * KaraokeEngine.FADE_FRAMES];
+        assertEquals(block.length/2,engine.readBalanced(block,block.length/2,100));
+        assertArrayEquals(new float[block.length],block,1e-4f);
+        assertEquals(block.length/2,engine.readBalanced(block,block.length/2,0));
+        assertTrue(block[0] > 0 && block[0] < .01f);
+        assertEquals(.5f,block[block.length-1],1e-5f);
+        for (int i=2; i<block.length; i+=2) {
+            assertEquals(block[i],block[i+1],1e-5f);
+            assertTrue(Math.abs(block[i]-block[i-2]) < .001f);
+        }
+    }
+
+    @Test
     public void zeroVocalsPreserveTenSecondsInOddBlocks() throws Exception {
         List<Integer> chunks = new ArrayList<>();
         engine = new KaraokeEngine((input, t) -> {

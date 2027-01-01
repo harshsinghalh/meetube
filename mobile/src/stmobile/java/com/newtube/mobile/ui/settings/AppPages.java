@@ -1,5 +1,7 @@
 package com.newtube.mobile.ui.settings;
 
+import com.newtube.mobile.stems.StemPanel;
+
 import android.content.Context;
 
 import androidx.annotation.NonNull;
@@ -1252,6 +1254,8 @@ public final class AppPages {
     static SettingsPages.Page playerButtons(Context context) {
         List<SettingsRow> rows = new ArrayList<>();
         rows.add(ButtonsPreview.row(context)); // the player, edited in place
+        rows.add(SettingsRow.toggle("StemFusion", "Show the audio mixer on video controls",
+                () -> StemPanel.tubeButton(context), on -> StemPanel.tubeButton(context, on)));
         // MEETUBE(glass, minimal buttons): the discs under the player's, Shorts' and the mini player's
         // buttons - see-through (default) or a frost of the video; none is each page's Glass circles switch.
         rows.add(Tiles.of(SettingsRow.<Integer>choice(context.getString(R.string.mobile_settings_player_buttons_look))

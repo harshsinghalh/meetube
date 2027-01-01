@@ -354,6 +354,14 @@ final class MeeTuneCrossfade {
             case FADING: {
                 long now = SystemClock.uptimeMillis();
                 if (mOverlapAt != 0) {
+                    // Only the outgoing song can authorize an automatic advance. A manual
+                    // selection, seek back or pause during the overlap wins on this tick,
+                    // before reducing the new item's gain or dispatching a stale playEnd.
+                    if (!java.util.Objects.equals(mSongId, id) || !controller.getPlayWhenReady()
+                            || pos < mHandoffMs - LEAD_MS) {
+                        cancel();
+                        return IDLE_TICK_MS;
+                    }
                     float t = Math.min(1f, (now - mOverlapAt) / (float) OVERLAP_MS);
                     controller.setFadeGain((float) Math.cos(Math.PI / 2 * t));
                     if (t < 1f) return TICK_MS;

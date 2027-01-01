@@ -30,6 +30,27 @@ public final class SignalingStatusTest {
         assertEquals("forbidden", classify(403, ""));
     }
 
+    @Test public void httpAndChannelAgreeOnOptionalFieldsWithoutRetainingPrivatePaths() {
+        for (int http : new int[] {400, 422}) {
+            for (String path : new String[] {"session.computer.keyboard.keys", "computer.keyboard", "keyboard", "private"}) {
+                String text = """
+                    {"error":{"code":"unknown_parameter","param":"%s","message":"sensitive"}}
+                    """.formatted(path);
+                var status = new SkydiveSignaling.Status(http,
+                    new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
+                assertEquals("schema", status.category);
+                assertEquals("unknown_parameter", status.validation);
+                assertEquals("private".equals(path) ? "other" : "keyboard", status.field);
+            }
+        }
+        assertEquals("authentication", classify(400, """
+            {"error":{"code":"invalid_token"}}
+            """));
+        assertEquals("authentication", classify(422, """
+            {"error":{"type":"unauthorized"}}
+            """));
+    }
+
     @Test public void malformedOrOversizedInputHasNoPolicyMeaning() {
         assertEquals("unknown", classify(400, "<html>forbidden android platform</html>"));
         assertEquals("unknown", classify(400, "{\"code\":\"unsupported_platform\""));

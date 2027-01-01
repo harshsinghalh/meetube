@@ -1,0 +1,13 @@
+MeeSave TLS capabilities passed with Cobalt 11.7.1
+MeeSave unauthenticated POST correctly denied
+MeeSave video verified, 13921 bytes
+MeeSave mp3 verified, 17309 bytes
+MeeSave wav verified, 180326 bytes
+8 redacted edge events
+Cobalt service registry verified, 21 services
+......
+----------------------------------------------------------------------
+Ran 6 tests in 5.669s
+
+OK
+323 lookup cases verified

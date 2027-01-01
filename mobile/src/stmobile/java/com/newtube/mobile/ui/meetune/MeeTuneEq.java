@@ -172,7 +172,7 @@ public final class MeeTuneEq {
     }
 
     /** A MeeTune song is playing now (MeeTuneSpatial follows it too). */
-    static boolean isPlaying() {
+    public static boolean isPlaying() {
         return sPlaying;
     }
 

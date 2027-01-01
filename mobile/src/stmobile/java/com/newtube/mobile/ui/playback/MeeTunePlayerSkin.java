@@ -1,5 +1,7 @@
 package com.newtube.mobile.ui.playback;
 
+import com.newtube.mobile.stems.StemPanel;
+
 import android.content.Context;
 import com.newtube.mobile.ui.aurora.AuroraArtwork;
 import android.graphics.BlurMaskFilter;
@@ -267,6 +269,42 @@ public final class MeeTunePlayerSkin {
         if (mQueueBars != null) mQueueBars.invalidate();
     }
 
+    // Play, pause and seek execute immediately. Paint the latest state once on the
+    // next display frame even when several taps arrived between frames.
+    private boolean mTransportPosted;
+    private final Runnable mTransportRefresh = () -> {
+        mTransportPosted = false;
+        update();
+    };
+
+    private int mTransportIcon;
+
+    private void updateTransportIcon(boolean playing) {
+        int icon = playing ? R.drawable.ic_meetune_pause : R.drawable.ic_meetune_play;
+        if (mTransportIcon == icon) return;
+        mTransportIcon = icon;
+        mPlay.setImageResource(icon);
+    }
+
+    private void toggleTransport() {
+        mControls.playPause();
+        boolean playing = mControls.playing();
+        updateTransportIcon(playing);
+        if (mStage != null) mStage.showTransport(playing);
+        refreshTransport();
+    }
+
+    private void refreshTransport() {
+        if (mTransportPosted) return;
+        mTransportPosted = true;
+        mRoot.postOnAnimation(mTransportRefresh);
+    }
+
+    private void cancelTransportRefresh() {
+        if (mTransportPosted) mRoot.removeCallbacks(mTransportRefresh);
+        mTransportPosted = false;
+    }
+
     private final Runnable mTick = new Runnable() {
         @Override
         public void run() {
@@ -282,6 +320,7 @@ public final class MeeTunePlayerSkin {
                 return;
             }
             if (mRested) wake();
+            cancelTransportRefresh();
             update();
             sweep(MeeTune.videoSongLoading());
             boolean moving = mVideoSong || (mCanvasClip != null && mCanvasLevel > 0f);
@@ -491,10 +530,7 @@ public final class MeeTunePlayerSkin {
             swipeCover(event);
             return false; // the page still takes the touch itself
         });
-        bounce(mPlay, () -> {
-            mControls.playPause();
-            mPlay.postDelayed(this::update, 100);
-        });
+        bounce(mPlay, this::toggleTransport);
         bounce(mRoot.findViewById(R.id.meetune_player_previous), this::playPrevious);
         bounce(mRoot.findViewById(R.id.meetune_player_next), this::playNext);
         glassPress(mPlay);
@@ -539,6 +575,8 @@ public final class MeeTunePlayerSkin {
             return false;
         });
         bounce(mRoot.findViewById(R.id.meetune_player_cast), mControls::cast);
+        bounce(mRoot.findViewById(R.id.meetune_player_stemfusion),
+                () -> StemPanel.show(mRoot.getContext(), StemPanel.TUNE));
         bounce(mRoot.findViewById(R.id.meetune_player_comments), mControls::comments);
         bounce(mRoot.findViewById(R.id.meetune_player_queue), () -> setMode(mMode == QUEUE ? NORMAL : QUEUE));
         android.widget.ImageView mode = mRoot.findViewById(R.id.meetune_player_mode);
@@ -664,7 +702,7 @@ public final class MeeTunePlayerSkin {
                 @Override public void more() { controls.more(); }
                 @Override public void favourite() { like(); }
                 @Override public void add() { add.run(); }
-                @Override public void playPause() { controls.playPause(); update(); }
+                @Override public void playPause() { toggleTransport(); }
                 @Override public void previous() { playPrevious(); }
                 @Override public void next() { playNext(); }
             });
@@ -711,6 +749,7 @@ public final class MeeTunePlayerSkin {
             }
             observer = null;
             mRoot.removeCallbacks(mTick);
+            cancelTransportRefresh();
             mRoot.removeCallbacks(mFollowNow);
             mPulse.stop();
             mAurora.stop();
@@ -916,8 +955,8 @@ public final class MeeTunePlayerSkin {
         }
         mCanvas.setTranslationX(mArt.getLeft() + mArt.getTranslationX()); // both in the glass source
         mCanvas.setTranslationY(mArt.getTop() + mArt.getTranslationY());
-        mCanvas.setPivotX(mArt.getPivotX());
-        mCanvas.setPivotY(mArt.getPivotY());
+        if (mCanvas.getPivotX() != mArt.getPivotX()) mCanvas.setPivotX(mArt.getPivotX());
+        if (mCanvas.getPivotY() != mArt.getPivotY()) mCanvas.setPivotY(mArt.getPivotY());
         mCanvas.setScaleX(mArt.getScaleX());
         mCanvas.setScaleY(mArt.getScaleY());
         mCanvas.setRotation(mArt.getRotation());
@@ -2223,8 +2262,8 @@ public final class MeeTunePlayerSkin {
         glow.setRound(disc());
         glow.setTranslationX(mArt.getLeft() + mArt.getTranslationX() - pad);
         glow.setTranslationY(mArt.getTop() + mArt.getTranslationY() - pad);
-        glow.setPivotX(pad + mArt.getPivotX());
-        glow.setPivotY(pad + mArt.getPivotY());
+        if (glow.getPivotX() != pad + mArt.getPivotX()) glow.setPivotX(pad + mArt.getPivotX());
+        if (glow.getPivotY() != pad + mArt.getPivotY()) glow.setPivotY(pad + mArt.getPivotY());
         glow.setScaleX(mArt.getScaleX());
         glow.setScaleY(mArt.getScaleY());
         glow.setRotation(mArt.getRotation());
@@ -2508,6 +2547,7 @@ public final class MeeTunePlayerSkin {
             mResolvedJoiCover = false;
             mNextArtFetched = false;
             mNextCacheProbe = 0;
+            mNextQueueProbe = 0;
             String picked = mJoi == null ? null : Joi.cover(mRoot.getContext(), mVideoId);
             var thumb = images().load(MeeTune.art(video));
             if (picked != null) thumb = images().load(picked).error(thumb);
@@ -3615,6 +3655,7 @@ public final class MeeTunePlayerSkin {
     private final List<QueueRow> mQueueRows = new java.util.ArrayList<>();
     /** What the list shows (kinds, ids, the search): a tick that finds the same rebinds nothing. */
     @Nullable private String mQueueKey;
+    private long mNextQueueProbe;
     private boolean mQueueDragging;
     @Nullable private EqBars mQueueBars;
     /** The cover's accent, for the queue's bars too. */
@@ -3622,6 +3663,7 @@ public final class MeeTunePlayerSkin {
 
     private void refreshQueue() {
         if (mVideo == null || mVideo.videoId == null) return;
+        mNextQueueProbe = android.os.SystemClock.uptimeMillis() + 1_000;
         String query = mQueueSearch.getText().toString().trim().toLowerCase(Locale.ROOT);
         List<QueueRow> rows = new java.util.ArrayList<>();
         rows.add(new QueueRow(ROW_LABEL, null, R.string.mobile_watch_queue_now_playing));
@@ -3892,6 +3934,10 @@ public final class MeeTunePlayerSkin {
      */
     void commentsChanged() {
         android.content.Context context = mRoot.getContext();
+        boolean mixer = com.newtube.mobile.ui.meetune.MeeTune.playerButton(context, "stemfusion");
+        mRoot.findViewById(R.id.meetune_player_stemfusion_cell).setVisibility(mixer ? View.VISIBLE : View.GONE);
+        if (mJoi != null) mJoi.mixShortcut(mixer);
+        if (mStage != null) mStage.mixShortcut(mixer);
         for (int i = 0; i < BUTTONS.length; i++) {
             boolean on = com.newtube.mobile.ui.meetune.MeeTune.playerButton(context,
                     com.newtube.mobile.ui.meetune.MeeTune.PLAYER_BUTTONS[i]);
@@ -4884,7 +4930,7 @@ public final class MeeTunePlayerSkin {
         mSeekTotalS = (sign == mSeekSign ? mSeekTotalS : 0) + step / 1000;
         mSeekSign = sign;
         showSeekLabel(sign, at, width);
-        mRoot.postDelayed(this::update, 100);
+        refreshTransport();
         return true;
     }
 
@@ -5155,8 +5201,7 @@ public final class MeeTunePlayerSkin {
             showTimes(position, duration);
         }
         boolean playing = mControls.playing();
-        if (mWasPlaying == null || mWasPlaying != playing)
-            mPlay.setImageResource(playing ? R.drawable.ic_meetune_pause : R.drawable.ic_meetune_play);
+        updateTransportIcon(playing);
         if (mGlacier) ((GlowSeek) mSeek).setMoving(playing);
         ((GlowSeek) mSeek).setPicturePlaying(playing);
         ((FadeImage) mArt).setSpinning(playing && disc());
@@ -5212,8 +5257,10 @@ public final class MeeTunePlayerSkin {
         }
         mEqualizer.setPlaying(playing);
         if (mMode == QUEUE) {
-            // Never invalidate scroll positions under an ongoing fling or a drag.
-            if (!mQueueDragging && mQueueList.getScrollState() == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE)
+            // Rebuilding the playlist and search results allocates rows for every song.
+            // User edits still refresh immediately. Poll for external changes only at rest.
+            if (android.os.SystemClock.uptimeMillis() >= mNextQueueProbe && !mQueueDragging
+                    && mQueueList.getScrollState() == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE)
                 refreshQueue();
             if (mQueueBars != null) mQueueBars.setPlaying(playing);
         }

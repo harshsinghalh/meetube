@@ -25,6 +25,17 @@ import java.util.function.Consumer;
  */
 public final class MeeTuneKaraoke {
     private static volatile boolean sOn;
+    private static volatile int sBalance = -100;
+
+    static int balance() { return sBalance; }
+
+    static synchronized void balance(int amount) {
+        if (sOn) sBalance = Math.min(100, Math.max(-100, amount));
+    }
+
+    private static synchronized void stopTimedOutModel(int generation) {
+        if (sOn && generation == sEnableGeneration) setOn(false);
+    }
     private static volatile int sEnableGeneration;
     private static int sPreparingProcessors;
     @Nullable
@@ -45,6 +56,7 @@ public final class MeeTuneKaraoke {
     public static synchronized void setOn(boolean on) {
         if (sOn == on) return;
         if (on) sEnableGeneration++;
+        else sBalance = -100;
         sOn = on;
         postStateChange();
         KaraokePack.notifyListeners();
@@ -332,7 +344,15 @@ public final class MeeTuneKaraoke {
                 // Cached frames need no head start of input for the model.
                 boolean inputReady = ended || buffered >= mEngine.prepareInputFrames() || mEngine.playsFromCache();
                 if ((!inputReady || mEngine.readyFrames() < Math.min(target, buffered)) && !mEngine.hasFailed()) {
-                    return EMPTY_BUFFER;
+                    // A stalled optional model must not hold the first playable
+                    // sample forever. Drain accepted PCM before resuming bypass.
+                    if (buffered == 0 || System.nanoTime() - mPrepareStartNs < 8_000_000_000L) return EMPTY_BUFFER;
+                    stopTimedOutModel(mEnableGeneration);
+                    mEngine.beginRawDrain();
+                    mSeparating = false;
+                    setPreparing(false);
+                    produceOutput(BLOCK);
+                    return super.getOutput();
                 }
                 System.out.println("MeeTuneKaraoke ready in " + (System.nanoTime() - mPrepareStartNs) / 1_000_000 + " ms"
                         + (mEngine.playsFromCache() ? " from the cache" : ""));
@@ -345,7 +365,7 @@ public final class MeeTuneKaraoke {
         }
 
         private void produceOutput(int maxFrames) {
-            int frames = mSeparating ? mEngine.read(mSamples, maxFrames) : mEngine.readRaw(mSamples, maxFrames);
+            int frames = mSeparating ? mEngine.readBalanced(mSamples, maxFrames, sBalance) : mEngine.readRaw(mSamples, maxFrames);
             if (frames == 0) {
                 return;
             }

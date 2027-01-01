@@ -80,6 +80,16 @@ public class AuroraPlaybackTest {
             AuroraArtwork artwork = ReflectionHelpers.getField(skin, "mAurora");
             JoiStage stage = ReflectionHelpers.getField(skin, "mStage");
             layout(frame);
+            View deckMixer = ReflectionHelpers.getField(ReflectionHelpers.getField(skin, "mJoi"), "stem");
+            View galleryMixer = ReflectionHelpers.getField(stage,"stem");
+            for (boolean visible : new boolean[]{false,true}) {
+                activity.getSharedPreferences("meetune",0).edit().putBoolean("player_button_stemfusion",visible).commit();
+                skin.commentsChanged();
+                int expected = visible ? View.VISIBLE : View.GONE;
+                assertEquals(expected,deckMixer.getVisibility());
+                assertEquals(expected,galleryMixer.getVisibility());
+                assertEquals(expected,root.findViewById(R.id.meetune_player_stemfusion_cell).getVisibility());
+            }
             for (boolean ocean : new boolean[]{false,true}) {
                 settings.edit().putInt("scene",ocean ? 3 : 2).commit();
                 Video track = new Video();

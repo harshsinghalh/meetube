@@ -4,6 +4,8 @@
 def install(code, change):
     ui = code / "ui"
     controls = ui / "player/PlayerControls.kt"
+    change(ui / "player/PlayerViewModel.kt", ".setAudioProcessors(arrayOf(channelMixingAudioProcessor))",
+           ".setAudioProcessors(com.euthopiar.HostHooks.audioChain(channelMixingAudioProcessor))")
     change(code / "MainActivity.kt", "AppNavHost(registry = PluginRegistry.Default)",
            "WithEffects { AppNavHost(registry = PluginRegistry.Default) }")
     change(ui / "navigation/AppNavHost.kt",

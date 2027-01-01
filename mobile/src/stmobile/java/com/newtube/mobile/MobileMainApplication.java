@@ -153,6 +153,11 @@ public class MobileMainApplication extends MainApplication {
         // creates this Application too. None of the app's start-up belongs there: WorkManager is
         // only initialised in the main process, so scheduling the update check crashed it, and
         // the app was never restarted. Application.onCreate itself does nothing.
+        // Joyride owns a separate, lightweight process. Its browser auth, WebRTC and
+        // accessibility service must not start players, a second WorkManager or WebView.
+        if (inProcess(":joyride")) {
+            return;
+        }
         if (inProcess(":myott")) {
             if (android.os.Build.VERSION.SDK_INT >= 28) {
                 android.webkit.WebView.setDataDirectorySuffix("myott");
@@ -1232,6 +1237,9 @@ public class MobileMainApplication extends MainApplication {
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
+        if (inProcess(":joyride")) {
+            return;
+        }
 
         // MEETUBE(app icon): a new launcher icon is applied once nothing of the app is on screen;
         // not while a player plays on in the background (the alias switch closes its task).
@@ -1256,6 +1264,9 @@ public class MobileMainApplication extends MainApplication {
     @Override
     public void onLowMemory() {
         super.onLowMemory();
+        if (inProcess(":joyride")) {
+            return;
+        }
 
         SessionWarmup.onMemoryPressure();
         VideoInfoService.releaseSigRuntime();

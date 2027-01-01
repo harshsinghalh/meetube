@@ -23,8 +23,9 @@ final class InstanceKey {
 
     static String authorization(String text) throws CobaltProtocol.Problem {
         if (text.isEmpty()) return "";
+        if (text.regionMatches(true, 0, "Api-Key ", 0, 8)) text = text.substring(8);
+        else if (text.matches("Bearer [a-zA-Z0-9._~+/=-]{8,248}")) return text;
         if (text.matches("(?i)[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}")) return "Api-Key "+text.toLowerCase(java.util.Locale.ROOT);
-        if (text.matches("Bearer [a-zA-Z0-9._~+/=-]{8,248}")) return text;
         throw new CobaltProtocol.Problem("Use the API key issued by your instance or a Bearer token.");
     }
 

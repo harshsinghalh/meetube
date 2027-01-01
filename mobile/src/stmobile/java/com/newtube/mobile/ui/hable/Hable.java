@@ -59,16 +59,30 @@ public final class Hable implements Application.ActivityLifecycleCallbacks {
         mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         lens.addView(mark,new FrameLayout.LayoutParams(ui.dp(36),ui.dp(36),Gravity.CENTER));
         hit.addView(lens,new FrameLayout.LayoutParams(ui.dp(39),ui.dp(39),Gravity.CENTER));
-        hit.setContentDescription("Ask Hable");
+        boolean joyride = JoyrideAccess.supported();
+        hit.setContentDescription(joyride ? "Ask Hable with Joyride" : "Ask Hable");
+        hit.setFilterTouchesWhenObscured(true);
         hit.setFocusable(true);
         hit.setForeground(new android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(0x55c4ddff),null,null));
-        hit.setOnClickListener(v->activate(a));
-        hit.setOnLongClickListener(v->{if(!blocked(a))HableSettings.open(a);return true;});
+        hit.setOnClickListener(v -> {
+            if (!joyride || !JoyrideAccess.open(a, true)) activate(a);
+        });
+        hit.setOnLongClickListener(v -> {
+            if (joyride) activate(a);
+            else if (!blocked(a)) HableSettings.open(a);
+            return true;
+        });
         hit.setAccessibilityDelegate(new View.AccessibilityDelegate(){
             @Override public void onInitializeAccessibilityNodeInfo(View v,android.view.accessibility.AccessibilityNodeInfo info){
                 super.onInitializeAccessibilityNodeInfo(v,info);
                 info.setClassName(android.widget.Button.class.getName());
+                if (joyride) {
+                    info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                            android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, "Review screen sharing"));
+                    info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                            android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK, "Open local Hable"));
+                }
             }
         });
         if (com.newtube.mobile.Profiles.isKids()) hit.setVisibility(View.GONE);

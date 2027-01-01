@@ -93,6 +93,26 @@ public class SaveCoordinatorTest {
         return result.get();
     }
 
+    @Test public void blankKeyResaveBindsToExactInstanceAndAllowsRemoval() throws Exception {
+        SaveStore initial = new SaveStore(journal);
+        initial.load();
+        initial.configure(ROOT.toString(), "opaque-ciphertext");
+        MeeSave q = new MeeSave(context,(url,key) -> { throw new AssertionError("Unexpected probe"); });
+        assertNull(command(cb -> q.configure(ROOT.toString(),"",true,cb)));
+        initial.load();
+        assertEquals("opaque-ciphertext", initial.wrapped);
+        assertTrue(q.hasKey());
+        assertNull(command(cb -> q.configure("https://other.example/","",true,cb)));
+        initial.load();
+        assertEquals("", initial.wrapped);
+        assertFalse(q.hasKey());
+        initial.configure(ROOT.toString(),"opaque-ciphertext");
+        MeeSave other = new MeeSave(context,(url,key) -> { throw new AssertionError("Unexpected probe"); });
+        assertNull(command(cb -> other.configure(ROOT.toString(),"",false,cb)));
+        initial.load();
+        assertEquals("", initial.wrapped);
+    }
+
     @Test public void admissionRecoveryAndCancellationDoNotLeakToAChangedInstance() throws Exception {
         MeeSave.ProviderFactory closed = (url,key) -> { throw new AssertionError("Unexpected request"); };
         MeeSave q = new MeeSave(context,closed);
@@ -139,7 +159,9 @@ public class SaveCoordinatorTest {
         }));
         q.observe(listener);
         assertNull(command(cb -> q.configure(ROOT.toString(),"",cb)));
-        assertTrue(command(q::health).startsWith("Ready · "));
+        String health = command(q::health);
+        assertTrue(health.startsWith("Online · "));
+        assertTrue(health.contains("Access is checked on Save."));
         assertNull(command(cb -> q.enqueue(LINK,new JSONObject(),"owned",cb)));
         q.attach(foreground,1,null);
         until(() -> finished && !latest.isEmpty() && latest.get(0).state != State.QUEUED);

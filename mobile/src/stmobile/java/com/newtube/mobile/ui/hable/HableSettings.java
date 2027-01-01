@@ -443,7 +443,9 @@ public final class HableSettings extends Activity {
         note(p.engine==0?"Using Android speech. Download English or Hindi for on-device commands.":
                 "TinyASR  ·  "+new String[]{"Android","English","हिन्दी","Hinglish"}[p.engine]);
         section("Voice");
-        note("Double-tap with two fingers to open Hable. Local commands work offline. Voice is optional. Joyride uses a separate online session.");
+        note(JoyrideAccess.supported()
+                ? "Tap a player orb to review Joyride screen sharing. Hold it or double-tap with two fingers for local Hable."
+                : "Double-tap with two fingers to open Hable. Local commands work offline. Voice is optional.");
         toggle("Voice commands",p.voice && permitted(),on->{
             if(on && !permitted()) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},451);
             p.voice=on && permitted();

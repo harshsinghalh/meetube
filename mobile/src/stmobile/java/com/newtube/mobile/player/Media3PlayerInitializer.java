@@ -587,7 +587,8 @@ public class Media3PlayerInitializer {
                     // stock 0.1 s is for speech and would cut the rests inside a song
                     .setAudioProcessorChain(new androidx.media3.exoplayer.audio.DefaultAudioSink.DefaultAudioProcessorChain(
                             new androidx.media3.common.audio.AudioProcessor[] {
-                            // MEETUNE: Enhance sound, first so it hears the song as recorded, MeeTune songs only
+                            new com.newtube.mobile.stems.StemAudio(false),
+                            // MEETUNE: Enhance sound, after the optional source mix, MeeTune songs only
                             com.newtube.mobile.ui.meetune.MeeTuneEnhance.processor(context, mBassSwap),
                             HeadphoneEq.processor(context),
                             karaoke,

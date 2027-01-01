@@ -1,0 +1,7 @@
+ℹ Node v24.22.3 host CPU, synthetic metadata, no codecs or device. {"cycles":12000,"elapsedMs":4205.354,"p50Ms":0.1343,"p95Ms":0.5098,"p99Ms":4.5335,"p100Ms":122.1227}
+ℹ tests 132
+ℹ pass 132
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ duration_ms 5813.778943

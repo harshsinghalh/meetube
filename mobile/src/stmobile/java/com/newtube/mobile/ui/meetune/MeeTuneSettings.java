@@ -1,5 +1,7 @@
 package com.newtube.mobile.ui.meetune;
 
+import com.newtube.mobile.stems.StemPanel;
+
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
@@ -1310,6 +1312,12 @@ final class MeeTuneSettings {
         // The bottom row's buttons, a switch each; the picture lights the one it is.
         header(R.string.meetune_cust_player_buttons);
         card = card();
+        row(card, R.drawable.ic_stemfusion, "StemFusion", "Show the audio mixer in Now Playing",
+                MeeTune.playerButton(mActivity, "stemfusion"), false, v -> {
+                    boolean on = !MeeTune.playerButton(mActivity, "stemfusion");
+                    MeeTune.setPlayerButton(mActivity, "stemfusion", on);
+                    if (!on) StemPanel.reset(StemPanel.TUNE);
+                });
         int[] buttonTitles = {R.string.meetune_button_mode, R.string.meetune_button_lyrics, R.string.meetune_button_cast,
                 R.string.meetune_button_queue, R.string.meetune_button_comments};
         for (int i = 0; i < MeeTune.PLAYER_BUTTONS.length; i++) {

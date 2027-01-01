@@ -332,9 +332,18 @@ public final class MeeSaveActivity extends Activity implements MeeSave.Listener,
         key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         key.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         key.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        key.setSaveEnabled(false);
         ui.add(form, key, 10);
+        android.widget.CheckBox keep = new android.widget.CheckBox(this);
+        if (engine.hasKey()) {
+            keep.setChecked(true);
+            keep.setText("Keep the saved key for this instance");
+            keep.setTextColor(ui.theme.ink);
+            keep.setMinHeight(dp(48));
+            ui.add(form, keep, 8);
+        }
         ui.add(form, note("Use an approved HTTPS server. It receives links only when you choose Save with Cobalt. Leave the address empty to disconnect." +
-                (engine.hasKey() ? " A key is stored. Saving a blank key removes it." : "")), 12);
+                (engine.hasKey() ? " A new key replaces the saved key. Changing servers forgets it." : "")), 12);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(form);
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Cobalt instance").setView(scroll)
@@ -344,7 +353,7 @@ public final class MeeSaveActivity extends Activity implements MeeSave.Listener,
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             v.setEnabled(false);
-            engine.configure(address.getText().toString(), key.getText().toString(), error -> {
+            engine.configure(address.getText().toString(), key.getText().toString(), keep.isChecked(), error -> {
                 if (!dialog.isShowing() || isDestroyed()) return;
                 v.setEnabled(true);
                 if (error == null) {

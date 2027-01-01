@@ -238,13 +238,23 @@ public final class MeeSave {
     }
 
     public void configure(String url, String credential, Consumer<String> callback) {
+        configure(url, credential, false, callback);
+    }
+
+    void configure(String url, String credential, boolean retain, Consumer<String> callback) {
         submit(callback,() -> {
             String trimmed = url == null ? "" : url.trim();
             String address = trimmed.isEmpty() ? "" : CobaltProtocol.endpoint(trimmed).toString();
             for (Row row : store.all()) if (row.running())
                 throw new Problem("Pause active downloads before changing the instance.");
             String sealed;
-            try { sealed = address.isEmpty() ? "" : key.seal(address,credential == null ? "" : credential.trim()); }
+            String value = credential == null ? "" : credential.trim();
+            try {
+                // Never move a stored credential to a different instance.
+                if (address.isEmpty()) sealed = "";
+                else if (retain && value.isEmpty() && address.equals(store.endpoint)) sealed = store.wrapped;
+                else sealed = key.seal(address, value);
+            }
             catch (Problem input) { throw input; }
             catch (Exception e) { throw new Problem("Cannot store this key securely. Unlock your phone and retry."); }
             if (probe != null) probe.cancel();
@@ -273,7 +283,7 @@ public final class MeeSave {
                     try {
                         CobaltProtocol.Health health = provider.capabilities();
                         int count = health.services.size();
-                        notice = count > 0 ? "Ready · Cobalt "+health.version+" · "+count+" services"
+                        notice = count > 0 ? "Online · Cobalt "+health.version+" · "+count+" services. Access is checked on Save."
                                 : "This instance reports no enabled services.";
                     } catch (Exception failure) { notice = message(failure); }
                     String result = notice;

@@ -1,5 +1,6 @@
 package com.newtube.mobile.ui.playback;
 
+import com.newtube.mobile.stems.StemPanel;
 import android.content.Context;
 import com.newtube.mobile.ui.aurora.ArtworkWash;
 import android.graphics.Canvas;
@@ -62,7 +63,8 @@ final class JoiDeck extends FrameLayout {
 
     boolean volumeVisible() { return volume != null && volume.isShown(); }
 
-    private final View hable;
+    private final View hable, stem;
+    private boolean mixVisible;
     private final Paint wash = new Paint(Paint.DITHER_FLAG);
     private boolean beside;
     private final boolean actions, modes, outputEnabled;
@@ -96,6 +98,9 @@ final class JoiDeck extends FrameLayout {
         hable = c instanceof android.app.Activity activity
                 ? com.newtube.mobile.ui.hable.Hable.shortcut(activity) : null;
         if (hable != null) addView(hable);
+        stem = c instanceof android.app.Activity host ? StemPanel.button(host, StemPanel.TUNE) : null;
+        if (stem != null) addView(stem);
+        mixShortcut(com.newtube.mobile.ui.meetune.MeeTune.playerButton(c, "stemfusion"));
         shuffle = key(Icon.SHUFFLE, 25, () -> {
             MeeTune.setShuffle(c, !MeeTune.shuffle(c));
             modes();
@@ -339,9 +344,16 @@ final class JoiDeck extends FrameLayout {
         lp.height = Math.max(1, height);
     }
 
+    void mixShortcut(boolean show) {
+        mixVisible = show;
+        syncShortcut();
+    }
+
     private void syncShortcut() {
         // In portrait, lyrics and queue use their own header, above the scrolling page.
-        if (hable != null) hable.setVisibility(!beside && (words || queueOpen) ? GONE : VISIBLE);
+        boolean show = beside || !(words || queueOpen);
+        if (hable != null) hable.setVisibility(show ? VISIBLE : GONE);
+        if (stem != null) stem.setVisibility(show && mixVisible ? VISIBLE : GONE);
     }
 
     void beside(boolean value) {
@@ -412,7 +424,8 @@ final class JoiDeck extends FrameLayout {
         // together and let the title marquee between the collapse and assistant targets.
         boolean singleRow = !compact && hable != null && mid-top < dp(80);
         int textStart = singleRow ? edge+dp(44) : edge;
-        int textEnd = singleRow ? right-dp(52) : right;
+        boolean showMix = stem != null && stem.getVisibility() == VISIBLE;
+        int textEnd = singleRow ? right-dp(showMix ? 104 : 52) : right;
         int labelW = textEnd-textStart-(actions ? 2*badge+dp(18) : 0);
         if (singleRow) mid = Math.max(mid, top+dp(28));
         at(title, textStart, mid-dp(28), labelW, dp(31));
@@ -421,6 +434,7 @@ final class JoiDeck extends FrameLayout {
         at(star, textEnd-2*badge-dp(8), mid-badge/2, badge, badge);
         at(down, singleRow ? edge : (w-dp(40))/2, top+dp(3), dp(40), dp(32));
         if (hable != null) at(hable, right-dp(48), top+dp(3), dp(48), dp(48));
+        if (showMix) at(stem, singleRow ? right-dp(100) : edge, top+dp(3), dp(48), dp(48));
         int fade = washStyle == 2 ? dp(66) : washStyle == 1 ? dp(145) : dp(107);
         fadeFrom = compact ? center - dp(56) : mid - Math.min(fade, usable/6);
         fadeTo = compact ? center - dp(24) : mid + dp(42);

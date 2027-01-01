@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Canvas;
 import android.view.View;
+import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.ui.PlayerView;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -24,6 +25,13 @@ public final class HostHooks {
     }
     public static java.util.function.BiFunction<Context,android.os.Bundle,Boolean> save = (context,changes) -> true;
     public static java.util.function.Function<Activity,View> hable;
+    public static java.util.function.Function<Activity,View> stems;
+    public static Supplier<AudioProcessor> stemProcessor;
+    public static Runnable resetMix = () -> {};
+    public static AudioProcessor[] audioChain(AudioProcessor input) {
+        return stemProcessor == null ? new AudioProcessor[]{input}
+                : new AudioProcessor[]{input, stemProcessor.get()};
+    }
     public static Consumer<Activity> search = activity -> {};
     public static java.util.function.Function<Context,View> prism = View::new;
     public static Runnable pulse = () -> {};

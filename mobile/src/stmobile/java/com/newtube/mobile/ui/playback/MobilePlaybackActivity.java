@@ -1,5 +1,7 @@
 package com.newtube.mobile.ui.playback;
 
+import com.newtube.mobile.stems.StemPanel;
+
 import com.newtube.mobile.cinema.GlassControls;
 import com.newtube.mobile.cinema.LightStrip;
 import com.newtube.mobile.cinema.SakugaLayer;
@@ -291,6 +293,7 @@ public class MobilePlaybackActivity extends MobileActivity
     @Nullable private View mTransport;
     private ViewGroup mOptionsRow;
     private View mHableButton;
+    private View mStemButton;
     /** Over the top of the video: "Release to cancel" (seek bar). */
     @Nullable private TextView mTopPill;
     @Nullable private SpeedModeView mSpeedModePanel;
@@ -1440,6 +1443,9 @@ public class MobilePlaybackActivity extends MobileActivity
         // The assistant follows the same auto-hide, lock and PiP lifecycle as all top controls.
         mHableButton = com.newtube.mobile.ui.hable.Hable.shortcut(this);
         mOptionsRow.addView(mHableButton, 0, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        mStemButton = StemPanel.button(this, StemPanel.TUBE);
+        mOptionsRow.addView(mStemButton, 1, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        mStemButton.setVisibility(StemPanel.tubeButton(this) ? View.VISIBLE : View.GONE);
         mPrevButton = findViewById(R.id.mobile_player_previous);
         mNextButton = findViewById(R.id.mobile_player_next);
         // MEETUBE(glass): every control over the video sits on a see-through tinted disc (time: a
@@ -3210,6 +3216,7 @@ public class MobilePlaybackActivity extends MobileActivity
         if (mHdrOutput && com.newtube.mobile.player.VideoColors.isOn(this)) {
             updateHdrOutput(); // colours picked in Settings meanwhile
         }
+        if (mStemButton != null) mStemButton.setVisibility(StemPanel.tubeButton(this) ? View.VISIBLE : View.GONE);
         WatchLook.arrangeWatchButtons(this); // a new order from Settings > Player buttons, the activity kept
         mPinChips = WatchLook.pinChips(this);
         pinRelatedChips();
@@ -13118,6 +13125,9 @@ public class MobilePlaybackActivity extends MobileActivity
         mScrubChromeHidden = scrubbing;
         // A transparent View still receives touches, so hide the assistant during a seek.
         if (mHableButton != null) mHableButton.setVisibility(scrubbing ? View.INVISIBLE : View.VISIBLE);
+        if (mStemButton != null && mStemButton.getVisibility() != View.GONE) {
+            mStemButton.setVisibility(scrubbing ? View.INVISIBLE : View.VISIBLE);
+        }
         float alpha = scrubbing ? 0f : 1f;
         long duration = scrubbing ? Motion.FADE_OUT_MS : Motion.FADE_IN_MS;
         for (View view : new View[] {mBackButton, mAudioButton, mSpeedButton, mTitleView, mPlayerAuthor, mOptionsRow, mTransport,

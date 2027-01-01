@@ -543,8 +543,8 @@ public class VideoLoaderController extends BasePlayerController {
 
         // Fix no progress on next video (the engine may still buffering a bit)
         //getPlayer().showProgressBar(true);
-        Utils.post(mShowProgressBar);
         disposeActions();
+        Utils.post(mShowProgressBar);
 
         // MEETUBE(profiles): every video that starts comes by here.
         if (ProfileLimits.holds(video, () -> {
@@ -575,6 +575,7 @@ public class VideoLoaderController extends BasePlayerController {
         }
         if (video.isLocal()) {
             mPreMediaRetry.clear();
+            Utils.removeCallbacks(mShowProgressBar);
             getPlayer().showProgressBar(false);
             getPlayer().openUrlList(java.util.Collections.singletonList(video.localUri));
             return;
@@ -605,22 +606,26 @@ public class VideoLoaderController extends BasePlayerController {
                             : io.reactivex.rxjava3.core.Observable.empty())), clock);
         }
         mFormatInfoAction = request.subscribe(info -> {
-                               if (generation == mPlaybackGeneration) processFormatInfo(info);
-                           }, error -> {
-                               if (generation != mPlaybackGeneration || getPlayer() == null) return;
-                               mPreMediaRetry.clear(); // ordinary transport-error recovery owns this failure
-                               getPlayer().showProgressBar(false);
-                               // NEWTUBE(downloads): the network path failed, but a downloaded
-                               // copy of this very video is on the device - play that instead of
-                               // showing an outage. Online, the download never pre-empts streaming.
-                               String localCopy = VideoDownloads.localUriFor(video.videoId);
-                               if (localCopy != null && getPlayer() != null) {
-                                   video.localUri = localCopy;
-                                   getPlayer().openUrlList(java.util.Collections.singletonList(localCopy));
-                                   return;
-                               }
-                               mErrorFixerController.runFormatErrorAction(error);
-                           });
+            if (generation == mPlaybackGeneration) processFormatInfo(info);
+        }, error -> {
+            if (generation == mPlaybackGeneration) formatLookupFailed(video, error);
+        });
+    }
+
+    private void formatLookupFailed(Video video, Throwable error) {
+        PlaybackView player = getPlayer();
+        if (player == null) return;
+        mPreMediaRetry.clear();
+        Utils.removeCallbacks(mShowProgressBar);
+        player.showProgressBar(false);
+        // A local copy is a fallback only after the network path has failed.
+        String localCopy = VideoDownloads.localUriFor(video.videoId);
+        if (localCopy != null && !VideoDownloads.dropIfGone(localCopy)) {
+            video.localUri = localCopy;
+            player.openUrlList(java.util.Collections.singletonList(localCopy));
+            return;
+        }
+        mErrorFixerController.runFormatErrorAction(error);
     }
 
     private void processFormatInfo(MediaItemFormatInfo formatInfo) {
@@ -679,6 +684,7 @@ public class VideoLoaderController extends BasePlayerController {
         }
 
         if (formatInfo.isUnplayable()) {
+            Utils.removeCallbacks(mShowProgressBar);
             if (isEmbedPlayer()) {
                 player.finish();
                 return;
@@ -761,9 +767,15 @@ public class VideoLoaderController extends BasePlayerController {
         } else if (formatInfo.containsUrlFormats()) {
             Log.d(TAG, "Loading url list video. This is always LQ...");
             player.openProgressive(formatInfo);
+        } else if (song(getVideo()) && !isScheduledSong(getVideo(), formatInfo)) {
+            // Metadata with no usable route still counts as an emission for Rx's timeout.
+            // An ordinary track would poll as a premiere forever and Play had no retry.
+            formatLookupFailed(getVideo(), new SongResolution.Exhausted("No playable song source"));
+            return;
         } else {
             Log.d(TAG, "Empty format info received. Seems future live translation. No video data to pass to the player.");
             player.setTitle(formatInfo.getPlayabilityReason());
+            Utils.removeCallbacks(mShowProgressBar);
             player.showProgressBar(false);
             // NEWTUBE(upcoming-poll): every poll re-runs the whole open; the watch page already
             // shows this video's /next from the first one (or its eager fetch is in flight).
@@ -774,6 +786,11 @@ public class VideoLoaderController extends BasePlayerController {
         }
 
         player.showBackground(bgImageUrl); // remove bg (if video playing) or set another bg
+    }
+
+    static boolean isScheduledSong(Video video, MediaItemFormatInfo info) {
+        return video.isUpcoming || info.isLive() || info.isLiveContent()
+                || LiveStartPollPolicy.scheduledStartMs(info) > 0;
     }
 
     private void reloadVideo(int delayMs) {
@@ -924,7 +941,7 @@ public class VideoLoaderController extends BasePlayerController {
     private void disposeActions() {
         MediaServiceManager.instance().disposeActions();
         RxHelper.disposeActions(mFormatInfoAction);
-        Utils.removeCallbacks(mReloadVideo, mLoadNext, mLoadNextPastUnplayable, mRestartEngine,
+        Utils.removeCallbacks(mShowProgressBar, mReloadVideo, mLoadNext, mLoadNextPastUnplayable, mRestartEngine,
                 mMetadataSync, mNextPrefetchDue, mShortsNextRetry);
         mUpcomingPollDueAtMs = 0; // NEWTUBE(upcoming-poll): its reload was just removed above
     }

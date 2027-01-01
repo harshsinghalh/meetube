@@ -56,6 +56,12 @@ internal class SessionTrace(val number: Long, val revision: Long, private val cl
     var basic = false
         private set
     private var problem: String? = null
+    private var optionalRejected = false
+
+    // Never replay typed tasks or treat an account, platform, timing or
+    // transport error as a request for a weaker set of controls.
+    @Synchronized fun canTryBasic(): Boolean =
+        voice && !basic && cleaned && !cleanupError && failure == Failure.SCHEMA && optionalRejected
 
     // The provider may echo the entire offer. Accept only exact local names
     // supplied by the embedded protocol, never the server's raw message.
@@ -67,6 +73,8 @@ internal class SessionTrace(val number: Long, val revision: Long, private val cl
             "reasoning_effort", "command_extensions", "drawing", "transport", "sdp", "dcid" -> field
             else -> "other"
         }
+        optionalRejected = kind != "missing_required_parameter" &&
+            safe in setOf("reasoning_effort", "command_extensions", "keyboard", "drawing", "previews")
         problem = "validation=$kind field=$safe"
     }
     var voice = true
