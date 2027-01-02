@@ -1,7 +1,9 @@
 package com.newtube.mobile.ui.meetune;
 
+import com.newtube.mobile.stems.StemPanel;
 import android.app.Activity;
 import android.content.Context;
+import com.newtube.mobile.ui.aurora.ArtworkWash;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -51,7 +53,7 @@ public final class JoiStage extends FrameLayout {
     private final LinearLayout chips, source;
     private final JoiButton star, add, play, shuffle, miniPlay, next, menu, back;
     private final ImageView thumb;
-    private final View mini, divider, progress, hable;
+    private final View mini, divider, progress, hable, stem;
     private final JoiDock dock;
     private final boolean card, showProgress;
     private final int washStyle, tap;
@@ -160,6 +162,9 @@ public final class JoiStage extends FrameLayout {
         else dock.setVisibility(GONE);
         hable = c instanceof Activity activity ? com.newtube.mobile.ui.hable.Hable.shortcut(activity) : null;
         if (hable != null) addView(hable);
+        stem = c instanceof android.app.Activity host ? StemPanel.button(host, StemPanel.TUNE) : null;
+        if (stem != null) addView(stem);
+        mixShortcut(com.newtube.mobile.ui.meetune.MeeTune.playerButton(c, "stemfusion"));
         mini = new View(c);
         addView(mini);
         mini.setContentDescription("Open Now Playing");
@@ -329,9 +334,14 @@ public final class JoiStage extends FrameLayout {
         }
     }
 
-    public void update(boolean playing, boolean liked, long position, long duration, CharSequence codec) {
+    /** Keep the icon and TalkBack action current even between display frames. */
+    public void showTransport(boolean playing) {
         miniPlay.icon(playing ? Icon.PAUSE : Icon.PLAY);
         play.icon(playing ? Icon.PAUSE : Icon.PLAY);
+    }
+
+    public void update(boolean playing, boolean liked, long position, long duration, CharSequence codec) {
+        showTransport(playing);
         if (liked != favourite) {
             favourite = liked;
             star.icon(liked ? Icon.STARRED : Icon.STAR);
@@ -350,6 +360,12 @@ public final class JoiStage extends FrameLayout {
     private void shuffleState() {
         shuffled = MeeTune.shuffle(getContext());
         shuffle.style(palette, shuffled, false);
+    }
+
+    private final ArtworkWash transition = new ArtworkWash();
+
+    public void rememberWash() {
+        if (palette != null && isShown()) transition.remember(paint, palette.ink);
     }
 
     public void colour(int sample) {
@@ -386,6 +402,10 @@ public final class JoiStage extends FrameLayout {
         gradientStart = -1;
         requestLayout();
         invalidate();
+    }
+
+    public void mixShortcut(boolean show) {
+        if (stem != null) stem.setVisibility(show ? VISIBLE : GONE);
     }
 
     public void updateDestination() {
@@ -439,6 +459,8 @@ public final class JoiStage extends FrameLayout {
         if (hable != null) at(hable, right-dp(menu.getVisibility()==VISIBLE ? 98 : 48),
                 topInset+dp(4), dp(48), dp(48));
         at(back,edge,topInset+dp(6),dp(44),dp(44));
+        if (stem != null) at(stem,edge+(back.getVisibility()==VISIBLE ? dp(50) : 0),
+                topInset+dp(4),dp(48),dp(48));
         int size = Math.min(dp(48), w/7);
         y -= size+dp(12);
         cy = y + size/2;
@@ -487,5 +509,6 @@ public final class JoiStage extends FrameLayout {
 
     @Override protected void onDraw(Canvas canvas) {
         canvas.drawRect(0,fadeStart,getWidth(),getHeight(),paint);
+        transition.draw(canvas, this, fadeStart, palette.ink);
     }
 }

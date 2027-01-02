@@ -1,0 +1,9 @@
+final-results
+AURORA_HOST_CANVAS effect=AUTUMN width=405 height=522 n=240 median_us=2682 p95_us=3493 p99_us=6891
+AURORA_HOST_CANVAS effect=OCEAN width=405 height=522 n=240 median_us=2461 p95_us=2950 p99_us=3762
+new-focused-results
+AURORA_HOST_CANVAS effect=AUTUMN width=405 height=522 n=240 median_us=7871 p95_us=22013 p99_us=34975
+AURORA_HOST_CANVAS effect=OCEAN width=405 height=522 n=240 median_us=4020 p95_us=6139 p99_us=13822
+lighting-results
+AURORA_HOST_CANVAS effect=AUTUMN width=405 height=522 n=240 median_us=2796 p95_us=7055 p99_us=22505
+AURORA_HOST_CANVAS effect=OCEAN width=405 height=522 n=240 median_us=2539 p95_us=4373 p99_us=23707

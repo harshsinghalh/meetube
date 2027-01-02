@@ -1,0 +1,8 @@
+package: name='io.github.harshsinghalh.meetube.lighting' versionCode='10026' versionName='1.0.26 Lighting'
+sdkVersion:'29'
+native-code: 'arm64-v8a'
+Signer #1 certificate SHA-256 digest: 32fdbc9099baba6726b2e3d133d611d3539445df5e9d6eb71f86b6384d425055
+package: name='io.github.harshsinghalh.meetube.lighting' versionCode='10027' versionName='1.0.27 Lighting'
+sdkVersion:'29'
+native-code: 'arm64-v8a'
+Signer #1 certificate SHA-256 digest: 32fdbc9099baba6726b2e3d133d611d3539445df5e9d6eb71f86b6384d425055

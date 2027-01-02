@@ -253,6 +253,7 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
                     SessionDescription(SessionDescription.Type.ANSWER, answer.sdp())) }.await()
                 step(Stage.REMOTE_DESCRIPTION)
             } catch (e: SkydiveSignaling.Status) {
+                if (e.validation.isNotEmpty()) trace.validation(e.validation, e.field)
                 val cause = when {
                     e.usageLimited() -> Failure.LIMIT
                     e.accessDenied() -> Failure.ACCESS

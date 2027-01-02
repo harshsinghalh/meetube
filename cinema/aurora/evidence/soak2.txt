@@ -1,0 +1,5 @@
+TLS, key denial, strict schema, redirect and SHA-256 verified MP4 tunnel: 13921 bytes
+Local processing shape and silent MP3 conversion: 17309 bytes
+Expired tunnel and rate limit verified
+{"verified_after_restart":30,"elapsed_ms":232910,"p50_ms":362.42,"p95_ms":801.61,"max_ms":904.98}
+81 redacted edge events

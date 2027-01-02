@@ -327,6 +327,26 @@ public class MeeTuneKaraokeTest {
     }
 
     @Test
+    public void stalledStartupReturnsAcceptedPcmAndDisablesOnlyTheOldModel() throws Exception {
+        enable(removeLeft);
+        processor = newProcessor();
+        processor.configure(new AudioProcessor.AudioFormat(RATE, 2, C.ENCODING_PCM_16BIT));
+        processor.flush();
+        ByteBuffer input = buffer(4);
+        input.putShort((short)-567).putShort((short)321).flip();
+        ByteBuffer expected = input.duplicate();
+        processor.queueInput(input);
+        assertTrue(MeeTuneKaraoke.isPreparing());
+        var start = processor.getClass().getDeclaredField("mPrepareStartNs");
+        start.setAccessible(true);
+        start.setLong(processor, System.nanoTime() - TimeUnit.SECONDS.toNanos(9));
+        assertEquals(expected, processor.getOutput());
+        assertFalse(MeeTuneKaraoke.isPreparing());
+        assertFalse(MeeTuneKaraoke.isOn());
+        assertEquals(-100, MeeTuneKaraoke.balance());
+    }
+
+    @Test
     public void failedModelDuringPreparationAllowsRawDrain() throws Exception {
         CountDownLatch failed = new CountDownLatch(1);
         enable((input, t) -> {

@@ -24,9 +24,11 @@ final class ProfileData {
 
     /** Deletes everything kept under {@code scope}; the main profile's (an empty one) can't be. */
     static void wipe(@NonNull Context context, @NonNull String scope) {
-        if (scope.isEmpty()) {
+        if (!scope.matches("p[0-9]+~")) {
             return;
         }
+        com.newtube.mobile.meesave.MeeSave.eraseProfile(context, scope);
+        FileHelpers.delete(new File(context.getCacheDir(), scope + "mee-motion-v1"));
         for (String dir : DIRS) {
             File[] files = new File(context.getFilesDir(), dir).listFiles((parent, name) -> name.startsWith(scope));
             for (File file : files != null ? files : new File[0]) {

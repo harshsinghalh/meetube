@@ -40,6 +40,8 @@ public final class KaraokeEngine {
     private long separationStart;
     private boolean rescheduling;
     private int wetLevel; // Weight for the next frame, from 0 (raw) to FADE_FRAMES - 1.
+    private int balance = -FADE_FRAMES; // -1 accompaniment, 0 original, +1 vocal residual
+    private int desired = -FADE_FRAMES;
     private volatile long generation;
     private boolean ended;
     private boolean released;
@@ -111,7 +113,13 @@ public final class KaraokeEngine {
     }
 
     public synchronized int read(float[] outInterleaved, int maxFrames) {
-        return readFrames(outInterleaved, maxFrames, !failed && !drainingRaw);
+        return readBalanced(outInterleaved, maxFrames, -100);
+    }
+
+    synchronized int readBalanced(float[] out, int frames, int percent) {
+        desired = Math.max(-100, Math.min(100, percent)) * FADE_FRAMES / 100;
+        if (readPosition == separationStart && wetLevel == 0) balance = desired;
+        return readFrames(out, frames, !failed && !drainingRaw);
     }
 
     public synchronized int readRaw(float[] outInterleaved, int maxFrames) {
@@ -139,10 +147,19 @@ public final class KaraokeEngine {
                 }
                 int i = 2 * (int) (pos - readPosition);
                 float wet = wetLevel / (float) (FADE_FRAMES - 1);
+                // Move one step per stereo frame. Both channels receive the same
+                // ramp, even if the user changes direction in the middle of a drag.
+                balance += Integer.compare(desired, balance);
+                float mixAmount = balance / (float) FADE_FRAMES;
                 for (int ch = 0; ch < 2; ch++) {
                     float instrumental = ready.sample(pos, ch);
-                    out[i + ch] = wetLevel == FADE_FRAMES - 1 ? instrumental
-                            : out[i + ch] + wet * (instrumental - out[i + ch]);
+                    float raw = out[i + ch];
+                    // ready is the backing, aligned to the original PCM. Derive
+                    // the vocal residual only at playback, never in the cache.
+                    float result = balance == -FADE_FRAMES ? instrumental
+                            : mixAmount < 0 ? raw + mixAmount * (raw - instrumental)
+                            : raw - mixAmount * instrumental;
+                    out[i + ch] = wetLevel == FADE_FRAMES - 1 ? result : raw + wet * (result - raw);
                 }
                 if (separating) {
                     wetLevel = Math.min(FADE_FRAMES - 1, wetLevel + 1);

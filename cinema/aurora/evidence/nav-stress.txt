@@ -1,0 +1,16 @@
+05022b1719590aba1f7d5b8bc15e06dd09c1fa2c189e98e76de477dd4ec925d1  Lighting-1.0.26-debug.apk
+Linux (none) 6.12.117+deb13-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.12.117-1 (2026-11-12) x86_64 GNU/Linux
+  1.695 I Choreographer: Skipped 57 frames!  The application may be doing too much work on its main thread.
+  1.829 Drawn("id.tinydroid.home/id.tinydroid.home.Home")
+ 23.296 Drawn("io.github.harshsinghalh.meetube.debug/com.newtube.mobile.meesave.MeeSaveActivity")
+ 59.812 mem : rss 18408 KiB, pss 18390 KiB, private dirty 18368 KiB, file 6 KiB, java heap 2710 KiB, 5152 classes, 9031863 insns, 25 threads, 0 pictures of video, 30 changes of the screen, 0 video pictures, 322 KiB of photos
+ 81.974 I Choreographer: Skipped 41 frames!  The application may be doing too much work on its main thread.
+ 93.694 I Choreographer: Skipped 32 frames!  The application may be doing too much work on its main thread.
+132.653 jank rapid: 3080 pictures, ms of work for each: mean 15.77, half 8.94, 95% 31.02, worst 340.41; drawing 13.19; late 332; together 48574 ms; from a touch to the next picture: mean 66.1 ms, worst 114.9; seen 88.1 a second, 6% uneven, 12.4 ms off; for helpers 0 ms; overdue 831, over 50 ms 90, longest 340.5 ms
+132.657 main rapid: ms of the main thread for each picture on its way to the screen: mean 13.15, 95% 21.56, 99% 193.55, worst 333.98; painting: mean 12.54, 95% 20.53, 99% 191.95, worst 333.20
+132.674 mem : rss 16120 KiB, pss 16106 KiB, private dirty 16088 KiB, file 6 KiB, java heap 2806 KiB, 5153 classes, 43143130 insns, 24 threads, 0 pictures of video, 3110 changes of the screen, 0 video pictures, 337 KiB of photos
+134.325 Drawn("io.github.harshsinghalh.meetube.debug/com.newtube.mobile.meesave.MeeSaveActivity")
+143.825 Drawn("io.github.harshsinghalh.meetube.debug/com.newtube.mobile.meesave.MeeSaveActivity")
+153.962 mem : rss 19192 KiB, pss 19154 KiB, private dirty 19112 KiB, file 6 KiB, java heap 3005 KiB, 5172 classes, 47748691 insns, 23 threads, 0 pictures of video, 3128 changes of the screen, 0 video pictures, 316 KiB of photos
+TINY-RESULT 0
+TINY-END

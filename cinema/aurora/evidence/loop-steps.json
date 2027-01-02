@@ -1,0 +1,34 @@
+{
+  "autumn": {
+    "frames": 480,
+    "seconds": 16.0,
+    "rate": "30/1",
+    "median_step": 0.24457,
+    "p99_step": 0.39801,
+    "largest_step": 0.45259,
+    "wrap_step": 0.30032,
+    "source": {
+      "frames": 480,
+      "median_rgb_step": 0.2207,
+      "p99_rgb_step": 0.35054,
+      "largest_rgb_step": 0.39027,
+      "wrap_rgb_step": 0.21079
+    }
+  },
+  "ocean": {
+    "frames": 480,
+    "seconds": 16.0,
+    "rate": "30/1",
+    "median_step": 0.08214,
+    "p99_step": 0.20062,
+    "largest_step": 0.2143,
+    "wrap_step": 0.19279,
+    "source": {
+      "frames": 480,
+      "median_rgb_step": 0.06774,
+      "p99_rgb_step": 0.14781,
+      "largest_rgb_step": 0.15094,
+      "wrap_rgb_step": 0.07481
+    }
+  }
+}

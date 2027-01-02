@@ -40,6 +40,9 @@ public final class EmbeddedOtt implements View.OnAttachStateChangeListener, Play
         com.newtube.mobile.ui.hable.Hable.ott = com.euthopiar.HableOtt::command;
         com.newtube.mobile.ui.hable.Hable.install(app);
         HostHooks.hable = com.newtube.mobile.ui.hable.Hable::shortcut;
+        HostHooks.stems = a -> com.newtube.mobile.stems.StemPanel.button(a, com.newtube.mobile.stems.StemPanel.OTT);
+        HostHooks.stemProcessor = () -> new com.newtube.mobile.stems.StemAudio(true);
+        HostHooks.resetMix = () -> com.newtube.mobile.stems.StemPanel.reset(com.newtube.mobile.stems.StemPanel.OTT);
         HostHooks.studioFont = com.liskovsoft.smartyoutubetv2.tv.R.font.app_plus_jakarta_sans_medium;
         HostHooks.grade = com.newtube.mobile.ui.vision.Vision::bind;
         HostHooks.vision = com.newtube.mobile.ui.vision.Vision::open;

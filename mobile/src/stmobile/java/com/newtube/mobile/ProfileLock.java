@@ -87,6 +87,17 @@ public final class ProfileLock implements Application.ActivityLifecycleCallbacks
         return since >= 0 && now - since > AWAY_MS;
     }
 
+    /** Check before opening a private companion activity in another process.
+     * No host Activity.onStart arrives there to expire a previous unlock. */
+    public static boolean needsUnlockForCompanion(@NonNull android.content.Context context) {
+        ProfileLock monitor = sInstance;
+        if (monitor != null && monitor.mStarted.isEmpty()
+                && isLongAway(monitor.mAwaySince, SystemClock.elapsedRealtime())) {
+            Profiles.sUnlocked = false;
+        }
+        return sPicking || Profiles.needsUnlock(context);
+    }
+
     private void cover(Activity activity, boolean ask) {
         // MeeTune's lock screen lies over the phone's own: it shows the song and lets nobody in.
         boolean lockScreen = activity instanceof MobileActivity && ((MobileActivity) activity).showsLockScreen();

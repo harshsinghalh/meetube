@@ -1,6 +1,12 @@
 // The forwarding sink API must match the Media3 packaged with the integrated player.
 project.ext.media3Version = "1.11.1"
 dependencies {
+    // Keep the Android-specific security floor local to the mobile fork.
+    constraints {
+        stmobileImplementation('com.google.guava:guava:33.7.2-android') {
+            because 'GHSA-xxph-c9ww-hj94'
+        }
+    }
     stmobileImplementation 'androidx.media3:media3-effect:1.11.1'
     stmobileImplementation 'androidx.media3:media3-inspector:1.11.1'
     stmobileImplementation 'androidx.media3:media3-transformer:1.11.1'
@@ -25,8 +31,8 @@ android.sourceSets.androidTest.java.srcDir '../cinema/src/androidTest/java'
 // Standalone Lighting installs alongside Cinema and has its own signing key.
 if (project.hasProperty('lighting')) {
     android.productFlavors.stmobile {
-        versionCode 10025
-        versionName '1.0.25 Lighting'
+        versionCode 10027
+        versionName '1.0.27 Lighting'
     }
     android.buildTypes.release {
         applicationIdSuffix '.lighting'
@@ -99,4 +105,11 @@ if (project.hasProperty('embeddedAether')) {
 
 if (findProject(':joyride') != null) {
     dependencies { stmobileImplementation project(':joyride') }
+}
+
+// Robolectric closes MediaStore file descriptors through libcore's java.io bridge on JDK 21.
+tasks.withType(Test).configureEach {
+    if (name == 'testStmobileDebugUnitTest') {
+        jvmArgs '--add-opens=java.base/java.io=ALL-UNNAMED'
+    }
 }

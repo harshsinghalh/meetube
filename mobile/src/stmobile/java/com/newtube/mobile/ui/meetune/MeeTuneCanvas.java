@@ -66,6 +66,12 @@ public final class MeeTuneCanvas {
         /** 0: the whole clip. */
         public final long endMs;
 
+        /** A validated MP4 in the private Aurora cache. Never an external network location. */
+        public static Clip localArtwork(android.net.Uri file) {
+            if (!"file".equals(file.getScheme())) throw new IllegalArgumentException("Expected a local clip");
+            return new Clip(file.toString(), 0, 0);
+        }
+
         Clip(String uri, long startMs, long endMs) {
             this.uri = uri;
             this.startMs = startMs;

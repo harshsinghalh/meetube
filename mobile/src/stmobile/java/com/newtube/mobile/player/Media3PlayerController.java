@@ -747,8 +747,15 @@ public class Media3PlayerController implements Player.Listener {
             return;
         }
 
-        if (mFadingOut) { // still easing the last song out: open after it
-            mPendingOpen = () -> openMediaSource(mediaSource, netPathType);
+        // resetPlayerState can itself START an asynchronous stop (e.g. a replacement
+        // source for the same song). Never prepare a new item under that stop. A later
+        // reset invalidates this continuation just like an off-main source build.
+        if (!mFadingOut && mediaSource != null) resetPlayerState();
+        if (mFadingOut) {
+            // A new asynchronous build may start while the old item is still fading.
+            // The pending open must not invalidate a newer build by resetting again.
+            mPendingOpen = mOpenGeneration.guard(mOpenGeneration.next(), "switch-fade",
+                    () -> openMediaSource(mediaSource, netPathType));
             return;
         }
 
@@ -759,7 +766,6 @@ public class Media3PlayerController implements Player.Listener {
             return;
         }
 
-        resetPlayerState(); // same video-artifact fix as the legacy controller
         mSabrSourceActive = "sabr-vod".equals(netPathType);
 
         if (mTrackAdapter != null) {
@@ -1156,6 +1162,8 @@ public class Media3PlayerController implements Player.Listener {
         if (play && mFadingPause) {
             mFadingPause = false; // changed its mind mid-fade: rise again from where it is
             ramp(true, PLAY_IN_MS, null);
+            // A headset or audio-focus change may already have paused the engine.
+            if (!mPlayer.getPlayWhenReady()) mPlayer.setPlayWhenReady(true);
             return;
         }
         if (!play && smooth && mPlayer.isPlaying()) {
@@ -1164,8 +1172,8 @@ public class Media3PlayerController implements Player.Listener {
             mFadeInArmed = false;
             ramp(false, PAUSE_OUT_MS, () -> {
                 mFadingPause = false;
-                if (mPlayer != null) mPlayer.setPlayWhenReady(false);
                 armFadeIn(PLAY_IN_MS);
+                if (mPlayer != null) mPlayer.setPlayWhenReady(false);
             });
             return;
         }
@@ -1392,6 +1400,10 @@ public class Media3PlayerController implements Player.Listener {
 
         stopSwitchFade();
         mPendingOpen = null;
+        // A new engine must not inherit the former engine's zero crossfade gain.
+        // Leave the independent voice-over mix and user volume to their owners.
+        mExternalFade = false;
+        mFadeGain = 1f;
         mOutputHandler.removeCallbacksAndMessages(null);
         if (audioManager() != null) {
             audioManager().unregisterAudioDeviceCallback(mOutputs);
@@ -1836,6 +1848,9 @@ public class Media3PlayerController implements Player.Listener {
     }
 
     public void setFadeGain(float gain) {
+        // An automix tick can arrive after a manual song change or pause. Cancelling
+        // that ramp would strand its pending open or swallow the user's pause.
+        if (mFadingOut || mFadingPause) return;
         if (gain >= 1f && !mExternalFade) {
             return; // the crossfade resetting a fade it never started: leave a song-change fade running
         }

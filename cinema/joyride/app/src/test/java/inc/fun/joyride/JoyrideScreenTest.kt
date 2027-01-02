@@ -2,6 +2,9 @@ package inc.`fun`.joyride
 
 import android.app.Application
 import android.content.Context
+import android.os.Looper
+import com.newtube.mobile.ui.hable.JoyrideProfileGate
+import org.robolectric.Shadows.shadowOf
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
@@ -81,11 +84,25 @@ class JoyrideScreenTest {
         }
     }
 
+    @Test fun blockedHostProfileCannotOpenSetupOrRequestCapture() {
+        JoyrideProfileGate.approved = false
+        Robolectric.buildActivity(MainActivity::class.java).setup().use { host ->
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(host.get().isFinishing)
+            assertFalse(MainActivity.inFront)
+            assertNull(shadowOf(host.get()).nextStartedActivityForResult)
+        }
+    }
+
     @Test fun privateLandingShowsConsentAndBrowserButtonWithoutInlineCredentials() {
+        JoyrideProfileGate.approved = true
         val app = RuntimeEnvironment.getApplication()
         app.getSharedPreferences("joyride_setup", Context.MODE_PRIVATE).edit().putBoolean("welcomed", true).commit()
         Robolectric.buildActivity(MainActivity::class.java).setup().use { host ->
+            shadowOf(Looper.getMainLooper()).idle()
             val screen = host.get()
+            assertFalse(screen.isFinishing)
+            assertTrue(MainActivity.inFront)
             assertFalse(ChatLogin(screen).signedIn)
             val content = screen.findViewById<ViewGroup>(android.R.id.content)
             for ((w,h) in listOf(360 to 780, 320 to 600, 720 to 360)) {

@@ -683,6 +683,16 @@ public final class MeeTune {
         });
     }
 
+    /** An app-owned MediaStore song follows the normal local track, queue and artwork path. */
+    public static void playSaved(Context context, android.net.Uri uri, String name) {
+        MusicApi.Item item = new MusicApi.Item();
+        item.kind = MusicApi.SONG;
+        item.videoId = "local:" + android.content.ContentUris.parseId(uri);
+        item.title = name;
+        item.art = MeeTuneLocal.art(item.videoId);
+        play(context, item);
+    }
+
     static void play(Context context, MusicApi.Item item) {
         play(context, item, 0);
     }

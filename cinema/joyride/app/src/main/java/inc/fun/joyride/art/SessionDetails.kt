@@ -115,7 +115,7 @@ internal object SessionDetails {
     }
 
     fun sheet(context: Context, message: String, preview: String,
-        copy: () -> Unit, local: () -> Unit, close: () -> Unit): ScrollView {
+        copy: () -> Unit, local: () -> Unit, close: () -> Unit, retry: (() -> Unit)? = null): ScrollView {
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(context.dp(20), context.dp(20), context.dp(20), context.dp(16))
@@ -134,6 +134,10 @@ internal object SessionDetails {
         }
         add(line("Session details", 21f, true).apply { isAccessibilityHeading = true }, 0)
         add(line(message, 15f, false))
+        if (retry != null) {
+            add(line("Skydive rejected an optional feature. Try voice once without drawing or extra controls. Android will ask to share again.", 15f, false))
+            add(action(context, "Review basic voice sharing", true, retry))
+        }
         add(line("Only the following device and connection details will be copied.", 14f, false), 18)
         add(line(preview, 13f, false).apply {
             typeface = Typeface.MONOSPACE
@@ -151,10 +155,11 @@ internal object SessionDetails {
     }
 
     fun show(host: Activity, reason: String, report: String,
-        copy: () -> Unit, local: () -> Unit, dismissed: () -> Unit): AlertDialog {
+        copy: () -> Unit, local: () -> Unit, retry: (() -> Unit)?, dismissed: () -> Unit): AlertDialog {
         val dialog = AlertDialog.Builder(host).create()
         dialog.setView(sheet(host, reason, report, { copy(); dialog.dismiss() },
-            { dialog.dismiss(); local() }, dialog::dismiss), 0, 0, 0, 0)
+            { dialog.dismiss(); local() }, dialog::dismiss,
+            retry?.let { run -> { dialog.dismiss(); run() } }), 0, 0, 0, 0)
         dialog.setOnDismissListener { dismissed() }
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         dialog.show()

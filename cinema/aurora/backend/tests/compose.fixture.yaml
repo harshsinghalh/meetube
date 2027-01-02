@@ -1,0 +1,51 @@
+# Test-only overlay. Never use alongside the online overlay.
+services:
+  edge:
+    networks:
+      private:
+        aliases: [edge.test]
+  api:
+    secrets: [fixture_chain, tls_chain]
+    environment:
+      NODE_EXTRA_CA_CERTS: /run/secrets/fixture_chain
+      TUNNEL_LIFESPAN: "5"
+    depends_on: [fixture]
+  fixture:
+    image: nginx:1.29.6-alpine@sha256:f46cb72c7df02710e693e863a983ac42f6a9579058a59a35f1ae36c9958e4ce0
+    networks:
+      private:
+        aliases: [api.streamable.com]
+    user: "101:101"
+    environment:
+      HTTP_PROXY: ""
+      HTTPS_PROXY: ""
+      FTP_PROXY: ""
+      ALL_PROXY: ""
+      NO_PROXY: localhost,127.0.0.1
+      http_proxy: ""
+      https_proxy: ""
+      ftp_proxy: ""
+      all_proxy: ""
+      no_proxy: localhost,127.0.0.1
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "0"
+    entrypoint: [nginx]
+    command: [-g, "daemon off;"]
+    pids_limit: 32
+    mem_limit: 64m
+    cpus: 0.25
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    volumes:
+      - ./tests/fixture.conf:/etc/nginx/nginx.conf:ro
+    secrets: [fixture_chain, fixture_key, fixture_media]
+secrets:
+  fixture_chain:
+    file: ${AURORA_SECRET_DIR}/fixture.pem
+  fixture_key:
+    file: ${AURORA_SECRET_DIR}/fixture.key
+  fixture_media:
+    file: ${AURORA_SECRET_DIR}/sample.mp4

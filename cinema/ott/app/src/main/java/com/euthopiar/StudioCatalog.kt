@@ -62,6 +62,7 @@ internal object StudioCatalog {
             toggle("years","Year badge",false)
         ),
         "Player" to listOf(
+            toggle("stemShortcut","StemFusion button",true,"Show the audio mixer on player controls."),
             toggle("alwaysCaption","Always show caption button",false,"Keep a CC shortcut on screen when playback controls hide. Hidden while locked or in picture-in-picture."),
             pick("hide","Hide controls after",0,"3.5 seconds","2 seconds","5 seconds","8 seconds","Manual"),
             pick("buttonSize","Glass button size",1,"Compact","Standard","Large"),

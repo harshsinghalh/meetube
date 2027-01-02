@@ -717,7 +717,7 @@ public class SuggestionsController extends BasePlayerController {
 
         // MediaStore IDs are private to this device. They have no remote watch document.
         // Downloads with a real video ID still get their online metadata.
-        if (video.videoId != null && video.videoId.startsWith("local:")) {
+        if (Video.localOnlyId(video.videoId)) {
             return;
         }
 

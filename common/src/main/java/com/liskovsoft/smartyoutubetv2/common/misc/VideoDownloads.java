@@ -30,6 +30,10 @@ public final class VideoDownloads {
 
         void requestDownload(Context context, Video video);
 
+        /** Optional alternate link workflow. Clients without it retain the original picker. */
+        default String linkActionTitle(Context context, Video video) { return null; }
+        default void openLink(Context context, Video video) {}
+
         /** Cards for the Downloads section, newest first; the SAME instances across calls. */
         List<Video> listSectionVideos();
 
@@ -50,6 +54,8 @@ public final class VideoDownloads {
     public static void setHandler(@Nullable Handler handler) {
         sHandler = handler;
     }
+
+    @Nullable public static Handler linkHandler() { return sHandler; }
 
     public static boolean isAvailable() {
         return sHandler != null;

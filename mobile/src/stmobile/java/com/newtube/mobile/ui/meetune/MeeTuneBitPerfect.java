@@ -32,7 +32,10 @@ public final class MeeTuneBitPerfect {
     private static final AudioAttributes MEDIA = new AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA).build();
     @Nullable
-    private static AudioDeviceInfo sRequested;
+    private static volatile AudioDeviceInfo sRequested;
+
+    /** Audio-thread read. Device enumeration remains on the sink configuration path. */
+    public static boolean requested() { return sRequested != null; }
 
     private MeeTuneBitPerfect() {
     }

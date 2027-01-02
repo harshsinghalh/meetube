@@ -530,6 +530,16 @@ public final class MeeTuneSongMenu {
             MeeTune.queue(a, item, false);
             MobileSnackbar.show(a, R.string.meetune_queued);
         });
+        row(content, R.drawable.ic_meetune_ambient, a.getString(R.string.aurora_artwork_title), null, () -> {
+            popup.dismiss();
+            com.newtube.mobile.ui.aurora.ArtworkSettings.show(a, item.videoId);
+        });
+        if (!MeeTuneLocal.is(item.videoId) && com.newtube.mobile.meesave.MeeSaveEntry.accepts(a, MeeTune.video(item))) {
+            row(content, R.drawable.ic_meetune_download, a.getString(R.string.meesave_name), null, () -> {
+                popup.dismiss();
+                com.newtube.mobile.meesave.MeeSaveEntry.open(a, MeeTune.video(item), true);
+            });
+        }
         com.newtube.mobile.downloads.DownloadItem saved = MeeTune.songDownload(a, item.videoId);
         if (saved != null) { // already on the phone (or coming): its Delete instead of a second Download
             row(content, R.drawable.ic_meetune_delete, a.getString(R.string.mobile_download_delete), null, () -> {

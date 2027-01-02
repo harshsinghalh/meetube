@@ -21,6 +21,12 @@ object HableOtt {
         val create = HostHooks.hable ?: return
         val owner = LocalContext.current.findActivity() ?: return
         AndroidView(factory = { create.apply(owner) }, modifier = modifier)
+        val stem = HostHooks.stems
+        if (stem != null && LocalEffects.current.on("stemShortcut")) {
+            AndroidView(factory = { stem.apply(owner) }, modifier = modifier)
+        } else {
+            androidx.compose.runtime.LaunchedEffect(Unit) { HostHooks.resetMix.run() }
+        }
     }
 
     @Composable

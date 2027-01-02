@@ -1,0 +1,29 @@
+{
+  "scope": "In-progress isolated proxy events since API restart, excludes startup tests. Counts are HTTP responses only.",
+  "since": "2026-12-31T05:16:07.475823139Z",
+  "sample_end": "2026-12-31T09:51:11+00:00",
+  "observed_seconds": 16504,
+  "docker_restart_count": 0,
+  "routes": [
+    {
+      "route": "resolve",
+      "http": 200,
+      "responses": 2063,
+      "bytes_min": 215,
+      "bytes_max": 259,
+      "proxy_seconds_p50": 0.011,
+      "proxy_seconds_p95": 0.057,
+      "proxy_seconds_max": 0.561
+    },
+    {
+      "route": "transfer",
+      "http": 200,
+      "responses": 2062,
+      "bytes_min": 13921,
+      "bytes_max": 13921,
+      "proxy_seconds_p50": 0.003,
+      "proxy_seconds_p95": 0.015,
+      "proxy_seconds_max": 0.168
+    }
+  ]
+}

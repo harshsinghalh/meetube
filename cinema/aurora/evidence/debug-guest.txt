@@ -1,0 +1,11 @@
+05022b1719590aba1f7d5b8bc15e06dd09c1fa2c189e98e76de477dd4ec925d1  Lighting-1.0.26-debug.apk
+Linux (none) 6.12.117+deb13-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.12.117-1 (2026-11-12) x86_64 GNU/Linux
+  1.696 I Choreographer: Skipped 56 frames!  The application may be doing too much work on its main thread.
+  1.854 Drawn("id.tinydroid.home/id.tinydroid.home.Home")
+ 30.032 Drawn("io.github.harshsinghalh.meetube.debug/com.newtube.mobile.meesave.MeeSaveActivity")
+128.906 jank nav: 104 pictures, ms of work for each: mean 37.20, half 10.13, 95% 209.29, worst 486.40; drawing 25.62; late 26; together 3869 ms; from a touch to the next picture: mean 114.7 ms, worst 251.1; seen 77.8 a second, 8% uneven, 8.6 ms off; for helpers 0 ms; overdue 34, over 50 ms 10, longest 612.2 ms
+128.908 main nav: ms of the main thread for each picture on its way to the screen: mean 25.68, 95% 111.70, 99% 413.71, worst 489.72; painting: mean 17.32, 95% 111.10, 99% 184.13, worst 227.41
+128.917 mem : rss 16900 KiB, pss 16890 KiB, private dirty 16876 KiB, file 6 KiB, java heap 2730 KiB, 5154 classes, 10075273 insns, 23 threads, 0 pictures of video, 148 changes of the screen, 0 video pictures, 337 KiB of photos
+143.413 mem : rss 17428 KiB, pss 17418 KiB, private dirty 17404 KiB, file 6 KiB, java heap 2698 KiB, 5154 classes, 12399541 insns, 23 threads, 0 pictures of video, 323 changes of the screen, 0 video pictures, 337 KiB of photos
+TINY-RESULT 0
+TINY-END

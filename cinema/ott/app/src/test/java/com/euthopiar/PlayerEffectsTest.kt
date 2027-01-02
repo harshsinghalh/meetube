@@ -242,8 +242,16 @@ class PlayerEffectsTopBarTest {
         ShadowChoreographer.setPaused(true)
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(20))
         val previous = HostHooks.hable
+        val oldMixer = HostHooks.stems
+        var mixes = 0
         var calls = 0
         try {
+            HostHooks.stems = java.util.function.Function { activity ->
+                android.view.View(activity).apply {
+                    contentDescription = "StemFusion audio mixer"
+                    setOnClickListener { mixes++ }
+                }
+            }
             HostHooks.hable = java.util.function.Function { activity ->
                 android.view.View(activity).apply {
                     contentDescription = "Ask Hable"
@@ -270,12 +278,22 @@ class PlayerEffectsTopBarTest {
                 fun pump() = repeat(23) {
                     Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20))
                 }
+                fun mixer() = root.descendants.filter { it.contentDescription == "StemFusion audio mixer" }.toList()
                 fun buttons() = root.descendants.filter { it.contentDescription == "Ask Hable" }.toList()
                 pump()
                 val hit = buttons().single()
                 assertEquals(96,hit.width)
                 assertTrue(hit.performClick())
                 assertEquals(1,calls)
+                val stem = mixer().single()
+                assertEquals(96,stem.width)
+                val first = IntArray(2)
+                val second = IntArray(2)
+                hit.getLocationInWindow(first)
+                stem.getLocationInWindow(second)
+                assertTrue(kotlin.math.abs(first[0]-second[0]) >= stem.width)
+                assertTrue(stem.performClick())
+                assertEquals(1,mixes)
                 val labels = root.descendants.filterIsInstance<RootForTest>().flatMap {
                     it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true)
                 }.mapNotNull { it.config.getOrNull(SemanticsActions.OnClick)?.label }.toList()
@@ -285,19 +303,23 @@ class PlayerEffectsTopBarTest {
                 locked = true
                 pump()
                 assertTrue(buttons().isEmpty())
+                assertTrue(mixer().isEmpty())
                 locked = false
                 scrubbing = true
                 pump()
                 assertTrue(buttons().isEmpty())
+                assertTrue(mixer().isEmpty())
                 scrubbing = false
                 pump()
                 assertEquals(1,buttons().size)
                 visible = false
                 pump()
                 assertTrue(buttons().isEmpty())
+                assertTrue(mixer().isEmpty())
             }
         } finally {
             HostHooks.hable = previous
+            HostHooks.stems = oldMixer
         }
     }
 }

@@ -1,0 +1,8 @@
+# Rollback and maintenance
+
+- Disable **Animate album covers** under Animated artwork to return to the prior player path. Clear the artwork cache to release imported files. Clear per-track choices or reset the defaults separately.
+- Pause or cancel transfers before changing servers. Clear the instance address and save to disconnect. Use the existing MeeTube picker independently. Removing a completed item from the list preserves the file. Delete only when the device owner intends to remove the actual media.
+- Select the original app mark and its original background to restore the launcher. Allow the launcher to refresh. Never uninstall or clear app storage as an icon repair.
+- To roll back the API, follow [the isolated deployment runbook](COBALT_DEPLOYMENT.md). In-flight tunnels may expire. Retry authorized jobs manually after restoring the approved host.
+- Keep the source base and the signed APK checksum for each release. Revert through a reviewed change on the Lighting branch, build with a higher version code and the same signing identity, and verify an in-place upgrade with representative profiles. Android does not normally permit downgrading a signed app. Preserve the extra journal and preference files when an older reader cannot understand them. No database downgrade or deletion is necessary.
+- Before updating upstream, check the app and both submodule commits, compare the provider schema and service registry, refresh both inventories, rescan dependencies and licenses, then rerun the fixture suite, full application build, offline device checks and physical-device timing tests. Preserve local artwork source and server opt-ins. Never auto-promote a lab artifact to the update channel.

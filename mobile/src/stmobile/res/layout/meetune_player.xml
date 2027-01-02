@@ -1024,6 +1024,35 @@
 
             </FrameLayout>
 
+            <FrameLayout
+                android:id="@+id/meetune_player_stemfusion_cell"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:visibility="gone">
+
+                <com.newtube.mobile.ui.common.GlassView
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_gravity="center"
+                    app:glassCornerRadius="999dp"
+                    app:glassOnGlass="true"
+                    app:glassTint="@color/meetune_player_glass">
+
+                    <ImageView
+                        android:id="@+id/meetune_player_stemfusion"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="StemFusion audio mixer"
+                        android:padding="12dp"
+                        android:src="@drawable/ic_stemfusion"
+                        android:tint="#D9FFFFFF" />
+
+                </com.newtube.mobile.ui.common.GlassView>
+
+            </FrameLayout>
+
         </LinearLayout>
 
 

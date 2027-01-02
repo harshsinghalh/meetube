@@ -13,6 +13,7 @@ JOY = ROOT / "cinema/joyride"
 APP = JOY / "app/src/main"
 HOST = "io.github.harshsinghalh.meetube.lighting"
 PREFIX = "inc.fun.joyride."
+GATE = "com.newtube.mobile.ui.hable.JoyrideProfileGate"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 MERGED = ROOT / ("mobile/build/intermediates/merged_manifest/stmobileRelease/"
                  "processStmobileReleaseMainManifest/AndroidManifest.xml")
@@ -41,6 +42,7 @@ def components(xml, gate="@bool/joyride_supported", local=False):
     for perm in ("FOREGROUND_SERVICE_MEDIA_PROJECTION", "FOREGROUND_SERVICE_MICROPHONE", "RECORD_AUDIO"):
         require("android.permission." + perm in grants, "missing " + perm)
     expected = {
+        GATE: ("receiver", None),
         PREFIX + "MainActivity": ("activity", None),
         HOST + ".WidgetStart": ("activity-alias", None),
         PREFIX + "StartWidget": ("receiver", None),
@@ -53,12 +55,18 @@ def components(xml, gate="@bool/joyride_supported", local=False):
         name = c.get(ANDROID + "name", "").replace("${applicationId}", HOST)
         if local and name.startswith("."):
             name = PREFIX + name[1:]
-        if not (name.startswith(PREFIX) or name == HOST + ".WidgetStart"):
+        if not (name.startswith(PREFIX) or name in (GATE, HOST + ".WidgetStart")):
             continue
         require(name in expected, "unexpected or duplicate component " + name)
         tag, permission = expected.pop(name)
         require(c.tag == tag and c.get(ANDROID + "enabled") == gate, name + " API gate")
         require(c.get(ANDROID + "exported") == ("true" if permission else "false"), name + " visibility")
+        if name == GATE:
+            require(c.get(ANDROID + "process") in (None, HOST) and not c.findall("intent-filter"),
+                    "profile gate must be private and in the host")
+        elif tag != "activity-alias":
+            require(c.get(ANDROID + "process") in (":joyride", HOST + ":joyride"),
+                    name + " must share the Joyride process")
         if permission:
             require(c.get(ANDROID + "permission") == permission, name + " permission")
         if tag in ("activity", "activity-alias"):
@@ -153,6 +161,7 @@ def packaged_code(apk):
         missing = {b"Linc/fun/joyride/" + n + b";" for n in (
             b"MainActivity", b"LoginCallback", b"ChatLogin", b"SignInService", b"skydive/SkydivePeer",
             b"skydive/SkydiveForeground", b"skydive/SkydiveWindows", b"skydive/SkydiveSignaling")}
+        missing.add(b"Lcom/newtube/mobile/ui/hable/JoyrideProfileGate;")
         for name in names:
             if re.fullmatch(r"classes\d*\.dex", name):
                 data = archive.read(name)

@@ -1,0 +1,592 @@
+{
+  "Joyride": [
+    {
+      "name": "inc.fun.joyride.AccessGuideTest",
+      "tests": [
+        "galaxyUsesTheMatchingMenuAndIconFamily",
+        "galaxyUsesMostRecentExampleFromAndroid17",
+        "androidVersionAloneDoesNotImplyOneUi"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "inc.fun.joyride.AccountRevisionTest",
+      "tests": [
+        "aLateRefreshCannotUndoSignOutOrReplaceAnotherAccount",
+        "requiresBoundedPrintableBearerData"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "inc.fun.joyride.BrowserReturnTest",
+      "tests": [
+        "authTabGetsOnlyTheCloseSignal",
+        "regularBrowserGetsInstructionsBeforeAppResumes",
+        "switchingRequestsAccountSelectionWithoutSkippingTheCallbackCheck",
+        "closingAuthTabReleasesListenerForRetry",
+        "denialDoesNotStartAnExchange"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "inc.fun.joyride.ControlsWaitTest",
+      "tests": [
+        "disabledServiceNeedsSetupEvenIfItWasPreviouslyEnabled",
+        "repeatedCallbacksDoNotExtendWaitOrStartAfterTimeout",
+        "enabledServiceResumesAfterRebindEvenAcrossRecreation",
+        "connectedServiceStartsImmediatelyAndOnlyOnce"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "inc.fun.joyride.JoyrideScreenTest",
+      "tests": [
+        "sessionDetailsRequireExplicitCopyAndRemainReachableInNarrowOrRotatedLayouts",
+        "localAndTextActionsAreIndependentAndNeverStartVoice",
+        "dismissingTheReminderNeverStartsOrRemembersScreenCapture",
+        "typedTaskDoesNotPersistOrStartWithoutExplicitReview",
+        "privateLandingShowsConsentAndBrowserButtonWithoutInlineCredentials",
+        "blockedHostProfileCannotOpenSetupOrRequestCapture"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "inc.fun.joyride.LoginCallbackTest",
+      "tests": [
+        "requiresOriginFormAndExactHttpRequest",
+        "interleavedBrowserFlowsNeverAcceptAnotherSessionsResponse",
+        "rejectsAmbiguousOrMalformedCallbacks",
+        "acceptsBrowserCallbacksAndDecodesEachPartOnlyOnce",
+        "onlyAnExplicitDenialForThisSessionMayCancel"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "inc.fun.joyride.PlayerLaunchTest",
+      "tests": [
+        "skippingSetupOrReturningLateDropsTheRequest",
+        "duplicateLifecycleEventsNeverReplayAStart",
+        "onlyANewExplicitTapCanAskForConsent"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "inc.fun.joyride.art.AppOrbitTest",
+      "tests": [
+        "reducedMotionShowsAllEightTilesAtRest",
+        "tapFlipsOneTileAndFlickMovesTheRing",
+        "tilesCircleJoyAndStayInsideTheStage"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "inc.fun.joyride.art.UnwrapTest",
+      "tests": [
+        "accessibleActivationAndReducedMotionReachTheSameGreeting",
+        "everyMeshHasFiniteNormalsAndValidTriangles",
+        "partialTearCanBePickedUpOnEitherSide",
+        "theCursorLandsOnItsOutlineAndBouncesTwice",
+        "introTapsAdvanceTheGreetingAndStillWaitForNext"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "inc.fun.joyride.skydive.ChannelStartupTest",
+      "tests": [
+        "transportFailureRacingDetailedRefusalCannotActivateOrFailTwice",
+        "framingDoesNotChangeAuthorityOrCorruptABorrowedBuffer",
+        "diagnosticContainsOnlyCountsAndFreezesOnStop",
+        "temporaryLossDuringStartupDefersCaptureAndCannotRestartIt",
+        "lostConnectionExpiresOnceAndStopRevokesPendingActivation"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "inc.fun.joyride.skydive.ChatCredentialsTest",
+      "tests": [
+        "bearerWorkspaceTakesPrecedenceOverOtherHints",
+        "absentMalformedOrUnsafeHintsUseOnlyTheBearer",
+        "legacySessionsSendTheActiveAccountRegardlessOfPlan",
+        "idTokenWorkspaceSurvivesStorageAndRefreshButNotAnotherLogin"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "inc.fun.joyride.skydive.CursorIdleTest",
+      "tests": [
+        "rocksSmoothlyAcrossTheLoopAndResetsWhenHidden",
+        "glidesAndTapsEaseOutAndBackEvenWhenInterrupted"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "inc.fun.joyride.skydive.EditorBindingTest",
+      "tests": [
+        "rejectPasswordsAndNonTextConnections",
+        "onlyTheBoundWindowAndAppCanUseTheConnection",
+        "restartingInputRetiresTheOldTargetEvenInTheSameWindow",
+        "navigateOnlyWhenTheEditorOffersFieldNavigation"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "inc.fun.joyride.skydive.InkMarksTest",
+      "tests": [
+        "secondCaptionStartsFirstBubblesExpiryTimerWhileSecondPersists",
+        "overlappingAndExcessCaptionsAreEvictedWhileStrokesPersist",
+        "singleCaptionStaysVisibleUntilExplicitlyCleared"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "inc.fun.joyride.skydive.NavigationPolicyTest",
+      "tests": [
+        "permissionAndInstallPromptsRemainExcluded",
+        "settingsIsAnAppWindowOnly",
+        "systemUiNeedsEvidenceOfTheShade"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "inc.fun.joyride.skydive.ProtocolTest",
+      "tests": [
+        "blockedFramesNeverArmOrRearmTheTimer",
+        "failedResizeLeavesFenceClosed",
+        "realDrawWinsAgainstSameWindowForceAndTrailingDuplicate",
+        "equalSizeResizeStillRetiresOutstandingForce",
+        "timing",
+        "captureEpochsRejectsStaleQueuedFramesAndPreservesOriginalEpoch",
+        "olderResizeCompletionCannotOpenANewerFence",
+        "signalingRecognizesOnlyExplicitUsageLimits",
+        "burstFramesWaitForTheNextRealMillisecond",
+        "rotationPreservesCaptureBudgetAndEvenDimensions",
+        "signaling",
+        "firstMatchingDrawAfterResizeCanArmImmediately",
+        "reusedBufferExposesOnlyThisFrame",
+        "idleRepeatUsesDeliveryTimeAndKeepsRealFrameCadence",
+        "accessDenialIsSeparateFromLoginAndTransportErrors",
+        "earlyWakeStillMatchesTheEmbeddedTimestamp",
+        "rawRegressionDisarmsWithoutLoweringHighWaterMark",
+        "pendingForceCannotCrossGenerationEvenWithANewerBuffer"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "inc.fun.joyride.skydive.SessionMicrophoneTest",
+      "tests": [
+        "mutedStartNeverEnablesCaptureUntilUnmute",
+        "lateStartCallbackCannotOverrideMute",
+        "unmuteDuringSetupWaitsForConnection"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "inc.fun.joyride.skydive.SessionTraceTest",
+      "tests": [
+        "channel201RejectionRecordsOnlySafeFieldNamesAndNeverMarksLive",
+        "staleCallbacksCannotActivateOrTerminateReplacementAndOneStopWins",
+        "detailsRetainFirstFailureAndNoRemoteTextOrAccount",
+        "changedAccountInvalidatesLaunchAndFailedConsentNeverClaims",
+        "textIsSingleUseAndNeverLeaksAcrossCallbacksOrAccounts",
+        "basicRecoveryRequiresAnExplicitOptionalRejectionAndCompleteCleanup",
+        "validOfferRequiresMatchingCreationAndNeverLosesConcurrentMilestones"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "inc.fun.joyride.skydive.SignalingStatusTest",
+      "tests": [
+        "onlyExplicitServiceCodesAreActionable",
+        "malformedOrOversizedInputHasNoPolicyMeaning",
+        "httpAndChannelAgreeOnOptionalFieldsWithoutRetainingPrivatePaths",
+        "echoedOfferNeverChoosesTheFailureCategory"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "inc.fun.joyride.skydive.VoiceBarsTest",
+      "tests": [
+        "motionIsIndependentOfDisplayFrameRate",
+        "briefPeakRisesSmoothlyAndSettlesInSilence",
+        "growthAndShrinkageStaySmoothAndStopAtRest"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "inc.fun.joyride.skydive.VoiceSpectrumTest",
+      "tests": [
+        "ignoresQuietNoiseAndSettlesAfterSpeech",
+        "pitchMovesFromLowToHighAtDeviceRates",
+        "combinesFourWebRtcBlocksPerUpdate"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    }
+  ],
+  "My OTT": [
+    {
+      "name": "com.euthopiar.PlayerEffectsTest",
+      "tests": [
+        "accessibleDockAndScrubberSurviveSettingsChanges",
+        "englishAndExplicitCaptionChoicesPersist"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.euthopiar.PlayerEffectsTopBarTest",
+      "tests": [
+        "assistantSharesTopBarAndLeavesNoTargetWhenLockedScrubbingOrHidden"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.euthopiar.RollingPlaybackControlsTest",
+      "tests": [
+        "visibleControlsTrackFastPlaybackAndStayInteractive"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.euthopiar.StudioTest",
+      "tests": [
+        "onlyRecognizedOptionsReachTheHost"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    }
+  ],
+  "Common": [
+    {
+      "name": "com.liskovsoft.smartyoutubetv2.common.app.models.playback.controllers.SongRecoveryTest",
+      "tests": [
+        "noRoutePollsOnlyForPremieresAndLiveEvents",
+        "failedLookupUsesOnlyAPresentDownloadAndDoesNotReshowSpinner",
+        "exhaustedSelectionShowsRetryImmediatelyOnAValidatedLink"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.liskovsoft.smartyoutubetv2.common.app.models.playback.controllers.SongResolutionTest",
+      "tests": [
+        "timeoutDisposesAndLateResponseCannotOpen",
+        "rapidSongChangesNeverRetryOldSongs",
+        "cancelledFlightForCurrentSongCannotLeaveItAtZero",
+        "firstAnswerWinsAndProviderErrorsStayIntact"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    }
+  ],
+  "Mobile": [
+    {
+      "name": "com.newtube.mobile.meesave.CobaltProtocolTest",
+      "tests": [
+        "mixedPublicAndPrivateDnsAnswersFailClosed",
+        "configuredInstanceMustHaveUnambiguousApprovedOrigin",
+        "publicSourceSanitizesTrackingAndPrivateCapabilities",
+        "strictRequestAndCredentialPolicy",
+        "boundedJsonAndSanitizedErrors",
+        "sameOriginTunnelsOnlyEvenForRedirectOrEmbeddedAudio",
+        "processingPreservesMetadataAndSubtitleRequirements"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.newtube.mobile.meesave.CobaltProviderTest",
+      "tests": [
+        "validatesRangesAndRestartsOnChangedUrlOrUnsupportedRange",
+        "keyIsConfinedToThePostAndTunnelIsAnonymous",
+        "rejectsWeakAndInconsistentRangeMetadata",
+        "refuseNonMediaRedirectAndUnexpectedPartialResponse",
+        "authenticationAlertsAreSanitizedAndResolvedFrom400Body"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.newtube.mobile.meesave.MeeSaveUiTest",
+      "tests": [
+        "composeAndNavigateWithoutNetwork",
+        "exportedReceiverNeverForwardsGrants",
+        "strictImport",
+        "syntheticIdsHaveNoRemoteFallback",
+        "onlyActiveProfileAppearsInQueueAndLibrary"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.newtube.mobile.meesave.SaveCoordinatorTest",
+      "tests": [
+        "blankKeyResaveBindsToExactInstanceAndAllowsRemoval",
+        "recoversBothSidesOfPublicationCommitBoundary",
+        "successfulTransferIndexesRealBytesAndOwnerCanDelete",
+        "admissionRecoveryAndCancellationDoNotLeakToAChangedInstance"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.newtube.mobile.meesave.SaveStoreTest",
+      "tests": [
+        "mediaRoutesAndFilenameSanitationAreBounded",
+        "stagedPartRetentionRequiresResumeMarker",
+        "journalPersistsSelectionsAcrossRestartsAndErasesTerminalSources",
+        "duplicateDetectionDoesNotDependOnJsonFieldOrderOrSuggestedName",
+        "finalizeNonseekablePcmOnlyWithCompleteFrames",
+        "detectsTruncatedOrProtectedIsoBoxes",
+        "admissionLimitIsAtomicAndNewerJournalsFailClosed"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.newtube.mobile.meesave.SaveTransferTest",
+      "tests": [
+        "invalidPayloadAndMismatchedPickerDoNotReachPublication",
+        "unadvertisedServicesNeverReceiveTheLink",
+        "cancelledBeforeStartingNeverContactsProvider",
+        "refusesUnrequestedProcessingBeforeFetchingMedia",
+        "aPickerMustBeSelectedAndRevalidatedBeforeDownloading",
+        "expiresOnceThenInspectsBytesBeforePublication",
+        "expiredLinksCannotCauseAnUnboundedRetry"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.newtube.mobile.player.Media3SongSwitchTest",
+      "tests": [
+        "replacementWaitsForItsOwnResetThenBecomesAudible",
+        "newerSourceBuildKeepsItsGenerationWhileTheOldSongStops",
+        "lateAutomixDoesNotSwallowLatestRequest",
+        "newUnresolvedSelectionCancelsOldContinuation",
+        "releaseDuringAutomixDropsMuteButKeepsVoiceOverMix",
+        "playDuringPauseFadeRestoresAnExternallyPausedEngine"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.newtube.mobile.stems.StemBundleTest",
+      "tests": [
+        "rejectsBadGeometryAndMetadataBeforeCopying",
+        "rejectsTruncatedTransfersAndUnexpectedTrailingData",
+        "honorsInterruptedImportAndDiskReserve",
+        "rejectsBadPcmCrcAndCleansUp",
+        "validatesMetadataAndMixesFourIndependentStereoChannelsAfterSeeking",
+        "rejectsUntrustedPathsCompressionUnknownEntriesAndChangedOrder"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.newtube.mobile.stems.StemMixTest",
+      "tests": [
+        "stereoCenterRejectionPreservesSidesAndResetsCleanly",
+        "rapidUpdatesDoNotDriftOrLeakChannels",
+        "bypassIsBitExactAcrossRatesAndPartialBuffers"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.newtube.mobile.stems.StemPanelTest",
+      "tests": [
+        "mixerOutputHonorsScopeAndBypassesUnsupportedFormats"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.newtube.mobile.stems.StemPlayerActivityTest",
+      "tests": [
+        "pickerRejectsRawFileUriThenAllowsRetryAndClose"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.newtube.mobile.ui.hable.JoyrideAccessTest",
+      "tests": [
+        "platformGateKeepsLocalHableOnOlderOrIncompatibleDevices",
+        "overdrawFallsOnlyUnderSustainedPressureAndRecoversSlowly",
+        "aCommandCanOnlyOpenSetup"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.newtube.mobile.ui.meetune.EmbeddedLyricsTest",
+      "tests": [
+        "nativePreferenceRoundTripDoesNotChangeOtherAudioSettings",
+        "threeNativeRenderersUseTheHostClockAndStopWhenDetached"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.newtube.mobile.ui.meetune.KaraokeEngineTest",
+      "tests": [
+        "voiceBalanceUsesAlignedResidualAndRampsOnDrag",
+        "seekToTheExactSpotTheCacheBeginsPlaysIt",
+        "failureReportsOnceAndPassesCurrentAndFutureInput",
+        "fftMatchesDirectDft",
+        "opusRateIsConvertedForTheModel",
+        "zeroVocalsPreserveTenSecondsInOddBlocks",
+        "resetDuringInferenceDropsOldResultAndRestartsAtFrameZero",
+        "slowInferencePlaysInOrderAndResumesOneSecondAheadOfPlayback",
+        "seekBackPlaysTheCacheAndAnotherSongIsSeparatedAgain",
+        "rawReadPicksUpAtPlaybackCursorIncludingUnprocessedInput",
+        "identityVocalsCancelInBandStereoAcrossChunkBoundary"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.newtube.mobile.ui.meetune.KaraokePackTest",
+      "tests": [
+        "mapsOnlySupportedNativeLibraryDirectories",
+        "acceptsOnlyFlatEntryNamesWithoutDotDot"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.newtube.mobile.ui.meetune.MeeTuneKaraokeTest",
+      "tests": [
+        "missingModelCopiesEveryByte",
+        "shortPcm16SongWaitsForAllItsInstrumentalAtEos",
+        "nonMusicCopiesEveryByte",
+        "preparingContinuesToAcceptInputUpToFortySeconds",
+        "failedModelDuringPreparationAllowsRawDrain",
+        "stalledStartupReturnsAcceptedPcmAndDisablesOnlyTheOldModel",
+        "eosStartsWhenTwoSecondsAreReadyEvenWithMoreAudioToSeparate",
+        "shortFloatSongWaitsForAllItsInstrumentalAtEos",
+        "sinkBackPressureAllowsEveryChunkToRunWithoutAnUnderrun",
+        "flushAndReenablePrepareAgainAndResetClearsOnlyItsOwnProcessor",
+        "offCopiesEveryByte",
+        "deletingClosesSessionsOnlyAfterEveryProcessorReleasesThem",
+        "unsupportedFormatsAreInactive",
+        "enablingDuringRawDrainSeparatesAllUnreadFrames",
+        "deletingThePlayingModelTurnsOffAndDrainsRaw",
+        "deletingKeepsSessionsOpenUntilTheWorkerFinishesInference",
+        "turningOffCrossfadesAlignedFramesThenDrainsTheOriginals"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.newtube.mobile.ui.playback.AuroraPlaybackTest",
+      "tests": [
+        "galleryUsesPlayerControlsAndStopsDuringHide"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.newtube.mobile.ui.playback.JoiPlayerTest",
+      "tests": [
+        "failedSongOffersRecoveryInBothSkinsAndClearsOnSuccess",
+        "portraitSkinUsesExistingLyricClockAndFallsBackToClassic",
+        "repeatedArtworkLyricsAndQueueTransitionsKeepOneTransport",
+        "controlsSeekAndRepeatedResizesStayInBounds",
+        "videoArtworkCanReturnFromTransportWithoutMinimizing",
+        "artworkButtonsDeliverFiveHundredTransportActions",
+        "renderArtworkAnimation",
+        "landscapeUsesJoiBesideTheArtwork",
+        "reopeningNeverReplacesLoadedArtWithTheSmallPillBitmap",
+        "videoOptionsFitSmallScreensAfterHidingAndRestoringMusic",
+        "frameReportCountsDeadlinesAndMissingSamplesSeparately",
+        "interruptedAnimatedTransitionsRestoreTouchTargetsAndStopWithTheScreen",
+        "openingSongsWithoutAnAlbumAndReturningFromLyrics",
+        "videoArtworkCanReturnFromTransportWithoutMinimizing[30]",
+        "openingSongsWithoutAnAlbumAndReturningFromLyrics[30]"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.newtube.mobile.ui.playback.MeeTuneCrossfadeTest",
+      "tests": [
+        "manualSongPickIsNotSkipped",
+        "automaticAdvanceStillRunsForOwner",
+        "seekBackStopsTheHandoff",
+        "pauseStopsTheHandoff"
+      ],
+      "failures": [],
+      "skipped": 0,
+      "errors": 0
+    }
+  ]
+}

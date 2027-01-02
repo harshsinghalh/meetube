@@ -31,6 +31,9 @@ final class SkydiveSignaling implements AutoCloseable {
     static final class Status extends IOException {
         final int code;
         final String category;
+        // Only normalized protocol constants leave the bounded error reader.
+        String validation = "";
+        String field = "";
         Status(int code, InputStream detail) {
             this.code = code;
             this.category = category(code, detail);
@@ -52,7 +55,7 @@ final class SkydiveSignaling implements AutoCloseable {
                 case "unsupported_platform", "platform_not_supported" -> "platform";
                 case "permission_denied", "access_denied", "forbidden", "not_entitled",
                         "skydive_not_enabled", "skydive_access_required" -> "entitlement";
-                case "invalid_access_token", "authentication_error" -> "authentication";
+                case "invalid_token", "unauthorized", "invalid_access_token", "authentication_error" -> "authentication";
                 case "invalid_sdp" -> "transport";
                 default -> "unknown";
             };
@@ -60,7 +63,7 @@ final class SkydiveSignaling implements AutoCloseable {
 
         // Never interpret keywords in free text or echoed JSON as a policy
         // decision. Keep these identifiers aligned with session.mjs.
-        private static String category(int code, InputStream detail) {
+        private String category(int code, InputStream detail) {
             if (code == 401) return "authentication";
             if (code == 403) return "forbidden";
             if (code != 400 && code != 429 && code != 422) return "unknown";
@@ -83,12 +86,22 @@ final class SkydiveSignaling implements AutoCloseable {
                 if ("unknown".equals(name)) name = known(error.opt("type"));
                 if (code == 429 && !"usage_limit".equals(name)) return "throttle";
                 if (!"unknown".equals(name)) return name;
-                Object field = error.opt("param");
-                if (field instanceof String param &&
-                    ("missing_required_parameter".equals(error.opt("code")) ||
-                     "invalid_value".equals(error.opt("code")) || "invalid_parameter".equals(error.opt("code")))) {
-                    if ("invalid_value".equals(error.opt("code")) && ("session.computer.platform".equals(param)
-                            || "computer.platform".equals(param) || "platform".equals(param))) return "platform";
+                if (error.opt("code") instanceof String reason && switch (reason) {
+                    case "missing_required_parameter", "unknown_parameter", "invalid_value", "invalid_parameter" -> true;
+                    default -> false;
+                }) {
+                    String param = error.opt("param") instanceof String path ? path : "";
+                    String key = param.startsWith("session.") ? param.substring(8) : param;
+                    if (key.startsWith("computer.")) key = key.substring(9);
+                    if (key.indexOf('.') >= 0) key = key.substring(0, key.indexOf('.'));
+                    validation = reason;
+                    field = switch (key) {
+                        case "session", "type", "input", "computer", "platform", "timing", "keyboard",
+                             "previews", "reasoning_effort", "command_extensions", "drawing",
+                             "transport", "sdp", "dcid" -> key;
+                        default -> "other";
+                    };
+                    if ("invalid_value".equals(reason) && "platform".equals(field)) return "platform";
                     if ("transport".equals(param) || "transport.sdp".equals(param) ||
                         "transport.type".equals(param) || "transport.dcid".equals(param)) return "transport";
                     return "schema";

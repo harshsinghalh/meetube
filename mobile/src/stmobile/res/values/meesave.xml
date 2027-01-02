@@ -1,0 +1,8 @@
+<resources>
+    <string name="meesave_name" translatable="false">MeeSave</string>
+    <string name="meesave_summary">Save a link, manage downloads and play offline</string>
+    <string name="aurora_artwork_title">Animated artwork</string>
+    <string name="aurora_artwork_summary">Motion, lighting and battery use in MeeTune</string>
+    <string name="aurora_appearance">Appearance</string>
+    <string name="aurora_appearance_summary">Theme, animated artwork and app icon</string>
+</resources>

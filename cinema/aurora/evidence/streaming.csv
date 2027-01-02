@@ -1,0 +1,5 @@
+suite,tests,failures,errors,skipped,seconds
+com.newtube.sabr.FixtureLinkTest,3,0,0,0,0.005
+com.newtube.sabr.SabrMediaPeriodTest,12,0,0,0,21.336
+com.newtube.sabr.SabrProtocolTest,29,0,0,0,1.553
+com.newtube.sabr.SabrStreamInfoTest,7,0,0,0,6.166

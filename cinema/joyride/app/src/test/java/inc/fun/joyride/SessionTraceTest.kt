@@ -26,6 +26,30 @@ class SessionTraceTest {
         }
     }
 
+    @Test fun basicRecoveryRequiresAnExplicitOptionalRejectionAndCompleteCleanup() {
+        fun failed(field: String, kind: String = "invalid_value", basic: Boolean = false, text: String = "",
+                   cleaned: Boolean = true, failure: Failure = Failure.SCHEMA): SessionTrace {
+            val trace = checkNotNull(SessionAttempts { 0L }.begin(1, text, basic))
+            trace.validation(kind, field)
+            trace.finish(failure)
+            assertFalse(trace.canTryBasic())
+            trace.released(cleaned)
+            return trace
+        }
+        for (field in listOf("keyboard", "drawing", "reasoning_effort", "command_extensions", "previews")) {
+            assertTrue(failed(field, "unknown_parameter").canTryBasic())
+            assertTrue(failed(field, "invalid_parameter").canTryBasic())
+            assertFalse(failed(field, "missing_required_parameter").canTryBasic())
+            assertFalse(failed(field, text = "do not replay").canTryBasic())
+            assertFalse(failed(field, basic = true).canTryBasic())
+            assertFalse(failed(field, cleaned = false).canTryBasic())
+            assertFalse(failed(field, failure = Failure.ACCESS).canTryBasic())
+        }
+        for (field in listOf("platform", "timing", "transport", "other", "private")) {
+            assertFalse(failed(field).canTryBasic())
+        }
+    }
+
     @Test fun textIsSingleUseAndNeverLeaksAcrossCallbacksOrAccounts() {
         val history = SessionAttempts { 100L }
         repeat(1000) { index ->

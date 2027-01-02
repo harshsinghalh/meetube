@@ -1,0 +1,12 @@
+82d6527b977b86227aae3018275de4fa3922404bcdb858d56cdabad5fd5f9257  MeeTube-Lighting-1.0.26.apk
+Linux (none) 6.12.117+deb13-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.12.117-1 (2026-11-12) x86_64 GNU/Linux
+ 35.304 Drawn("io.github.harshsinghalh.meetube.lighting/com.newtube.mobile.ui.settings.MobileSetupActivity")
+153.553 mem : rss 13948 KiB, pss 13934 KiB, private dirty 13916 KiB, file 6 KiB, java heap 2233 KiB, 5374 classes, 7910644 insns, 21 threads, 0 pictures of video, 64 changes of the screen, 0 video pictures, 0 KiB of photos
+170.234 jank startup: 71 pictures, ms of work for each: mean 1299.04, half 453.35, 95% 5352.18, worst 26450.53; drawing 137.67; late 69; together 92232 ms; from a touch to the next picture: mean 0.0 ms, worst 0.0; seen 19.2 a second, 100% uneven, 16.3 ms off; for helpers 0 ms; overdue 26, over 50 ms 14, longest 273.3 ms
+170.245 main startup: ms of the main thread for each picture on its way to the screen: mean 141.07, 95% 503.39, 99% 1088.88, worst 1088.88; painting: mean 59.52, 95% 160.88, 99% 329.88, worst 329.88
+175.270 rate: 0.6 changes of the screen a second (time between: half under 980 ms, 95% under 3492 ms, longest 3492 ms), 0.0 video pictures a second, longest step 444 ms, cpu 49%, memory at most 17172 KiB, given back 1 times in 104 ms
+175.331 jank sample: 3 pictures, ms of work for each: mean 162.86, half 63.75, 95% 385.18, worst 385.18; drawing 130.92; late 3; together 489 ms; from a touch to the next picture: mean 0.0 ms, worst 0.0; seen 0.0 a second, 0% uneven, 0.0 ms off; for helpers 0 ms; overdue 2, over 50 ms 0, longest 47.5 ms
+175.348 main sample: ms of the main thread for each picture on its way to the screen: mean 135.59, 95% 354.82, 99% 354.82, worst 354.82; painting: mean 53.70, 95% 131.57, 99% 131.57, worst 131.57
+175.367 mem : rss 14152 KiB, pss 14078 KiB, private dirty 14000 KiB, file 6 KiB, java heap 2234 KiB, 5374 classes, 7915550 insns, 20 threads, 0 pictures of video, 74 changes of the screen, 0 video pictures, 0 KiB of photos
+TINY-RESULT 0
+TINY-END

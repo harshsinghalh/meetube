@@ -30,6 +30,10 @@ final class JoyrideAccess {
     }
 
     static boolean open(Activity host){
+        return open(host, false);
+    }
+
+    static boolean open(Activity host, boolean playerStart){
         if(!supported() || Hable.blocked(host))return false;
         try{
             var origin=new java.lang.ref.WeakReference<>(host);
@@ -41,7 +45,12 @@ final class JoyrideAccess {
                         Hable.returnFromJoyride(activity);
                 }
             };
-            host.startActivity(new Intent().setClassName(host,ACTIVITY).putExtra("lighting.habble.return",reply));
+            Intent request = new Intent().setClassName(host, ACTIVITY)
+                    .putExtra("lighting.habble.return", reply);
+            // Only an explicit physical player shortcut asks Joyride to present
+            // consent. Settings, local voice commands and Recents never do.
+            if (playerStart) request.setAction("lighting.joyride.PLAYER_START");
+            host.startActivity(request);
             return true;
         }catch(android.content.ActivityNotFoundException | SecurityException unavailable){
             Toast.makeText(host,"Joyride is unavailable on this device",Toast.LENGTH_SHORT).show();
